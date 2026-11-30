@@ -1,4 +1,6 @@
 /** Hằng số PY_SCRIPTS (config.mjs) là nơi duy nhất server lấy đường dẫn script Python: mọi script phải có thật trong gói pipeline/. */
+// Trỏ dữ liệu ra thư mục tạm trước khi nạp mã server (K5): phải là import đầu tiên.
+import "./isolate.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";

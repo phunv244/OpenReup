@@ -1,4 +1,6 @@
 /** core/loader.mjs: thứ tự nạp theo deps, báo lỗi khai sai ngay lúc khởi động, ctx.get chỉ cho deps đã khai. */
+// Trỏ dữ liệu ra thư mục tạm trước khi nạp mã server (K5): phải là import đầu tiên.
+import "./isolate.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import Fastify from "fastify";

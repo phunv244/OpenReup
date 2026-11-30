@@ -76,7 +76,11 @@ function appendLog(line) {
   }
   task.logs.push(entry);
   if (task.logs.length > MAX_LOG_LINES) task.logs = task.logs.slice(-MAX_LOG_LINES);
-  fs.appendFile(TASK_LOG, entry + "\n", () => {});
+  // Ghi đồng bộ: dòng đã nằm trên đĩa trước khi phát "end" và trước khi tác vụ sau xóa trắng nhật ký
+  // (ghi bất đồng bộ còn treo từng tạo lại file khi test đang dọn thư mục -> ENOTEMPTY). Lỗi ghi bỏ qua như trước.
+  try {
+    fs.appendFileSync(TASK_LOG, entry + "\n");
+  } catch {}
 }
 
 /** Chạy ngay nếu rảnh, không thì xếp hàng. Trả {ok, queued?, position?} hoặc {ok:false, error}. */

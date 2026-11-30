@@ -60,7 +60,7 @@ export default function ProjectsPage() {
       <Topbar
         title="Reup"
         actions={
-          <button className="btn btn-primary btn-sm" type="button" onClick={() => setCreating(true)}>
+          <button className="btn btn-primary btn-sm" type="button" aria-label="Tạo dự án" onClick={() => setCreating(true)}>
             <Icon name="plus" size={16} /> <span className="lbl">Tạo dự án</span>
           </button>
         }

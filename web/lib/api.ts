@@ -15,9 +15,10 @@ async function readResult<T>(res: Response): Promise<T & ApiResult> {
   return data;
 }
 
-/** GET JSON. Lỗi HTTP/401 không ném mà trả object có `error` (như postJSON), để thân lỗi không bị đọc nhầm thành dữ liệu. */
-export async function getJSON<T = unknown>(url: string): Promise<T & ApiResult> {
+/** GET JSON. Lỗi HTTP/401 không ném mà trả object có `error` (như postJSON), để thân lỗi không bị đọc nhầm thành dữ liệu. http: nhận mã HTTP (0 = mất mạng). */
+export async function getJSON<T = unknown>(url: string, http?: { status: number }): Promise<T & ApiResult> {
   const res = await fetch(url, { cache: "no-store" });
+  if (http) http.status = res.status;
   if (res.ok) return res.json();
   return readResult<T>(res);
 }

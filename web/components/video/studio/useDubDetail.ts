@@ -3,10 +3,11 @@
  * Trạng thái màn chỉnh một bản lồng tiếng: nạp thông số đã lưu, giữ bản sửa chưa lưu (lời, nhân vật, giọng, hình),
  * tính mức làm lại nhỏ nhất (chỉ hình / chỉ tiếng / cả hai / làm lại theo timeline mới) và gửi "Lưu & chạy lại".
  */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useToast } from "@/components/Toasts";
 import { regionInit } from "@/components/video/FrameStage";
 import { Speaker, SubStyle, getJSON } from "@/lib/api";
+import { settle } from "@/lib/load-state";
 import { useStudio } from "@/lib/studio";
 
 export type DubInfo = {
@@ -41,12 +42,20 @@ export const PLAN_TEXT: Record<Exclude<Plan, "">, string> = {
 
 const nz = (s?: string) => s || "none";
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+const segUrl = (jobId: string) => `/api/dub/segments?id=${encodeURIComponent(jobId)}&limit=1`;
 
 export function useDubDetail(jobId: string) {
   const toast = useToast();
   const { dubbed, task, startTask } = useStudio();
   const [info, setInfo] = useState<DubInfo | null>(null);
-  const [loadError, setLoadError] = useState(""); // không đọc được bản lồng tiếng (sai mã / đã xóa): trang báo lỗi thay vì "Đang tải..." mãi
+  // Lỗi tải gắn với job: ngay lượt vẽ đầu của job mới đã không còn lỗi của job cũ. retry: lỗi mạng / JSON hỏng / 5xx (có nút Thử lại).
+  const [fail, setFail] = useState<{ job: string; error: string; retry: boolean } | null>(null);
+  const shown = useRef(""); // job đang có câu trên màn: lỗi tải lại chỉ toast, giữ nội dung và bản sửa
+  const waiter = useRef<(() => void) | undefined>(undefined); // Promise của nút Thử lại xong khi lượt tải đó có kết quả
+  const done = () => {
+    waiter.current?.();
+    waiter.current = undefined;
+  };
   const [voice, setVoice] = useState("");
   const [spkVoices, setSpkVoices] = useState<Record<string, string>>({});
   const [bg, setBg] = useState("0.05");
@@ -69,8 +78,10 @@ export function useDubDetail(jobId: string) {
   // Đổi video: bỏ số liệu/lỗi của video trước ngay (không reset khi chỉ tải lại cùng video sau xuất lại).
   useEffect(() => {
     setInfo(null);
-    setLoadError("");
+    setFail(null);
     setMark(null);
+    shown.current = "";
+    done(); // đổi job khi đang thử lại: nút không kẹt
   }, [jobId]);
 
   useEffect(() => {
@@ -78,14 +89,23 @@ export function useDubDetail(jobId: string) {
     let stale = false; // đổi job/tải lại nhanh: bỏ kết quả của lần tải cũ về sau, không cho đè dữ liệu mới
     // Lỗi: đã có mốc của job này thì giữ nguyên object (hoàn tác lỗi không được khiến trang tự tải lại, xóa bản sửa sau đó).
     const failed = () => !stale && setMark((m) => (m?.job === jobId ? m : { job: jobId, at: null }));
-    getJSON<DubInfo>(`/api/dub/segments?id=${encodeURIComponent(jobId)}&limit=1`).then((r) => {
+    // Không gọi done() trong cleanup: cleanup của lượt cũ chạy ngay khi bấm Thử lại và sẽ mở khóa nút quá sớm.
+    const http = { status: 0 }; // 0: mất mạng
+    settle(getJSON<DubInfo>(segUrl(jobId), http)).then((o) => {
       if (stale) return;
-      if (r.error) {
+      done();
+      if (!o.ok) {
+        // Không đụng info/bản sửa/cài đặt/stamp: lỗi khi đã có câu chỉ báo toast. Khối lỗi tự nói rõ nên không toast thêm.
+        // Mất mạng, JSON hỏng, thân null (2xx) hoặc 5xx: lỗi tạm, cho Thử lại. 4xx (sai mã / job đã xóa): không.
+        const retry = http.status < 400 || http.status >= 500;
         failed();
-        setLoadError(r.error);
-        return toast(r.error, "error");
+        setFail({ job: jobId, error: o.error, retry });
+        if (shown.current === jobId || !retry) toast(o.error, "error");
+        return;
       }
-      setLoadError("");
+      const r = o.value as DubInfo;
+      shown.current = jobId;
+      setFail(null);
       setInfo(r);
       setVoice(r.voice);
       setBg(String(r.bg_volume ?? 0.05));
@@ -99,7 +119,7 @@ export function useDubDetail(jobId: string) {
       setStructural(Boolean(r.timeline_dirty));
       setMark({ job: jobId, at: r.exported_at });
       setStamp((s) => s + 1);
-    }, failed);
+    });
     return () => {
       stale = true;
     };
@@ -112,7 +132,7 @@ export function useDubDetail(jobId: string) {
   useEffect(() => {
     if (mark?.job !== jobId || !d?.updated_at || d.updated_at === mark.at) return;
     let stale = false;
-    getJSON<DubInfo>(`/api/dub/segments?id=${encodeURIComponent(jobId)}&limit=1`).then(
+    getJSON<DubInfo>(segUrl(jobId)).then(
       (r) => !stale && !r.error && r.exported_at && r.exported_at !== mark.at && setLoadNo((n) => n + 1),
       () => {}
     );
@@ -182,7 +202,7 @@ export function useDubDetail(jobId: string) {
   }
 
   return {
-    info, loadError, d, running, speakers,
+    info, loadError: fail?.job === jobId ? fail.error : "", canRetry: fail?.job === jobId && fail.retry, d, running, speakers,
     voice, setVoice, spkVoices, setSpkVoices, bg, setBg,
     sub, setSub, delogo, setDelogo, subcover, setSubcover, subStyle, setSubStyle,
     edits, setEdits, spk, setSpk, structural, editCount, tableKey, stamp,
@@ -190,6 +210,12 @@ export function useDubDetail(jobId: string) {
     onStructuralChange, save,
     /** Bỏ mọi thay đổi chưa lưu: nạp lại từ server. */
     reset: () => setLoadNo((n) => n + 1),
+    /** Nút Thử lại (GateFrame): tải lại, xong khi lượt đó có kết quả. Không xóa lỗi lúc bắt đầu để khối lỗi và focus còn nguyên. */
+    retry: () =>
+      new Promise<void>((res) => {
+        waiter.current = res;
+        setLoadNo((n) => n + 1);
+      }),
   };
 }
 

@@ -10,6 +10,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useRef, useState } from "react";
 import Link from "next/link";
 import { Icon } from "@/components/Icon";
+import { GateFrame } from "@/components/LoadGate";
 import { Topbar } from "@/components/Shell";
 import { StudioSkeleton } from "@/components/Skeletons";
 import { EmptyState } from "@/components/ui";
@@ -53,21 +54,46 @@ function Detail() {
 
   const { info, loadError, d } = s;
   if (!jobId) return <main className="content"><p className="muted">Thiếu mã bản lồng tiếng.</p></main>;
-  if (!info && loadError)
-    return (
+  const back = { href: projHref(pid, "videos"), label: "Video & Lồng tiếng" };
+  // Mọi nhánh trả về cùng một GateFrame ở gốc (React giữ nguyên nó, không gỡ mốc focus). Có info thì luôn là nội dung.
+  // Lỗi tạm (mạng / JSON hỏng / 5xx) -> khối lỗi có Thử lại; 4xx (sai mã / đã xóa) -> EmptyState như cũ.
+  const top = <Topbar title="Video" back={back} />;
+  const gate = (body: React.ReactNode) => (
+    <GateFrame
+      state={info || (loadError && !s.canRetry) ? { view: "content" } : loadError ? { view: "error", error: loadError } : { view: "loading" }}
+      name="Bản lồng tiếng"
+      title="Không tải được bản lồng tiếng"
+      loadingText="Đang tải bản lồng tiếng…"
+      // D6: cùng khung với skeleton của Guard để không nháy / lệch bố cục.
+      skeleton={
+        <>
+          {top}
+          <StudioSkeleton />
+        </>
+      }
+      wrap={(block) => (
+        <>
+          {top}
+          <main className="content">{block}</main>
+        </>
+      )}
+      link={
+        <Link className="btn btn-quiet" href={back.href}>
+          Về danh sách video
+        </Link>
+      }
+      onRetry={s.retry}
+    >
+      {body}
+    </GateFrame>
+  );
+  if (!info)
+    return gate(
       <main className="content">
         <EmptyState icon="alert" title="Không mở được bản lồng tiếng" desc={loadError}>
-          <Link className="btn btn-light" href={projHref(pid, "videos")}>Về danh sách video</Link>
+          <Link className="btn btn-light" href={back.href}>Về danh sách video</Link>
         </EmptyState>
       </main>
-    );
-  // D6: cùng khung với skeleton của Guard để không nháy / lệch bố cục.
-  if (!info)
-    return (
-      <>
-        <Topbar title="Video" back={{ href: projHref(pid, "videos"), label: "Video & Lồng tiếng" }} />
-        <StudioSkeleton />
-      </>
     );
 
   const proj = projects.find((p) => p.id === (info.project_id || pid));
@@ -79,9 +105,9 @@ function Detail() {
     ["video", "cc", "Hình & phụ đề", s.settingsVideoDirty],
   ] as const;
 
-  return (
+  return gate(
     <>
-      <Topbar title={displayTitle(info.title, bili)} meta={meta.join(" · ")} back={{ href: projHref(pid, "videos"), label: "Video & Lồng tiếng" }} />
+      <Topbar title={displayTitle(info.title, bili)} meta={meta.join(" · ")} back={back} />
       <main className="studio">
         <Stage
           s={s}

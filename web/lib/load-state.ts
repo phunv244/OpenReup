@@ -11,8 +11,8 @@ export type PartState = { ready: boolean; error: string };
 export type Parts = Record<Part, PartState>;
 export type PartStatus = "ready" | "error" | "loading";
 
-/** Kết quả 1 request: dữ liệu, hoặc câu lỗi. */
-export type Outcome = { ok: true; value: unknown } | { ok: false; error: string };
+/** Kết quả 1 request: dữ liệu, hoặc câu lỗi. keepError: dữ liệu ghi được nhưng đã có lỗi mới hơn, giữ câu lỗi đó. */
+export type Outcome = { ok: true; value: unknown; keepError?: boolean } | { ok: false; error: string };
 export type Failure = { part: Part; error: string };
 
 export const NETWORK_ERROR = "Không tải được dữ liệu từ máy chủ";
@@ -76,7 +76,7 @@ export function mergeOutcomes<D>(
     if (!o) continue;
     if (o.ok) {
       next = apply(next, part, o.value);
-      nextParts[part] = { ready: true, error: "" };
+      nextParts[part] = { ready: true, error: o.keepError ? parts[part].error : "" };
     } else {
       nextParts[part] = { ready: parts[part].ready, error: o.error };
     }
@@ -116,19 +116,19 @@ export function isTaskState(t: unknown): boolean {
   return !!t && typeof t === "object" && !(t as { error?: unknown }).error && typeof (t as { running?: unknown }).running === "boolean";
 }
 
-/** Số thứ tự đã xử lý của từng phần: done = kết quả gần nhất đã xử lý (thành công hay lỗi). */
-export type Seqs = Record<Part, { done: number }>;
+/** Số thứ tự đã xử lý của từng phần: ok = lần thành công gần nhất đã ghi; done = kết quả gần nhất đã xử lý (thành công hay lỗi). */
+export type Seqs = Record<Part, { ok: number; done: number }>;
 
 export function initialSeqs(): Seqs {
   const seqs = {} as Seqs;
-  for (const p of PARTS) seqs[p] = { done: 0 };
+  for (const p of PARTS) seqs[p] = { ok: 0, done: 0 };
   return seqs;
 }
 
 /**
  * Lọc kết quả của lượt `seq` (số tăng dần, lấy lúc BẮT ĐẦU lượt), cập nhật `seqs` tại chỗ:
- * thành công hay lỗi đều chỉ nhận nếu mới hơn kết quả gần nhất đã xử lý của phần đó: dữ liệu cũ về muộn không đè lỗi mới hơn
- * (giữ dữ liệu đang có + câu lỗi, K2-07). Kết quả bị loại không có trong output (nên không gây toast).
+ * - thành công chỉ ghi nếu mới hơn lần thành công gần nhất của phần đó; nếu cũ hơn một lỗi đã xử lý thì ghi dữ liệu nhưng giữ câu lỗi;
+ * - lỗi chỉ đổi trạng thái nếu mới hơn kết quả gần nhất đã xử lý. Kết quả bị loại không có trong output (nên không gây toast).
  */
 export function gateOutcomes(seqs: Seqs, seq: number, outcomes: Partial<Record<Part, Outcome>>): Partial<Record<Part, Outcome>> {
   const out: Partial<Record<Part, Outcome>> = {};
@@ -136,9 +136,10 @@ export function gateOutcomes(seqs: Seqs, seq: number, outcomes: Partial<Record<P
     const o = outcomes[part];
     if (!o) continue;
     const s = seqs[part];
-    if (seq <= s.done) continue;
-    out[part] = o;
-    s.done = seq;
+    if (seq <= (o.ok ? s.ok : s.done)) continue;
+    out[part] = o.ok && seq < s.done ? { ...o, keepError: true } : o;
+    if (o.ok) s.ok = seq;
+    if (seq > s.done) s.done = seq; // lỗi đã qua kiểm tra trên nên luôn vào đây
   }
   return out;
 }
@@ -170,7 +171,7 @@ export function gateState(parts: Parts, required: readonly Part[]): GateView {
  * (kể cả đã ready, vd. tải lại lỗi ngay sau khi tạo dự án); danh sách tốt mà `stale` (có từ trước khi mở id này,
  * đang tải lại) thì đang tải; danh sách tốt và mới thì về "/" (K1b-16b); còn lại đang tải.
  */
-export function guardState(hasProject: boolean, projects: PartState, stale = false): GuardView {
+export function guardState(hasProject: boolean, projects: PartState, stale?: boolean): GuardView {
   if (hasProject) return { view: "content" };
   if (projects.error) return { view: "error", error: projects.error };
   return projects.ready && !stale ? { view: "redirect" } : { view: "loading" };

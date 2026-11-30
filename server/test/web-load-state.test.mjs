@@ -118,24 +118,24 @@ test("K2: hai lượt về ngược thứ tự -> giữ dữ liệu của lượ
   assert.deepEqual(st.parts.projects, { ready: true, error: "" });
 });
 
-test("K2: lỗi của lượt mới về trước, thành công của lượt cũ về sau -> bỏ kết quả cũ, giữ dữ liệu đang có và lỗi", () => {
+test("K2: lỗi của lượt mới về trước, thành công của lượt cũ về sau -> ghi dữ liệu nhưng giữ lỗi", () => {
   const st = harness();
   st.commit(1, { projects: ok("v1") });
   st.commit(3, { projects: fail("lỗi thử") });
   st.commit(2, { projects: ok("v2") });
-  assert.equal(st.data.projects, "v1");
+  assert.equal(st.data.projects, "v2");
   assert.deepEqual(st.parts.projects, { ready: true, error: "lỗi thử" });
   assert.equal(st.toasts, 1);
 });
 
-test("K2-07: asr, lượt bắt đầu sau lỗi -> dữ liệu của lượt cũ về muộn không đè", () => {
-  // refreshAsr và reload dùng chung loadSeq nên 2 thứ tự của K2-07 đều là: lượt 2 bắt đầu trước, lượt 3 sau.
+test("K2 (asr cùng luật, §5 thiết kế): lỗi lượt mới về trước, thành công lượt cũ về sau -> ghi dữ liệu, giữ câu lỗi", () => {
+  // refreshAsr và reload dùng chung loadSeq: lượt 2 bắt đầu trước, lượt 3 sau.
   {
     const st = harness();
     st.commit(1, { asr: ok("A0") });
     st.commit(3, { asr: fail("ASR-MOI-500") }); // lượt bắt đầu sau lỗi, về trước
-    st.commit(2, { asr: ok("A-cu") }); // lượt bắt đầu trước về muộn
-    assert.equal(st.data.asr, "A0");
+    st.commit(2, { asr: ok("A-cu") }); // lượt bắt đầu trước về muộn: vẫn ghi
+    assert.equal(st.data.asr, "A-cu");
     assert.deepEqual(st.parts.asr, { ready: true, error: "ASR-MOI-500" });
   }
   // đối chứng: lượt mới thành công thì nhận; lượt cũ về muộn sau đó bị bỏ
@@ -147,12 +147,12 @@ test("K2-07: asr, lượt bắt đầu sau lỗi -> dữ liệu của lượt c�
   assert.deepEqual(st.parts.asr, { ready: true, error: "" });
 });
 
-test("K2: lần đầu lỗi mới về trước, thành công cũ về sau -> vẫn là lỗi (chưa ready)", () => {
+test("K2: lần đầu lỗi mới về trước, thành công cũ về sau -> có dữ liệu (ready) nhưng giữ câu lỗi", () => {
   const st = harness();
   st.commit(2, { projects: fail("lỗi thử") });
   st.commit(1, { projects: ok("v1") });
-  assert.deepEqual(st.parts.projects, { ready: false, error: "lỗi thử" });
-  assert.equal(partStatus(st.parts.projects), "error");
+  assert.equal(st.data.projects, "v1");
+  assert.deepEqual(st.parts.projects, { ready: true, error: "lỗi thử" });
 });
 
 test("K2: lỗi cũ về muộn sau thành công mới -> bỏ, không toast, không gắn lỗi", () => {

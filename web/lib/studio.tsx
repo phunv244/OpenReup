@@ -38,8 +38,8 @@ type Studio = Data & {
   parts: Parts;
   task: TaskState | null;
   reload: () => Promise<void>;
-  /** Nút "Thử lại": như reload nhưng xong khi 8 phần chính đã ghi, không chờ /api/asr-models. */
-  retryLoad: () => Promise<void>;
+  /** Nút "Thử lại": như reload nhưng xong khi 8 phần chính đã ghi, không chờ /api/asr-models; có `part` thì xong khi riêng phần đó đã ghi. */
+  retryLoad: (part?: Part) => Promise<void>;
   /** Chỉ làm mới trạng thái GPU + danh sách mô hình nhận diện (?refresh=1), không gọi lại các API khác. */
   refreshAsr: () => Promise<boolean>;
   /** Cập nhật 1 dự án tại chỗ (sau khi lưu) mà không phải tải lại tất cả. */
@@ -147,8 +147,8 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       if (!Object.keys(accepted).length) return;
       setStore((prev) => {
         const next = mergeOutcomes(prev.data, prev.parts, accepted, applyPart);
-        // Trang models đọc lỗi ở data.asr.error: luôn chép từ parts.asr.error. Lỗi thì giữ danh sách cũ
-        // (dữ liệu cũ về muộn sau một lỗi mới hơn đã bị gateOutcomes loại, K2-07).
+        // Trang models đọc lỗi ở data.asr.error: luôn chép từ parts.asr.error. Lỗi thì giữ danh sách cũ;
+        // dữ liệu cũ về muộn sau một lỗi mới hơn (keepError) vẫn giữ câu lỗi đó (K2b).
         if (!accepted.asr) return next;
         return { ...next, data: { ...next.data, asr: { ...next.data.asr, error: next.parts.asr.error || undefined } } };
       });
@@ -163,7 +163,8 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
   /**
    * Lượt tải bắt buộc: bắt đầu ngay (được chạy chồng). Gửi cả 9 request cùng lúc, ghi từng phần ngay khi về
    * (một API chậm không giữ các phần khác ở trạng thái đang tải, vd. Guard chờ `projects` không phải chờ /api/sources).
-   * Lỗi nhóm chính gom lại, báo một lần khi cả nhóm xong. `main` xong khi nhóm chính đã ghi, `all` khi cả asr cũng xong.
+   * Lỗi nhóm chính gom lại, báo một lần khi cả nhóm xong. `main` xong khi nhóm chính đã ghi, `all` khi cả asr cũng xong,
+   * `done[i]` khi riêng phần MAIN_PARTS[i] đã ghi.
    */
   const startLoad = useCallback(() => {
     const seq = ++loadSeq.current;
@@ -172,18 +173,19 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
     inflight.current.set(seq, now);
     const req = Object.fromEntries(PARTS.map((p) => [p, settle(getJSON(URLS[p]))])) as Record<Part, Promise<Outcome>>;
     const fs: Failure[] = [];
-    const main = Promise.all(MAIN_PARTS.map((p) => req[p].then((o) => commit(seq, { [p]: o }, fs)))).then(() => report(fs));
+    const done = MAIN_PARTS.map((p) => req[p].then((o) => commit(seq, { [p]: o }, fs)));
+    const main = Promise.all(done).then(() => report(fs));
     const all = Promise.all([main, req.asr.then((o) => commit(seq, { asr: o }))])
       .then(() => {})
       .finally(() => inflight.current.delete(seq));
-    return { main, all };
+    return { main, all, done };
   }, [commit, report]);
 
   const reload = useCallback(() => startLoad().all, [startLoad]);
-  const retryLoad = useCallback(() => {
-    const { main, all } = startLoad();
-    all.catch(() => {}); // nhóm asr vẫn chạy nền; lỗi (nếu có) không thành promise bị từ chối mà không ai bắt
-    return main;
+  const retryLoad = useCallback((part?: Part) => {
+    const { main, all, done } = startLoad();
+    all.catch(() => {}); // phần còn lại vẫn chạy nền; lỗi (nếu có) không thành promise bị từ chối mà không ai bắt
+    return (part && done[(MAIN_PARTS as Part[]).indexOf(part)]) || main;
   }, [startLoad]);
 
   /** Lượt tải nền (poll định kỳ, quay lại tab): bỏ qua nếu vừa tải < 2 s hoặc còn lượt đang chạy < 10 s. Trả true nếu đã tải. */

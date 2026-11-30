@@ -3,7 +3,7 @@
  * Trạng thái màn chỉnh một bản lồng tiếng: nạp thông số đã lưu, giữ bản sửa chưa lưu (lời, nhân vật, giọng, hình),
  * tính mức làm lại nhỏ nhất (chỉ hình / chỉ tiếng / cả hai / làm lại theo timeline mới) và gửi "Lưu & chạy lại".
  */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useToast } from "@/components/Toasts";
 import { regionInit } from "@/components/video/FrameStage";
 import { Speaker, SubStyle, getJSON } from "@/lib/api";
@@ -97,8 +97,15 @@ export function useDubDetail(jobId: string) {
   }, [jobId, stamp]);
 
   // Xuất lại xong (updated_at đổi) thì nạp lại giá trị đã lưu và làm mới video đang phát.
-  const doneKey = `${d?.updated_at || ""}`;
-  useEffect(() => setStamp((s) => s + 1), [doneKey]);
+  // Lần đầu thấy updated_at của video này (kể cả khi /api/dubbed về muộn) chỉ lưu làm mốc: tải lại lúc đó sẽ xóa bản sửa chưa lưu.
+  const doneAt = d?.updated_at || "";
+  const mark = useRef({ job: "", at: "" });
+  useEffect(() => {
+    if (!doneAt) return;
+    const m = mark.current;
+    if (m.job === jobId && m.at !== doneAt) setStamp((s) => s + 1);
+    mark.current = { job: jobId, at: doneAt };
+  }, [jobId, doneAt]);
 
   const editCount = new Set([...Object.keys(edits), ...Object.keys(spk)]).size;
   // Còn bản sửa chưa xuất lại mà rời trang thì hỏi lại.

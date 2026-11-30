@@ -94,7 +94,7 @@ export function failures(outcomes: Partial<Record<Part, Outcome>>): Failure[] {
 }
 
 /**
- * Câu toast cho các phần lỗi: gom phần cùng lỗi thành 1 câu; mỗi cặp phần + lỗi báo tối đa 1 lần / windowMs
+ * Câu toast cho các phần lỗi: gom phần cùng lỗi thành 1 câu; mỗi cặp phần + lỗi (lỗi mạng: mọi phần chung) báo tối đa 1 lần / windowMs
  * (kể cả khi hồi phục rồi lỗi lại). `shown` lưu lần báo gần nhất, được cập nhật tại chỗ. `asr` không báo (trang models tự hiện lỗi).
  */
 export function toastMessages(failed: Failure[], shown: Map<string, number>, now: number, windowMs = TOAST_WINDOW_MS): string[] {
@@ -102,7 +102,8 @@ export function toastMessages(failed: Failure[], shown: Map<string, number>, now
   const byError = new Map<string, Part[]>();
   for (const { part, error } of failed) {
     if (part === "asr") continue;
-    const key = `${part}\u0000${error}`;
+    // Lỗi mạng báo cùng một câu cho mọi phần, nên dùng chung một khóa: phần khác lỗi mạng trong 30 s không báo lặp.
+    const key = error === NETWORK_ERROR ? error : `${part}\u0000${error}`;
     if (shown.has(key)) continue;
     shown.set(key, now);
     byError.set(error, [...(byError.get(error) || []), part]);

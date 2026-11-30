@@ -77,6 +77,18 @@ test("toastMessages: mỗi phần + lỗi tối đa 1 lần / 30 s, kể cả kh
   assert.equal(toastMessages(f, shown, 30_000).length, 1);
 });
 
+test("toastMessages: lỗi mạng dùng một khóa chung cho mọi phần, không lặp trong 30 s", () => {
+  const shown = new Map();
+  assert.deepEqual(toastMessages(failures({ projects: fail(NETWORK_ERROR) }), shown, 0), [NETWORK_ERROR]);
+  // phần khác cũng lỗi mạng (lượt tải sau, Thử lại): cùng một câu, không báo lại
+  assert.deepEqual(toastMessages(failures({ sources: fail(NETWORK_ERROR) }), shown, 5_000), []);
+  assert.deepEqual(toastMessages(failures({ voices: fail(NETWORK_ERROR), fonts: fail(NETWORK_ERROR) }), shown, 29_999), []);
+  assert.deepEqual(toastMessages(failures({ sources: fail(NETWORK_ERROR) }), shown, 30_000), [NETWORK_ERROR]);
+  // đối chứng: lỗi khác lỗi mạng vẫn tính theo từng phần
+  assert.equal(toastMessages(failures({ sources: fail("lỗi thử") }), shown, 30_001).length, 1);
+  assert.equal(toastMessages(failures({ projects: fail("lỗi thử") }), shown, 30_002).length, 1);
+});
+
 test("isTaskState: bỏ phản hồi lỗi hoặc thiếu running boolean", () => {
   assert.equal(isTaskState({ running: false, history: [] }), true);
   assert.equal(isTaskState({ running: true }), true);

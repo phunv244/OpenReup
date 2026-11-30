@@ -19,15 +19,17 @@ import { OriginalAudioSlider } from "./studio/OriginalAudioSlider";
 
 export function DubConfigModal({ v, projectId, onClose }: { v: WorkItem; projectId: string; onClose: () => void }) {
   const toast = useToast();
-  const { projects, voices, asr, system, startTask } = useStudio();
+  const { projects, voices, asr, parts, system, startTask } = useStudio();
   const proj = projects.find((p) => p.id === projectId);
   const prev: DubParams = v.job?.params || v.dub || {};
   const resumable = Boolean(v.job && v.job.status !== "done");
   const allVoices = [...voices.clones, ...voices.presets];
 
+  // voice / model trong f là lựa chọn của người dùng ("" = chưa chọn). Giá trị thực dùng tính lúc vẽ từ dữ liệu hiện tại
+  // (giọng / mô hình có thể về sau khi mở hộp thoại), dùng chung cho ô chọn, ước tính, kiểm tra và gửi.
   const [f, setF] = useState({
-    voice: prev.voice || proj?.voice || proj?.voices?.[0] || allVoices[0]?.id || "",
-    model: pickModel(asr, prev.model || ""),
+    voice: "",
+    model: "",
     speed: String(prev.speed ?? 0.5),
     bg: String(prev.bg_volume ?? 0.05),
     sub: prev.burn_sub !== false,
@@ -38,6 +40,12 @@ export function DubConfigModal({ v, projectId, onClose }: { v: WorkItem; project
   const [subcover, setSubcover] = useState(regionInit(prev.subcover));
   const [target, setTarget] = useState<RegionTarget | null>(null);
   const [subStyle, setSubStyle] = useState<SubStyle | null>(prev.sub_style || null);
+  const voice = f.voice || prev.voice || proj?.voice || proj?.voices?.[0] || allVoices[0]?.id || "";
+  const model = pickModel(asr, f.model || prev.model || "");
+  const loading = (k: "asr" | "voices") => !parts[k].ready && !parts[k].error;
+  const asrLoading = loading("asr");
+  // Còn chờ dữ liệu để biết giá trị thực dùng thì khóa nút gửi (lỗi thì mở, run() báo lý do).
+  const waiting = asrLoading || (!voice && loading("voices"));
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
     setF({ ...f, [k]: e.target.type === "checkbox" ? (e.target as HTMLInputElement).checked : e.target.value });
 
@@ -46,8 +54,8 @@ export function DubConfigModal({ v, projectId, onClose }: { v: WorkItem; project
   const encode = f.sub || delogo !== "none" || subcover !== "none";
   const slow = 0.5 / Number(f.speed);
   // VieNeu trên CPU: ~1,5 giây máy cho 1 giây lời, lời chiếm ~55% thời lượng video.
-  const vieneu = f.voice.startsWith("vieneu") ? 0.8 : 0;
-  const m = asr.models.find((x) => x.id === f.model);
+  const vieneu = voice.startsWith("vieneu") ? 0.8 : 0;
+  const m = asr.models.find((x) => x.id === model);
   // Đo trên máy 4 nhân, video 8 phút: SenseVoice ~0,07; Paraformer ~0,05; Whisper base ~0,3; small ~1,0 (x thời lượng)
   const sttCost = ({ "sensevoice-small": 0.07, "paraformer-zh": 0.05, base: 0.3 * slow, small: 1.0 * slow } as Record<string, number>)[m?.id || ""]
     ?? (m?.hw === "gpu" ? 2 : 0.5);
@@ -56,7 +64,8 @@ export function DubConfigModal({ v, projectId, onClose }: { v: WorkItem; project
   const lowDisk = system.free_gb && system.free_gb < needGb;
 
   async function run() {
-    if (!asr.models.find((x) => x.id === f.model)?.installed) return toast("Mô hình nhận diện này chưa tải về. Mở mục Mô hình nhận diện để tải.", "error");
+    if (!voice) return toast("Chưa có giọng lồng tiếng. Thêm giọng ở mục Tài nguyên → Giọng đọc.", "error");
+    if (!m?.installed) return toast("Mô hình nhận diện này chưa tải về. Mở mục Mô hình nhận diện để tải.", "error");
     if (!delogo) return toast("Hãy kéo chuột trên khung hình để khoanh vùng logo", "error");
     if (!subcover) return toast("Hãy kéo chuột trên khung hình để khoanh vùng phụ đề gốc", "error");
     const ok = await startTask(
@@ -65,8 +74,8 @@ export function DubConfigModal({ v, projectId, onClose }: { v: WorkItem; project
         project_id: projectId,
         rel_path: v.rel_path,
         speed: Number(f.speed),
-        voice: f.voice,
-        model: f.model,
+        voice,
+        model,
         bg_volume: Number(f.bg),
         delogo,
         subcover,
@@ -102,7 +111,8 @@ export function DubConfigModal({ v, projectId, onClose }: { v: WorkItem; project
       <div className="form-grid">
         <div className="field">
           <label htmlFor="mc-voice">Giọng lồng tiếng</label>
-          <select id="mc-voice" className="select" value={f.voice} onChange={set("voice")}>
+          <select id="mc-voice" className="select" value={voice} onChange={set("voice")}>
+            {!voice && <option value="">{loading("voices") ? "Đang tải giọng…" : "Chưa có giọng"}</option>}
             <Options list={voiceOptions(allVoices, proj, prev.voice)} />
           </select>
           <div className="help">
@@ -111,7 +121,8 @@ export function DubConfigModal({ v, projectId, onClose }: { v: WorkItem; project
         </div>
         <div className="field">
           <label htmlFor="mc-model">Mô hình nhận diện tiếng Trung</label>
-          <select id="mc-model" className="select" value={f.model} onChange={set("model")}>
+          <select id="mc-model" className="select" value={model} onChange={set("model")}>
+            {asrLoading && <option value="">Đang tải danh sách mô hình…</option>}
             {asr.models.map((x) => (
               <option key={x.id} value={x.id} disabled={!x.installed}>
                 {x.name + asrTag(asr, x.id)}
@@ -178,7 +189,7 @@ export function DubConfigModal({ v, projectId, onClose }: { v: WorkItem; project
         <button className="btn btn-light" type="button" onClick={onClose}>
           Hủy
         </button>
-        <button className="btn btn-primary" type="button" onClick={run}>
+        <button className="btn btn-primary" type="button" disabled={waiting} onClick={run}>
           <Icon name="mic" size={16} /> {resumable ? "Tiếp tục lồng tiếng" : "Bắt đầu lồng tiếng"}
         </button>
       </div>

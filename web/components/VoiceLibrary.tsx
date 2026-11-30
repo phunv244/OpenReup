@@ -101,7 +101,9 @@ function CloneVoiceModal({ onClose }: { onClose: () => void }) {
   const { sources, reload } = useStudio();
   const videos = sources.map((s) => [s.rel_path, s.name] as [string, string]);
   const [src, setSrc] = useState<Src>("upload");
-  const [f, setF] = useState({ name: "", url: "", video: videos[0]?.[0] || "", mode: "auto", start: "", end: "" });
+  const [f, setF] = useState({ name: "", url: "", video: "", mode: "auto", start: "", end: "" });
+  // Video thực dùng tính lúc vẽ (danh sách nguồn có thể về sau khi mở hộp thoại): ô chọn hiện gì thì gửi đúng cái đó.
+  const video = f.video || videos[0]?.[0] || "";
   const [file, setFile] = useState<File | null>(null);
   const [step, setStep] = useState(""); // "", "upload", "work"
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
@@ -126,7 +128,8 @@ function CloneVoiceModal({ onClose }: { onClose: () => void }) {
         if (!up.ok) throw new Error(up.error || "Không tải được file lên");
         Object.assign(body, { upload: up.token, upload_name: file.name });
       } else if (src === "url") body.url = f.url.trim();
-      else body.rel_path = f.video;
+      else if (video) body.rel_path = video;
+      else return toast("Chưa có video đã tải", "error");
       setStep("work");
       const d = await postJSON<{ voice: Voice }>("/api/voices/create", body);
       if (!d.ok) throw new Error(d.error || "Không tạo được giọng");
@@ -176,7 +179,7 @@ function CloneVoiceModal({ onClose }: { onClose: () => void }) {
       )}
       {src === "video" && (
         <div className="field">
-          <select className="select" aria-label="Video đã tải" value={f.video} onChange={set("video")}>
+          <select className="select" aria-label="Video đã tải" value={video} onChange={set("video")}>
             <Options list={videos} />
           </select>
         </div>
@@ -260,7 +263,7 @@ export function VoiceLibrary() {
       </Callout>
       <div className="toolbar">
         <input className="input" maxLength={200} value={text} onChange={(e) => setText(e.target.value)} aria-label="Câu dùng để nghe thử" placeholder="Câu dùng để nghe thử..." />
-        {/* D8: modal Clone lấy video đầu tiên lúc mở; chưa tải xong thì khóa để không gửi đường dẫn rỗng. */}
+        {/* D8: khóa khi danh sách giọng chưa về; hộp thoại tự lấy video đầu tiên khi nguồn về, nguồn lỗi/rỗng vẫn tải file / dán link được. */}
         <button className="btn btn-primary" type="button" disabled={!parts.voices.ready} onClick={() => setCloning(true)}>
           <Icon name="plus" size={16} /> Clone giọng mới
         </button>

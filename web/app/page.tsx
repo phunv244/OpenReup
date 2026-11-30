@@ -6,10 +6,42 @@ import { Icon } from "@/components/Icon";
 import { NewProjectModal } from "@/components/projects/NewProjectModal";
 import { ProjectCard, ProjectRow } from "@/components/projects/ProjectCard";
 import { Filter, Sort, View, useProjectList } from "@/components/projects/useProjectList";
+import { LoadGate, S, times } from "@/components/LoadGate";
 import { Topbar } from "@/components/Shell";
 import { Seg } from "@/components/ui";
 import { projHref } from "@/lib/format";
 import { useStudio } from "@/lib/studio";
+
+/** D4: giữ chỗ theo kiểu xem đã lưu (lưới / danh sách). */
+const HomeSkeleton = ({ view }: { view: "grid" | "list" }) => (
+  <div aria-hidden="true">
+    <div className="pbar">
+      <S w="100%" h={36} />
+    </div>
+    {view === "list" ? (
+      <div className="plist skel-4">
+        {times(6, (i) => (
+          <div key={i} className="prow skel-card">
+            <S w="55%" h={16} />
+          </div>
+        ))}
+      </div>
+    ) : (
+      <div className="proj-grid skel-3">
+        {times(6, (i) => (
+          <div key={i} className="pcard skel-card">
+            <S w="60%" h={20} />
+            <S w="40%" />
+            <div className="pcard-syn">
+              <S w="100%" />
+            </div>
+            <S w="50%" />
+          </div>
+        ))}
+      </div>
+    )}
+  </div>
+);
 
 export default function ProjectsPage() {
   const { projects, parts } = useStudio();
@@ -34,6 +66,7 @@ export default function ProjectsPage() {
         }
       />
       <main className="content">
+        <LoadGate required={["projects"]} noun="danh sách dự án" skeleton={<HomeSkeleton view={prefs.view} />}>
         {/* Chưa có dự án nào thì thanh tìm/lọc/sắp xếp không có tác dụng: chỉ còn thẻ "Tạo dự án mới". */}
         {projects.length > 0 && (
         <div className="pbar">
@@ -120,6 +153,7 @@ export default function ProjectsPage() {
             )}
           </div>
         )}
+        </LoadGate>
       </main>
       {creating && <NewProjectModal onClose={() => setCreating(false)} />}
     </>

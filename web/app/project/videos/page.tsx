@@ -6,6 +6,7 @@ import { PlayerModal } from "@/components/Modal";
 import { Topbar } from "@/components/Shell";
 import { ProgressBar } from "@/components/TaskCard";
 import { useToast } from "@/components/Toasts";
+import { LoadGate, RowsSkeleton } from "@/components/LoadGate";
 import { EmptyState, Menu, Seg } from "@/components/ui";
 import { AddVideoModal } from "@/components/video/AddVideoModal";
 import { DubConfigModal } from "@/components/video/DubConfigModal";
@@ -196,7 +197,7 @@ function VideoRow({ v, open }: { v: WorkItem; open: (d: Dialog) => void }) {
 
 export default function VideosPage() {
   const pid = useProjectId();
-  const { sources, dubbed, bili, task, loaded } = useStudio();
+  const { sources, dubbed, bili, task } = useStudio();
   const [filter, setFilter] = useState<Filter>("all");
   const [q, setQ] = useState("");
   const [dialog, setDialog] = useState<Dialog>(null);
@@ -246,8 +247,10 @@ export default function VideosPage() {
             <ProgressBar task={task} />
           </div>
         )}
+        {/* Phần bilibili lỗi không chặn trang (chỉ dùng để đặt tiêu đề). */}
+        <LoadGate required={["sources", "dubbed"]} noun="danh sách video" skeleton={<RowsSkeleton />}>
         <div className="vlist">
-          {!loaded ? null : !items.length ? (
+          {!items.length ? (
             <EmptyState icon="film" title="Chưa có video nào" desc="Dán link Bilibili / YouTube để tải video đầu tiên, hoặc tải từ Kho Douyin.">
               <button className="btn btn-primary" type="button" onClick={() => setDialog({ kind: "add" })}>
                 <Icon name="plus" size={16} /> Thêm video
@@ -259,6 +262,7 @@ export default function VideosPage() {
             shown.map((v) => <VideoRow key={v.rel_path} v={v} open={setDialog} />)
           )}
         </div>
+        </LoadGate>
       </main>
 
       {dialog?.kind === "add" && <AddVideoModal projectId={pid} onClose={close} />}

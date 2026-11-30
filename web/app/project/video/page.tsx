@@ -11,6 +11,7 @@ import { Suspense, useRef, useState } from "react";
 import Link from "next/link";
 import { Icon } from "@/components/Icon";
 import { Topbar } from "@/components/Shell";
+import { RowsSkeleton } from "@/components/LoadGate";
 import { EmptyState } from "@/components/ui";
 import { DubScript } from "@/components/video/DubScript";
 import { LogoToggle, RegionTarget, activeTarget } from "@/components/video/FrameStage";
@@ -60,7 +61,16 @@ function Detail() {
         </EmptyState>
       </main>
     );
-  if (!info) return <main className="content"><p className="muted">Đang tải...</p></main>;
+  // D6: cùng khung với skeleton của Guard để không nháy / lệch bố cục.
+  if (!info)
+    return (
+      <>
+        <Topbar title="Video" back={{ href: projHref(pid, "videos"), label: "Video & Lồng tiếng" }} />
+        <main className="content" aria-busy="true">
+          <RowsSkeleton />
+        </main>
+      </>
+    );
 
   const proj = projects.find((p) => p.id === (info.project_id || pid));
   // Chỉ thông tin người dùng cần khi chỉnh: thời lượng + số câu (độ phân giải, tốc độ, mô hình là chi tiết kỹ thuật).

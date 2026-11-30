@@ -155,3 +155,37 @@ export function shouldBackgroundLoad(now: number, lastStartAt: number, inflight:
   for (const at of inflight) if (now - at < stall) return false;
   return true;
 }
+
+/** Vùng nội dung có LoadGate: lỗi (phần bắt buộc chưa từng tải được mà lỗi), đang tải, hoặc nội dung. */
+export type GateView = { view: "error"; error: string } | { view: "loading" } | { view: "content" };
+export type GuardView = GateView | { view: "redirect" };
+
+/** Duyệt theo thứ tự `required`: phần lỗi đầu tiên thắng; không lỗi mà còn phần chưa tải thì đang tải. */
+export function gateState(parts: Parts, required: readonly Part[]): GateView {
+  let loading = false;
+  for (const p of required) {
+    const s = partStatus(parts[p]);
+    if (s === "error") return { view: "error", error: parts[p].error };
+    if (s === "loading") loading = true;
+  }
+  return loading ? { view: "loading" } : { view: "content" };
+}
+
+/**
+ * Guard các trang dự án. Có dự án thì luôn hiện nội dung (lỗi nền chỉ toast). Không có dự án: lỗi thì báo lỗi
+ * (kể cả đã ready, vd. tải lại lỗi ngay sau khi tạo dự án), danh sách tốt thì về "/", còn lại đang tải.
+ */
+export function guardState(hasProject: boolean, projects: PartState): GuardView {
+  if (hasProject) return { view: "content" };
+  if (projects.error) return { view: "error", error: projects.error };
+  return projects.ready ? { view: "redirect" } : { view: "loading" };
+}
+
+/** Câu lỗi trong khối lỗi: không hiện mã HTTP trần (câu dự phòng của api.ts). */
+export function loadErrorText(error: string): string {
+  const again = "Bấm Thử lại sau ít giây.";
+  if (error === NETWORK_ERROR) return "Không kết nối được máy chủ OpenReup. Kiểm tra máy chủ đã chạy rồi bấm Thử lại.";
+  if (error === BAD_DATA_ERROR) return `${BAD_DATA_ERROR}. ${again}`;
+  if (/^Lỗi máy chủ \(HTTP \d+\)$/.test(error)) return `Máy chủ gặp lỗi. ${again}`;
+  return `Máy chủ báo lỗi: ${error.replace(/[\s.]+$/, "")}. ${again}`;
+}

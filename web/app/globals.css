@@ -608,6 +608,24 @@ fieldset.group .check { margin-top: 10px; }
 .empty h4 { font-size: var(--fs-headline); margin-bottom: 4px; color: var(--text); }
 .empty p { margin: 0 0 16px; font-size: var(--fs-body); }
 
+/* Đang tải / lỗi + "Thử lại" (LoadGate). Đặt sau .empty p vì .load-err p cùng độ ưu tiên. */
+.load-err .empty-ico { background: var(--red-soft); color: var(--red); }
+.load-err p {
+  max-width: 46ch; margin-inline: auto; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+}
+.load-err-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.load-err .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.load-err .btn[aria-disabled="true"] { opacity: 0.6; cursor: progress; }
+.load-err .btn[aria-disabled="true"] .ic { animation: sub-spin 0.8s linear infinite; }
+.btn-retry { min-width: 132px; } /* đổi chữ không làm nút nhảy */
+.skel-card { pointer-events: none; }
+.sk-wrap { display: contents; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (max-width: 640px) { .skel-3 > :nth-child(n + 4), .skel-4 > :nth-child(n + 5) { display: none; } }
+/* Luật chung chỉ rút ngắn thời gian hiệu ứng: icon xoay phải đứng yên hẳn. */
+@media (prefers-reduced-motion: reduce) { .load-err .btn[aria-disabled="true"] .ic { animation: none; } }
+
 /* Bảng */
 .table-wrap { overflow-x: auto; }
 .table-wrap.bordered { border: 1px solid var(--border); border-radius: 10px; }

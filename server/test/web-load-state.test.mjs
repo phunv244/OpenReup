@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   BAD_DATA_ERROR, MAIN_PARTS, NETWORK_ERROR, PARTS, failures, gateOutcomes, initialParts, initialSeqs, isTaskState, mergeOutcomes, partStatus,
-  settle, shouldBackgroundLoad, toastMessages,
+  settle, shouldBackgroundLoad, toastMessages, gateState, guardState, loadErrorText,
 } from "../../web/lib/load-state.ts";
 
 const apply = (d, part, value) => ({ ...d, [part]: value });
@@ -146,4 +146,37 @@ test("K2: lượt nền bỏ qua khi lượt gần nhất < 2 s hoặc còn lư�
   const inflight = [];
   for (const t of [5_000, 5_400, 5_900]) if (shouldBackgroundLoad(t, last, inflight)) { started++; last = t; inflight.push(t); }
   assert.equal(started, 1);
+});
+
+// ---- K1b: trạng thái vùng nội dung ----
+const partsWith = (over) => ({ ...initialParts(), ...over });
+test("gateState: lỗi thắng đang tải, phần lỗi đầu tiên theo required, đã ready mà lỗi nền vẫn là nội dung", () => {
+  const P = partsWith({ sources: { ready: false, error: "" }, dubbed: { ready: false, error: "lỗi d" } });
+  assert.deepEqual(gateState(P, ["sources", "dubbed"]), { view: "error", error: "lỗi d" });
+  const Q = partsWith({ sources: { ready: false, error: "lỗi s" }, dubbed: { ready: false, error: "lỗi d" } });
+  assert.deepEqual(gateState(Q, ["dubbed", "sources"]), { view: "error", error: "lỗi d" });
+  assert.deepEqual(gateState(Q, ["sources", "dubbed"]), { view: "error", error: "lỗi s" });
+  assert.deepEqual(gateState(initialParts(), ["projects"]), { view: "loading" });
+  assert.deepEqual(gateState(partsWith({ projects: { ready: true, error: "lỗi nền" } }), ["projects"]), { view: "content" });
+  assert.deepEqual(gateState(partsWith({ projects: { ready: true, error: "" } }), ["projects"]), { view: "content" });
+  assert.deepEqual(gateState(initialParts(), []), { view: "content" });
+});
+
+test("guardState: đủ 4 nhánh, gồm ready + lỗi + thiếu dự án", () => {
+  assert.deepEqual(guardState(true, { ready: true, error: "lỗi nền" }), { view: "content" });
+  assert.deepEqual(guardState(true, { ready: false, error: "" }), { view: "content" });
+  assert.deepEqual(guardState(false, { ready: true, error: "lỗi thử" }), { view: "error", error: "lỗi thử" });
+  assert.deepEqual(guardState(false, { ready: false, error: "lỗi thử" }), { view: "error", error: "lỗi thử" });
+  assert.deepEqual(guardState(false, { ready: true, error: "" }), { view: "redirect" });
+  assert.deepEqual(guardState(false, { ready: false, error: "" }), { view: "loading" });
+});
+
+test("loadErrorText: mạng, JSON hỏng, HTTP N, câu server có và không có dấu chấm cuối", () => {
+  assert.equal(loadErrorText(NETWORK_ERROR), "Không kết nối được máy chủ OpenReup. Kiểm tra máy chủ đã chạy rồi bấm Thử lại.");
+  assert.equal(loadErrorText(BAD_DATA_ERROR), "Máy chủ trả dữ liệu không đọc được. Bấm Thử lại sau ít giây.");
+  assert.equal(loadErrorText("Lỗi máy chủ (HTTP 500)"), "Máy chủ gặp lỗi. Bấm Thử lại sau ít giây.");
+  assert.equal(loadErrorText("Lỗi máy chủ (HTTP 502)"), "Máy chủ gặp lỗi. Bấm Thử lại sau ít giây.");
+  assert.equal(loadErrorText("Hết dung lượng đĩa."), "Máy chủ báo lỗi: Hết dung lượng đĩa. Bấm Thử lại sau ít giây.");
+  assert.equal(loadErrorText("Hết dung lượng đĩa  "), "Máy chủ báo lỗi: Hết dung lượng đĩa. Bấm Thử lại sau ít giây.");
+  assert.doesNotMatch(loadErrorText("Lỗi máy chủ (HTTP 503)"), /HTTP|\d{3}/);
 });

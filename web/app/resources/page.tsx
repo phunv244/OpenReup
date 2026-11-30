@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/Icon";
+import { LoadGate, RowsSkeleton } from "@/components/LoadGate";
 import { Topbar } from "@/components/Shell";
 import { useToast } from "@/components/Toasts";
 import { Callout, Seg } from "@/components/ui";
@@ -48,7 +49,7 @@ function FontRow({ f }: { f: FontInfo }) {
 
 export default function ResourcesPage() {
   const toast = useToast();
-  const { fonts, systemFonts, voices, reload, loaded } = useStudio();
+  const { fonts, systemFonts, voices, reload, parts } = useStudio();
   const [tab, setTab] = useState<Tab>("fonts");
   // Liên kết từ chỗ chọn giọng mở thẳng mục Giọng đọc (?tab=voices)
   useEffect(() => {
@@ -97,17 +98,19 @@ export default function ResourcesPage() {
             value={tab}
             onChange={setTab}
             items={[
-              { v: "fonts", label: "Font chữ ", count: fonts.length },
-              { v: "voices", label: "Giọng đọc ", count: voices.clones.length + voices.presets.length },
+              // Chưa tải được thì ẩn số (không hiện 0).
+              { v: "fonts", label: "Font chữ ", count: parts.fonts.ready ? fonts.length : undefined },
+              { v: "voices", label: "Giọng đọc ", count: parts.voices.ready ? voices.clones.length + voices.presets.length : undefined },
             ]}
           />
         </div>
-        {!loaded ? null : tab === "voices" ? <VoiceLibrary /> : <>
+        {tab === "voices" ? <VoiceLibrary /> : <>
         <Callout tone="info" icon="type">
           Font tải lên ở đây dùng được cho phụ đề Việt của <b>mọi dự án</b> (chọn khi lồng tiếng, hoặc mở video → tab <b>Hình &amp; phụ đề</b> → ô <b>Font chữ</b>). Chọn font có đủ dấu
           tiếng Việt.
         </Callout>
 
+        <LoadGate key="fonts" required={["fonts"]} noun="font chữ" skeleton={<RowsSkeleton />}>
         {/* Kéo file vào bất kỳ đâu trong khối này để tải lên; vùng nét đứt chỉ hiện khi đang kéo file. */}
         <section
           className="card drop-host"
@@ -158,6 +161,7 @@ export default function ResourcesPage() {
             <p className="muted pad">Các font tiếng Việt cài sẵn trong hệ điều hành, luôn dùng được cho phụ đề mà không cần tải lên.</p>
           )}
         </section>
+        </LoadGate>
         </>}
       </main>
     </>

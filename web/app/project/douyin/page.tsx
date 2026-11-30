@@ -5,6 +5,7 @@ import { BatchTab } from "@/components/douyin/BatchTab";
 import { ListTab } from "@/components/douyin/ListTab";
 import { ScanTab } from "@/components/douyin/ScanTab";
 import { Icon } from "@/components/Icon";
+import { LoadGate, RowsSkeleton } from "@/components/LoadGate";
 import { Topbar } from "@/components/Shell";
 import { ProgressBar } from "@/components/TaskCard";
 import { projHref, taskName } from "@/lib/format";
@@ -20,9 +21,9 @@ const TABS = [
 export default function DouyinPage() {
   const pid = useProjectId();
   const params = useSearchParams();
-  const { task, loaded, videos } = useStudio();
-  // Kho rỗng thì mở thẳng "Quét kênh" (việc duy nhất làm được); có video rồi mới mặc định "Danh sách video".
-  const want = params.get("tab") || (loaded && !videos.length ? "scan" : "list");
+  const { task, parts, videos } = useStudio();
+  // Kho rỗng thì mở thẳng "Quét kênh" (việc duy nhất làm được); có video rồi, hoặc tải lỗi, thì ở "Danh sách video".
+  const want = params.get("tab") || (parts.videos.ready && !videos.length ? "scan" : "list");
   const tab = TABS.find((t) => t[0] === want) || TABS[0];
   const busy = task?.running && (task.task_type === "scan_web" || task.task_type === "download");
   return (
@@ -44,9 +45,22 @@ export default function DouyinPage() {
             <ProgressBar task={task} />
           </div>
         )}
-        {/* Chưa tải xong dữ liệu thì không hiện "chưa quét kênh" / danh sách rỗng sớm. */}
-        {loaded && tab[0] === "list" && <ListTab pid={pid} />}
-        {loaded && tab[0] === "batch" && <BatchTab pid={pid} />}
+        {/* Chưa tải xong dữ liệu thì không hiện "chưa quét kênh" / danh sách rỗng sớm. Quét kênh không cần dữ liệu. */}
+        {tab[0] !== "scan" && (
+          <LoadGate
+            key={tab[0]}
+            required={["videos"]}
+            noun="kho Douyin"
+            skeleton={<RowsSkeleton />}
+            link={
+              <Link className="btn btn-quiet" href={projHref(pid, "douyin", "&tab=scan")}>
+                Sang Quét kênh
+              </Link>
+            }
+          >
+            {tab[0] === "list" ? <ListTab pid={pid} /> : <BatchTab pid={pid} />}
+          </LoadGate>
+        )}
         {tab[0] === "scan" && <ScanTab />}
       </main>
     </>

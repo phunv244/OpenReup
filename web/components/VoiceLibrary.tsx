@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Icon } from "@/components/Icon";
 import { Modal } from "@/components/Modal";
 import { useToast } from "@/components/Toasts";
+import { LoadGate, RowsSkeleton } from "./LoadGate";
 import { Callout, Options, Seg } from "@/components/ui";
 import { Voice, postJSON, uploadFile } from "@/lib/api";
 import { fmtDur } from "@/lib/format";
@@ -212,7 +213,7 @@ function CloneVoiceModal({ onClose }: { onClose: () => void }) {
 }
 
 export function VoiceLibrary() {
-  const { voices } = useStudio();
+  const { voices, parts } = useStudio();
   const [text, setText] = useState(DEFAULT_PREVIEW_TEXT);
   const [cloning, setCloning] = useState(false);
   return (
@@ -222,10 +223,12 @@ export function VoiceLibrary() {
       </Callout>
       <div className="toolbar">
         <input className="input" maxLength={200} value={text} onChange={(e) => setText(e.target.value)} aria-label="Câu dùng để nghe thử" placeholder="Câu dùng để nghe thử..." />
-        <button className="btn btn-primary" type="button" onClick={() => setCloning(true)}>
+        {/* D8: modal Clone lấy video đầu tiên lúc mở; chưa tải xong thì khóa để không gửi đường dẫn rỗng. */}
+        <button className="btn btn-primary" type="button" disabled={!parts.voices.ready} onClick={() => setCloning(true)}>
           <Icon name="plus" size={16} /> Clone giọng mới
         </button>
       </div>
+      <LoadGate key="voices" required={["voices"]} noun="giọng đọc" skeleton={<RowsSkeleton />}>
       <section className="card">
         <header className="card-head">
           <h3>
@@ -251,6 +254,7 @@ export function VoiceLibrary() {
           <VoiceRow key={v.id} v={v} text={text} />
         ))}
       </section>
+      </LoadGate>
       {cloning && <CloneVoiceModal onClose={() => setCloning(false)} />}
     </>
   );

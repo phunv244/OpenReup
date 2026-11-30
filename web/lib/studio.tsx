@@ -38,6 +38,8 @@ type Studio = Data & {
   parts: Parts;
   task: TaskState | null;
   reload: () => Promise<void>;
+  /** Nút "Thử lại": như reload nhưng xong khi 8 phần chính đã ghi, không chờ /api/asr-models. */
+  retryLoad: () => Promise<void>;
   /** Chỉ làm mới trạng thái GPU + danh sách mô hình nhận diện (?refresh=1), không gọi lại các API khác. */
   refreshAsr: () => Promise<boolean>;
   /** Cập nhật 1 dự án tại chỗ (sau khi lưu) mà không phải tải lại tất cả. */
@@ -152,23 +154,27 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
 
   /**
    * Lượt tải bắt buộc: bắt đầu ngay (được chạy chồng). Gửi cả 9 request cùng lúc, ghi theo 2 nhóm:
-   * 8 phần chính không phải chờ /api/asr-models (có thể chạy asr.py lâu). Promise chỉ xong khi cả 2 nhóm xong.
+   * 8 phần chính không phải chờ /api/asr-models (có thể chạy asr.py lâu). `main` xong khi nhóm chính đã ghi, `all` khi cả 2 nhóm xong.
    */
-  const reload = useCallback(async () => {
+  const startLoad = useCallback(() => {
     const seq = ++loadSeq.current;
     const now = Date.now();
     lastLoadAt.current = now;
     inflight.current.set(seq, now);
     const req = Object.fromEntries(PARTS.map((p) => [p, settle(getJSON(URLS[p]))])) as Record<Part, Promise<Outcome>>;
-    try {
-      await Promise.all([
-        Promise.all(MAIN_PARTS.map((p) => req[p])).then((rs) => commit(seq, Object.fromEntries(MAIN_PARTS.map((p, i) => [p, rs[i]])))),
-        req.asr.then((o) => commit(seq, { asr: o })),
-      ]);
-    } finally {
-      inflight.current.delete(seq);
-    }
+    const main = Promise.all(MAIN_PARTS.map((p) => req[p])).then((rs) => commit(seq, Object.fromEntries(MAIN_PARTS.map((p, i) => [p, rs[i]]))));
+    const all = Promise.all([main, req.asr.then((o) => commit(seq, { asr: o }))])
+      .then(() => {})
+      .finally(() => inflight.current.delete(seq));
+    return { main, all };
   }, [commit]);
+
+  const reload = useCallback(() => startLoad().all, [startLoad]);
+  const retryLoad = useCallback(() => {
+    const { main, all } = startLoad();
+    all.catch(() => {}); // nhóm asr vẫn chạy nền; lỗi (nếu có) không thành promise bị từ chối mà không ai bắt
+    return main;
+  }, [startLoad]);
 
   /** Lượt tải nền (poll định kỳ, quay lại tab): bỏ qua nếu vừa tải < 2 s hoặc còn lượt đang chạy < 10 s. Trả true nếu đã tải. */
   const reloadInBackground = useCallback(() => {
@@ -286,7 +292,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
   );
 
   return (
-    <StudioContext.Provider value={{ ...store.data, parts: store.parts, loaded, task, reload, refreshAsr, patchProject, startTask, stopTask, unqueue }}>
+    <StudioContext.Provider value={{ ...store.data, parts: store.parts, loaded, task, reload, retryLoad, refreshAsr, patchProject, startTask, stopTask, unqueue }}>
       {children}
     </StudioContext.Provider>
   );

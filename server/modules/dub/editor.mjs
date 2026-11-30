@@ -79,14 +79,19 @@ export function createDubEditor(dub, validAgyModel, onTaskEnd) {
       return spawnTask("dub_video", VENV_PYTHON, args, rel);
     },
 
-    /** Phụ đề phân trang (video 90 tiếng có >100k câu). */
+    /**
+     * Phụ đề phân trang (video 90 tiếng có >100k câu). exported_at: updated_at của job trong dubbed.json (giữ nguyên chuỗi, "" nếu
+     * chưa có) — mã phiên bản bản xuất để giao diện biết câu đang hiện thuộc bản nào. Đọc mốc TRƯỚC tệp dự án và câu: pipeline ghi câu
+     * trước, dubbed.json sau cùng, nên mốc không bao giờ mới hơn câu trả về (xen giữa thì chỉ tải lại thừa, không bỏ sót).
+     */
     segments(jobId, qs) {
+      const exported_at = String(dub.list().find((v) => v.job_id === jobId)?.updated_at || "");
       const proj = projectOr(jobId, 404, NO_SUBS);
       const offset = Math.max(0, Number(qs.offset) || 0);
       const limit = Math.min(500, Math.max(1, Number(qs.limit) || 100));
       const text = String(qs.q || "").trim().toLowerCase();
       const page = seg.page(jobId, { onlyEmpty: qs.only === "empty", text, limit, offset });
-      return { ...legacyJobFields(jobId, proj), total: page.total, empty: page.empty, matched: page.matched, offset, items: page.items, timeline_dirty: seg.dirtyRev(jobId) > 0 };
+      return { ...legacyJobFields(jobId, proj), total: page.total, empty: page.empty, matched: page.matched, offset, items: page.items, timeline_dirty: seg.dirtyRev(jobId) > 0, exported_at };
     },
 
     outline(jobId) {

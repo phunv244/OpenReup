@@ -3,7 +3,7 @@
  * Trạng thái màn chỉnh một bản lồng tiếng: nạp thông số đã lưu, giữ bản sửa chưa lưu (lời, nhân vật, giọng, hình),
  * tính mức làm lại nhỏ nhất (chỉ hình / chỉ tiếng / cả hai / làm lại theo timeline mới) và gửi "Lưu & chạy lại".
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useToast } from "@/components/Toasts";
 import { regionInit } from "@/components/video/FrameStage";
 import { Speaker, SubStyle, getJSON } from "@/lib/api";
@@ -27,6 +27,7 @@ export type DubInfo = {
   total: number;
   empty: number;
   timeline_dirty?: boolean;
+  exported_at?: string; // updated_at của bản xuất (dubbed.json) mà câu trả về thuộc về; "" = chưa có
 };
 
 export type Plan = "full" | "both" | "video" | "audio" | "";
@@ -57,7 +58,10 @@ export function useDubDetail(jobId: string) {
   const [spk, setSpk] = useState<Record<string, string>>({}); // {id: nhân vật mới}
   const [structural, setStructural] = useState(false); // đã cắt/ghép/xóa/dời giờ câu, chưa xuất lại
   const [tableKey, setTableKey] = useState(0);
-  const [stamp, setStamp] = useState(0); // đổi để tải lại sau khi xuất lại xong / hoàn tác
+  const [stamp, setStamp] = useState(0); // tăng khi câu vừa tải đã về: bảng, timeline, video nạp lại theo nó
+  const [loadNo, setLoadNo] = useState(0); // tăng để yêu cầu tải lại câu (xuất lại xong / hoàn tác)
+  // Mốc exported_at của lần tải câu gần nhất đã nhận. null: chưa có kết quả; at null: lượt đầu của job này lỗi.
+  const [mark, setMark] = useState<{ job: string; at?: string | null } | null>(null);
 
   const d = dubbed.find((x) => x.job_id === jobId);
   const running = Boolean(task?.running && task.target === jobId);
@@ -66,16 +70,18 @@ export function useDubDetail(jobId: string) {
   useEffect(() => {
     setInfo(null);
     setLoadError("");
+    setMark(null);
   }, [jobId]);
 
-  const sentAt = useRef(0); // lúc gửi lượt tải câu gần nhất (so với updated_at khi chưa có mốc)
   useEffect(() => {
     if (!jobId) return;
-    sentAt.current = Date.now();
     let stale = false; // đổi job/tải lại nhanh: bỏ kết quả của lần tải cũ về sau, không cho đè dữ liệu mới
+    // Lỗi: đã có mốc của job này thì giữ nguyên object (hoàn tác lỗi không được khiến trang tự tải lại, xóa bản sửa sau đó).
+    const failed = () => !stale && setMark((m) => (m?.job === jobId ? m : { job: jobId, at: null }));
     getJSON<DubInfo>(`/api/dub/segments?id=${encodeURIComponent(jobId)}&limit=1`).then((r) => {
       if (stale) return;
       if (r.error) {
+        failed();
         setLoadError(r.error);
         return toast(r.error, "error");
       }
@@ -91,25 +97,29 @@ export function useDubDetail(jobId: string) {
       setEdits({});
       setSpk({});
       setStructural(Boolean(r.timeline_dirty));
-    });
+      setMark({ job: jobId, at: r.exported_at });
+      setStamp((s) => s + 1);
+    }, failed);
     return () => {
       stale = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [jobId, stamp]);
+  }, [jobId, loadNo]);
 
-  // Xuất lại xong (updated_at đổi) thì nạp lại giá trị đã lưu và làm mới video đang phát.
-  // Lần đầu thấy updated_at của video này (kể cả khi /api/dubbed về muộn hay lỗi trước đó) thì lấy làm mốc và chỉ tải lại khi
-  // bản xuất không cũ hơn lượt tải câu: cũ hơn thì câu đang hiện đã mới, tải lại sẽ xóa bản sửa chưa lưu. updated_at ghi
-  // theo giờ máy chạy app, chính xác đến giây, nên cùng giây với lượt tải vẫn tải lại.
-  const doneAt = d?.updated_at || "";
-  const mark = useRef({ job: "", at: "" });
+  // /api/dubbed chỉ báo "có thể có bản xuất mới": updated_at khác mốc thì hỏi lại server, chỉ tải lại khi exported_at của chính
+  // segments đã đổi (dubbed cũ về muộn không gây tải lại). Chuỗi giờ là mã phiên bản: chỉ so bằng/khác, không dùng đồng hồ trình duyệt.
+  // Phụ thuộc object d (mỗi phản hồi dubbed là object mới) để lần hỏi lỗi được thử lại ở lượt dubbed sau, không vòng thử lại riêng.
   useEffect(() => {
-    if (!doneAt) return;
-    const m = mark.current;
-    if (m.job === jobId ? m.at !== doneAt : Date.parse(doneAt) >= sentAt.current - (sentAt.current % 1000)) setStamp((s) => s + 1);
-    mark.current = { job: jobId, at: doneAt };
-  }, [jobId, doneAt]);
+    if (mark?.job !== jobId || !d?.updated_at || d.updated_at === mark.at) return;
+    let stale = false;
+    getJSON<DubInfo>(`/api/dub/segments?id=${encodeURIComponent(jobId)}&limit=1`).then(
+      (r) => !stale && !r.error && r.exported_at && r.exported_at !== mark.at && setLoadNo((n) => n + 1),
+      () => {}
+    );
+    return () => {
+      stale = true;
+    };
+  }, [jobId, d, mark]);
 
   const editCount = new Set([...Object.keys(edits), ...Object.keys(spk)]).size;
   // Còn bản sửa chưa xuất lại mà rời trang thì hỏi lại.
@@ -179,7 +189,7 @@ export function useDubDetail(jobId: string) {
     settingsVideoDirty, settingsAudioDirty, plan, summary,
     onStructuralChange, save,
     /** Bỏ mọi thay đổi chưa lưu: nạp lại từ server. */
-    reset: () => setStamp((s) => s + 1),
+    reset: () => setLoadNo((n) => n + 1),
   };
 }
 

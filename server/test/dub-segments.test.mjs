@@ -1,5 +1,7 @@
 /** API sửa câu thoại của timeline editor: /api/dub/segment/{update,split,merge,delete} + /api/dub/outline. */
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import { after, beforeEach, test } from "node:test";
 import { seedJob, segs, setupApp } from "./helpers.mjs";
 
@@ -116,4 +118,70 @@ test("/api/functions liệt kê đủ hàm segment", async () => {
   for (const n of ["list_segments_outline", "edit_segment", "split_segment", "merge_segments", "delete_segment"]) {
     if (!names.includes(n)) assert.fail(`thiếu hàm ${n}; có: ${names.join(", ")}`);
   }
+});
+
+// exported_at: mốc bản xuất (updated_at của job trong dubbed.json) đi kèm câu trả về, để giao diện so bằng/khác thay vì so đồng hồ.
+const P = "2026-11-30T23:00:00";
+const E0 = "2026-12-01T01:28:58";
+const E1 = "2026-12-01T01:28:59"; // giờ không múi giờ, như Python isoformat(timespec="seconds")
+const projFile = () => path.join(dir, "dub_projects", `${JOB}.json`);
+const dubbedFile = path.join(dir, "dubbed.json");
+const writeDubbed = (videos) => fs.writeFileSync(dubbedFile, JSON.stringify({ total: videos.length, videos }));
+const getSegs = () => app.inject({ method: "GET", url: `/api/dub/segments?id=${JOB}&limit=1` });
+
+test("segments: exported_at = updated_at của dubbed.json, trường cũ giữ giá trị, thứ tự, tệp dự án không đổi", async (t) => {
+  t.after(() => fs.rmSync(dubbedFile, { force: true }));
+  fs.writeFileSync(projFile(), JSON.stringify({ job_id: JOB, voice: "test", speakers: {}, updated_at: P, exported_at: "gia" }));
+  const projBytes = fs.readFileSync(projFile());
+  fs.mkdirSync(path.join(dir, "downloads", "dubbed"), { recursive: true });
+  fs.writeFileSync(path.join(dir, "downloads", "dubbed", `${JOB}.mp4`), "mp4");
+  writeDubbed([{ job_id: JOB, mp4_file: `${JOB}.mp4`, updated_at: E1 }]);
+
+  const res = await getSegs();
+  assert.equal(res.statusCode, 200);
+  const body = res.json();
+  assert.equal(body.updated_at, P);
+  assert.equal(body.exported_at, E1);
+  const listed = (await app.inject({ method: "GET", url: "/api/dubbed" })).json().videos.find((v) => v.job_id === JOB);
+  assert.equal(body.exported_at, listed.updated_at);
+  assert.deepEqual(
+    Object.keys(body).filter((k) => k !== "exported_at"),
+    ["job_id", "voice", "speakers", "updated_at", "total", "empty", "matched", "offset", "items", "timeline_dirty"]
+  );
+  assert.deepEqual([body.job_id, body.voice, body.total, body.empty, body.offset, typeof body.timeline_dirty], [JOB, "test", 5, 0, 0, "boolean"]);
+  assert.deepEqual(body.items.map((s) => s.id), [1]);
+  assert.deepEqual(fs.readFileSync(projFile()), projBytes);
+});
+
+test("segments: không có mốc → 200, exported_at rỗng; job không tồn tại vẫn 404", async (t) => {
+  t.after(() => fs.rmSync(dubbedFile, { force: true }));
+  fs.rmSync(dubbedFile, { force: true });
+  for (const videos of [null, [{ job_id: "khac", updated_at: E1 }], [{ job_id: JOB }]]) {
+    if (videos) writeDubbed(videos);
+    const res = await getSegs();
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.json().exported_at, "");
+    assert.ok(Object.keys(res.json()).at(-1) === "exported_at");
+  }
+  assert.equal((await app.inject({ method: "GET", url: "/api/dub/segments?id=nope" })).statusCode, 404);
+});
+
+test("segments: đọc mốc trước tệp dự án và câu — bản xuất xen giữa cho mốc cũ + câu mới, lần sau mốc mới", async (t) => {
+  t.after(() => fs.rmSync(dubbedFile, { force: true }));
+  writeDubbed([{ job_id: JOB, updated_at: E0 }]);
+  const orig = fs.readFileSync;
+  let fired = false;
+  t.mock.method(fs, "readFileSync", function (file, ...rest) {
+    if (!fired && String(file) === projFile()) {
+      fired = true; // pipeline xuất xong đúng lúc server đọc tệp dự án: ghi câu rồi dubbed.json
+      db.prepare("UPDATE segments SET vi = 'loi moi' WHERE job_id = ? AND id = 1").run(JOB);
+      writeDubbed([{ job_id: JOB, updated_at: E1 }]);
+    }
+    return orig.call(this, file, ...rest);
+  });
+  const first = (await getSegs()).json();
+  assert.ok(fired);
+  assert.equal(first.exported_at, E0);
+  assert.equal(first.items[0].vi, "loi moi");
+  assert.equal((await getSegs()).json().exported_at, E1);
 });

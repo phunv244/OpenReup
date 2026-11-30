@@ -68,8 +68,10 @@ export function useDubDetail(jobId: string) {
     setLoadError("");
   }, [jobId]);
 
+  const sentAt = useRef(0); // lúc gửi lượt tải câu gần nhất (so với updated_at khi chưa có mốc)
   useEffect(() => {
     if (!jobId) return;
+    sentAt.current = Date.now();
     let stale = false; // đổi job/tải lại nhanh: bỏ kết quả của lần tải cũ về sau, không cho đè dữ liệu mới
     getJSON<DubInfo>(`/api/dub/segments?id=${encodeURIComponent(jobId)}&limit=1`).then((r) => {
       if (stale) return;
@@ -97,13 +99,15 @@ export function useDubDetail(jobId: string) {
   }, [jobId, stamp]);
 
   // Xuất lại xong (updated_at đổi) thì nạp lại giá trị đã lưu và làm mới video đang phát.
-  // Lần đầu thấy updated_at của video này (kể cả khi /api/dubbed về muộn) chỉ lưu làm mốc: tải lại lúc đó sẽ xóa bản sửa chưa lưu.
+  // Lần đầu thấy updated_at của video này (kể cả khi /api/dubbed về muộn hay lỗi trước đó) thì lấy làm mốc và chỉ tải lại khi
+  // bản xuất không cũ hơn lượt tải câu: cũ hơn thì câu đang hiện đã mới, tải lại sẽ xóa bản sửa chưa lưu. updated_at ghi
+  // theo giờ máy chạy app, chính xác đến giây, nên cùng giây với lượt tải vẫn tải lại.
   const doneAt = d?.updated_at || "";
   const mark = useRef({ job: "", at: "" });
   useEffect(() => {
     if (!doneAt) return;
     const m = mark.current;
-    if (m.job === jobId && m.at !== doneAt) setStamp((s) => s + 1);
+    if (m.job === jobId ? m.at !== doneAt : Date.parse(doneAt) >= sentAt.current - (sentAt.current % 1000)) setStamp((s) => s + 1);
     mark.current = { job: jobId, at: doneAt };
   }, [jobId, doneAt]);
 

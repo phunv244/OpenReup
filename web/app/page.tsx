@@ -12,7 +12,7 @@ import { projHref } from "@/lib/format";
 import { useStudio } from "@/lib/studio";
 
 export default function ProjectsPage() {
-  const { projects, loaded } = useStudio();
+  const { projects, parts } = useStudio();
   const [creating, setCreating] = useState(false);
   const router = useRouter();
   // Link kiểu giao diện cũ (#/project/<id>/<trang>) vẫn mở đúng trang mới.
@@ -109,7 +109,7 @@ export default function ProjectsPage() {
               <ProjectCard key={p.id} p={p} />
             ))}
             {/* Thẻ "Tạo dự án mới" chỉ là trạng thái trống — khi đã có dự án thì dùng nút "Tạo dự án" trên thanh tiêu đề. */}
-            {loaded && projects.length === 0 && (
+            {parts.projects.ready && projects.length === 0 && (
             <button className="pcard pcard-new" type="button" onClick={() => setCreating(true)}>
               <span className="plus">
                 <Icon name="plus" size={20} />

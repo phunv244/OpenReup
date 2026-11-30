@@ -102,8 +102,8 @@ function CloneVoiceModal({ onClose }: { onClose: () => void }) {
   const videos = sources.map((s) => [s.rel_path, s.name] as [string, string]);
   const [src, setSrc] = useState<Src>("upload");
   const [f, setF] = useState({ name: "", url: "", video: "", mode: "auto", start: "", end: "" });
-  // Video thực dùng tính lúc vẽ (danh sách nguồn có thể về sau khi mở hộp thoại): ô chọn hiện gì thì gửi đúng cái đó.
-  const video = f.video || videos[0]?.[0] || "";
+  // Video thực dùng tính lúc vẽ: ô chọn và rel_path gửi đi luôn là một. Lựa chọn đã rời danh sách thì về video đầu; danh sách rỗng thì "" (không gửi).
+  const video = videos.some(([p]) => p === f.video) ? f.video : videos[0]?.[0] || "";
   const [file, setFile] = useState<File | null>(null);
   const [step, setStep] = useState(""); // "", "upload", "work"
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });

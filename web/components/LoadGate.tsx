@@ -84,7 +84,8 @@ export function GateFrame({ state, name, title, loadingText, skeleton, wrap = (n
               <div className="load-err-actions">
                 {/* Không dùng disabled khi đang thử lại: nút sẽ mất focus. */}
                 <button className="btn btn-primary btn-retry" type="button" aria-disabled={busy || undefined} onClick={retry}>
-                  <Icon name="refresh" size={16} /> {busy ? "Đang thử lại…" : "Thử lại"}
+                  <Icon name="refresh" size={16} />
+                  <span className="retry-lbl">{busy ? "Đang thử lại…" : "Thử lại"}</span>
                 </button>
                 {link}
               </div>

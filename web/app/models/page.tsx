@@ -187,6 +187,7 @@ function GpuHealthCard({
               : "Máy này không có GPU NVIDIA: mọi mô hình chạy trên CPU."}
         </p>
       )}
+      {error && !isError && <p className="gpu-health-note">Không làm mới được: {error}. Đang hiện kết quả lần kiểm tra trước.</p>}
     </section>
   );
 }

@@ -118,14 +118,41 @@ test("K2: hai lượt về ngược thứ tự -> giữ dữ liệu của lượ
   assert.deepEqual(st.parts.projects, { ready: true, error: "" });
 });
 
-test("K2: lỗi của lượt mới về trước, thành công của lượt cũ về sau -> ghi dữ liệu nhưng giữ lỗi", () => {
+test("K2: lỗi của lượt mới về trước, thành công của lượt cũ về sau -> bỏ kết quả cũ, giữ dữ liệu đang có và lỗi", () => {
   const st = harness();
   st.commit(1, { projects: ok("v1") });
   st.commit(3, { projects: fail("lỗi thử") });
   st.commit(2, { projects: ok("v2") });
-  assert.equal(st.data.projects, "v2");
+  assert.equal(st.data.projects, "v1");
   assert.deepEqual(st.parts.projects, { ready: true, error: "lỗi thử" });
   assert.equal(st.toasts, 1);
+});
+
+test("K2-07: asr, lượt bắt đầu sau lỗi -> dữ liệu của lượt cũ về muộn không đè", () => {
+  // refreshAsr và reload dùng chung loadSeq nên 2 thứ tự của K2-07 đều là: lượt 2 bắt đầu trước, lượt 3 sau.
+  {
+    const st = harness();
+    st.commit(1, { asr: ok("A0") });
+    st.commit(3, { asr: fail("ASR-MOI-500") }); // lượt bắt đầu sau lỗi, về trước
+    st.commit(2, { asr: ok("A-cu") }); // lượt bắt đầu trước về muộn
+    assert.equal(st.data.asr, "A0");
+    assert.deepEqual(st.parts.asr, { ready: true, error: "ASR-MOI-500" });
+  }
+  // đối chứng: lượt mới thành công thì nhận; lượt cũ về muộn sau đó bị bỏ
+  const st = harness();
+  st.commit(1, { asr: ok("A0") });
+  st.commit(3, { asr: ok("A2") });
+  st.commit(2, { asr: ok("A1") });
+  assert.equal(st.data.asr, "A2");
+  assert.deepEqual(st.parts.asr, { ready: true, error: "" });
+});
+
+test("K2: lần đầu lỗi mới về trước, thành công cũ về sau -> vẫn là lỗi (chưa ready)", () => {
+  const st = harness();
+  st.commit(2, { projects: fail("lỗi thử") });
+  st.commit(1, { projects: ok("v1") });
+  assert.deepEqual(st.parts.projects, { ready: false, error: "lỗi thử" });
+  assert.equal(partStatus(st.parts.projects), "error");
 });
 
 test("K2: lỗi cũ về muộn sau thành công mới -> bỏ, không toast, không gắn lỗi", () => {
@@ -181,6 +208,14 @@ test("guardState: đủ 4 nhánh, gồm ready + lỗi + thiếu dự án", () =>
   assert.deepEqual(guardState(false, { ready: false, error: "lỗi thử" }), { view: "error", error: "lỗi thử" });
   assert.deepEqual(guardState(false, { ready: true, error: "" }), { view: "redirect" });
   assert.deepEqual(guardState(false, { ready: false, error: "" }), { view: "loading" });
+});
+
+test("guardState: danh sách có từ trước khi mở id này (chuyển trong app) -> đang tải, chưa về \"/\"", () => {
+  assert.deepEqual(guardState(false, { ready: true, error: "" }, true), { view: "loading" });
+  assert.deepEqual(guardState(false, { ready: true, error: "lỗi thử" }, true), { view: "error", error: "lỗi thử" });
+  assert.deepEqual(guardState(true, { ready: true, error: "" }, true), { view: "content" });
+  // tải lại xong (không còn cũ) mà vẫn không có id -> về "/" (K1-03)
+  assert.deepEqual(guardState(false, { ready: true, error: "" }, false), { view: "redirect" });
 });
 
 test("loadErrorText: mạng, JSON hỏng, HTTP N, câu server có và không có dấu chấm cuối", () => {

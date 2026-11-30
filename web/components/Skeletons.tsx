@@ -89,7 +89,8 @@ const Batch = () => (
       <div className="callout" style={{ background: "var(--fill)" }}>
         <S w={17} h={17} />
         <div>
-          <X n={12} />
+          {/* 11 đơn vị (~607 px) vừa 1 dòng như câu thật ở 1024/768; 12 đơn vị xuống 2 dòng làm card cao thêm ~21 px (K1b-12). */}
+          <X n={11} />
         </div>
       </div>
     </div>

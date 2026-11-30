@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { GateFrame } from "@/components/LoadGate";
 import { Topbar } from "@/components/Shell";
 import { DouyinSkeleton, StudioSkeleton, VideosSkeleton } from "@/components/Skeletons";
@@ -52,7 +52,16 @@ function Guard({ children }: { children: React.ReactNode }) {
   const tab = useSearchParams().get("tab");
   const { parts, retryLoad } = useStudio();
   const router = useRouter();
-  const state = guardState(Boolean(id && proj), parts.projects);
+  // Chuyển trang trong app sang id không có trong danh sách đang giữ: danh sách có thể cũ (dự án vừa tạo ở tab khác),
+  // nên tải lại /api/projects rồi mới kết luận; chỉ về "/" khi danh sách MỚI vẫn không có (K1b-16b). Lần mở đầu
+  // danh sách chưa ready nên không tải thêm; dự án vừa xóa vẫn về "/" sau lượt tải lại (K1-03).
+  // Đổi state trong lúc render: React render lại ngay, bản render với chk cũ không được hiện.
+  const [chk, setChk] = useState({ id, stale: false });
+  if (chk.id !== id) setChk({ id, stale: parts.projects.ready && !proj });
+  useEffect(() => {
+    if (chk.stale && !proj) retryLoad().finally(() => setChk({ id, stale: false })); // id đã đổi thì lần render sau tự tính lại
+  }, [chk.stale, proj, id, retryLoad]);
+  const state = guardState(Boolean(id && proj), parts.projects, chk.stale);
   useEffect(() => {
     if (state.view === "redirect") router.replace("/");
   }, [state.view, router]);

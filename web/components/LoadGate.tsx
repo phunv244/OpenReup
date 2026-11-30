@@ -9,23 +9,15 @@ import { GuardView, Part, gateState, loadErrorText } from "@/lib/load-state";
 import { useStudio } from "@/lib/studio";
 import { Icon } from "./Icon";
 
-/** Khối xám (shimmer của .gpu-skel). */
-export const S = ({ w, h = 14 }: { w: string; h?: number }) => <i className="gpu-skel" style={{ width: w, height: h }} />;
-export const times = (n: number, f: (i: number) => React.ReactNode) => [...Array(n)].map((_, i) => f(i));
-
-/** Skeleton dạng dòng dùng chung (class .vrow thật). Khung riêng của trang chủ (D4) và Batch (S2) nằm trong trang đó. */
-export const RowsSkeleton = () => (
-  <div className="vlist skel-3" aria-hidden="true">
-    {times(4, (i) => (
-      <div key={i} className="vrow skel-card">
-        <div className="vrow-main">
-          <S w="55%" h={16} />
-          <S w="35%" h={12} />
-        </div>
-      </div>
-    ))}
-  </div>
+/** Khối xám cố định (shimmer của .gpu-skel): ảnh, nút, ô nhập. Số là px. */
+export const S = ({ w, h = 14 }: { w: number | string; h?: number }) => <i className="gpu-skel" style={{ width: w, height: h, maxWidth: "100%" }} />;
+/** Dòng chữ giữ chỗ: cao đúng line-height của thẻ cha (đặt trong thẻ có class thật), nên skeleton cao bằng nội dung. */
+export const T = ({ w }: { w: number | string }) => (
+  <i className="gpu-skel sk" style={{ width: w }}>
+    {"\u00a0"}
+  </i>
 );
+export const times = (n: number, f: (i: number) => React.ReactNode) => [...Array(n)].map((_, i) => f(i));
 
 type Props = {
   state: GuardView;
@@ -87,7 +79,7 @@ export function GateFrame({ state, name, title, loadingText, skeleton, wrap = (n
               <div className="empty-ico" aria-hidden="true">
                 <Icon name="alert" size={26} />
               </div>
-              <h4>{title}</h4>
+              <h2>{title}</h2>
               <p>{loadErrorText(state.error)}</p>
               <div className="load-err-actions">
                 {/* Không dùng disabled khi đang thử lại: nút sẽ mất focus. */}
@@ -116,7 +108,7 @@ export function LoadGate({ required, noun, skeleton, ...p }: { required: readonl
       title={`Không tải được ${noun}`}
       loadingText={`Đang tải ${noun}…`}
       skeleton={
-        <div className="sk-wrap" aria-busy="true">
+        <div className="sk-wrap" aria-busy="true" aria-hidden="true">
           {skeleton}
         </div>
       }

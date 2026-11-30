@@ -6,7 +6,8 @@ import { PlayerModal } from "@/components/Modal";
 import { Topbar } from "@/components/Shell";
 import { ProgressBar } from "@/components/TaskCard";
 import { useToast } from "@/components/Toasts";
-import { LoadGate, RowsSkeleton } from "@/components/LoadGate";
+import { LoadGate } from "@/components/LoadGate";
+import { VideoRows } from "@/components/Skeletons";
 import { EmptyState, Menu, Seg } from "@/components/ui";
 import { AddVideoModal } from "@/components/video/AddVideoModal";
 import { DubConfigModal } from "@/components/video/DubConfigModal";
@@ -248,7 +249,7 @@ export default function VideosPage() {
           </div>
         )}
         {/* Phần bilibili lỗi không chặn trang (chỉ dùng để đặt tiêu đề). */}
-        <LoadGate required={["sources", "dubbed"]} noun="danh sách video" skeleton={<RowsSkeleton />}>
+        <LoadGate required={["sources", "dubbed"]} noun="danh sách video" skeleton={<VideoRows />}>
         <div className="vlist">
           {!items.length ? (
             <EmptyState icon="film" title="Chưa có video nào" desc="Dán link Bilibili / YouTube để tải video đầu tiên, hoặc tải từ Kho Douyin.">

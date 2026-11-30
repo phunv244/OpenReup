@@ -5,7 +5,8 @@ import { BatchTab } from "@/components/douyin/BatchTab";
 import { ListTab } from "@/components/douyin/ListTab";
 import { ScanTab } from "@/components/douyin/ScanTab";
 import { Icon } from "@/components/Icon";
-import { LoadGate, RowsSkeleton } from "@/components/LoadGate";
+import { LoadGate } from "@/components/LoadGate";
+import { DouyinSkeleton } from "@/components/Skeletons";
 import { Topbar } from "@/components/Shell";
 import { ProgressBar } from "@/components/TaskCard";
 import { projHref, taskName } from "@/lib/format";
@@ -51,7 +52,7 @@ export default function DouyinPage() {
             key={tab[0]}
             required={["videos"]}
             noun="kho Douyin"
-            skeleton={<RowsSkeleton />}
+            skeleton={<DouyinSkeleton batch={tab[0] === "batch"} />}
             link={
               <Link className="btn btn-quiet" href={projHref(pid, "douyin", "&tab=scan")}>
                 Sang Quét kênh

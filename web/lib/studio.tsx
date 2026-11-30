@@ -11,7 +11,7 @@ import {
 import { normalizeVideo } from "./douyin";
 import { taskName } from "./format";
 import {
-  MAIN_PARTS, Outcome, PARTS, Part, Parts, failures, gateOutcomes, initialParts, initialSeqs, isTaskState, mergeOutcomes, settle,
+  Failure, MAIN_PARTS, Outcome, PARTS, Part, Parts, failures, gateOutcomes, initialParts, initialSeqs, isTaskState, mergeOutcomes, settle,
   shouldBackgroundLoad, toastMessages,
 } from "./load-state";
 
@@ -133,9 +133,16 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
   const pollSeq = useRef(0);
   const pollApplied = useRef(0);
 
-  /** Ghi kết quả của lượt `seq` (đã lọc theo số thứ tự từng phần) và báo lỗi. */
+  const report = useCallback(
+    (fs: Failure[]) => {
+      for (const msg of toastMessages(fs, shownErrors.current, Date.now())) toast(msg, "error");
+    },
+    [toast]
+  );
+
+  /** Ghi kết quả của lượt `seq` (đã lọc theo số thứ tự từng phần) và báo lỗi; có `fs` thì gom lỗi vào đó để báo sau (một toast cho cả nhóm). */
   const commit = useCallback(
-    (seq: number, outcomes: Partial<Record<Part, Outcome>>) => {
+    (seq: number, outcomes: Partial<Record<Part, Outcome>>, fs?: Failure[]) => {
       const accepted = gateOutcomes(seqs.current, seq, outcomes);
       if (!Object.keys(accepted).length) return;
       setStore((prev) => {
@@ -147,14 +154,16 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       });
       // asr không tính: server không có .venv luôn trả lỗi ở đây, các phần khác vẫn dùng được.
       if (MAIN_PARTS.some((p) => accepted[p]?.ok)) setLoaded(true);
-      for (const msg of toastMessages(failures(accepted), shownErrors.current, Date.now())) toast(msg, "error");
+      if (fs) fs.push(...failures(accepted));
+      else report(failures(accepted));
     },
-    [toast]
+    [report]
   );
 
   /**
-   * Lượt tải bắt buộc: bắt đầu ngay (được chạy chồng). Gửi cả 9 request cùng lúc, ghi theo 2 nhóm:
-   * 8 phần chính không phải chờ /api/asr-models (có thể chạy asr.py lâu). `main` xong khi nhóm chính đã ghi, `all` khi cả 2 nhóm xong.
+   * Lượt tải bắt buộc: bắt đầu ngay (được chạy chồng). Gửi cả 9 request cùng lúc, ghi từng phần ngay khi về
+   * (một API chậm không giữ các phần khác ở trạng thái đang tải, vd. Guard chờ `projects` không phải chờ /api/sources).
+   * Lỗi nhóm chính gom lại, báo một lần khi cả nhóm xong. `main` xong khi nhóm chính đã ghi, `all` khi cả asr cũng xong.
    */
   const startLoad = useCallback(() => {
     const seq = ++loadSeq.current;
@@ -162,12 +171,13 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
     lastLoadAt.current = now;
     inflight.current.set(seq, now);
     const req = Object.fromEntries(PARTS.map((p) => [p, settle(getJSON(URLS[p]))])) as Record<Part, Promise<Outcome>>;
-    const main = Promise.all(MAIN_PARTS.map((p) => req[p])).then((rs) => commit(seq, Object.fromEntries(MAIN_PARTS.map((p, i) => [p, rs[i]]))));
+    const fs: Failure[] = [];
+    const main = Promise.all(MAIN_PARTS.map((p) => req[p].then((o) => commit(seq, { [p]: o }, fs)))).then(() => report(fs));
     const all = Promise.all([main, req.asr.then((o) => commit(seq, { asr: o }))])
       .then(() => {})
       .finally(() => inflight.current.delete(seq));
     return { main, all };
-  }, [commit]);
+  }, [commit, report]);
 
   const reload = useCallback(() => startLoad().all, [startLoad]);
   const retryLoad = useCallback(() => {

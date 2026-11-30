@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/Icon";
-import { LoadGate, RowsSkeleton } from "@/components/LoadGate";
+import { LoadGate, S, T, times } from "@/components/LoadGate";
 import { Topbar } from "@/components/Shell";
 import { useToast } from "@/components/Toasts";
 import { Callout, Seg } from "@/components/ui";
@@ -46,6 +46,30 @@ function FontRow({ f }: { f: FontInfo }) {
     </div>
   );
 }
+
+/** Thẻ "Font chữ của bạn" với 4 hàng .font-row (spec 1.3). */
+const FontsSkeleton = () => (
+  <section className="card skel-card">
+    <div className="card-head">
+      <T w={140} />
+      <S w={120} h={28} />
+    </div>
+    {times(4, (i) => (
+      <div key={i} className="font-row">
+        <div className="font-main">
+          <S w="30%" h={22.6} />
+          <div className="font-sample">
+            <T w="60%" />
+          </div>
+          <div className="font-sub">
+            <T w="40%" />
+          </div>
+        </div>
+        <i className="gpu-skel gpu-skel-btn" />
+      </div>
+    ))}
+  </section>
+);
 
 export default function ResourcesPage() {
   const toast = useToast();
@@ -111,7 +135,7 @@ export default function ResourcesPage() {
           tiếng Việt.
         </Callout>
 
-        <LoadGate key="fonts" required={["fonts"]} noun="font chữ" skeleton={<RowsSkeleton />}>
+        <LoadGate key="fonts" required={["fonts"]} noun="font chữ" skeleton={<FontsSkeleton />}>
         {/* Kéo file vào bất kỳ đâu trong khối này để tải lên; vùng nét đứt chỉ hiện khi đang kéo file. */}
         <section
           className="card drop-host"

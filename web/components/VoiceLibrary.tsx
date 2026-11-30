@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Icon } from "@/components/Icon";
 import { Modal } from "@/components/Modal";
 import { useToast } from "@/components/Toasts";
-import { LoadGate, RowsSkeleton } from "./LoadGate";
+import { LoadGate, S, T, times } from "./LoadGate";
 import { Callout, Options, Seg } from "@/components/ui";
 import { Voice, postJSON, uploadFile } from "@/lib/api";
 import { fmtDur } from "@/lib/format";
@@ -213,6 +213,28 @@ function CloneVoiceModal({ onClose }: { onClose: () => void }) {
   );
 }
 
+/** Thẻ giọng với 4 hàng .voice-row (spec 1.3): tên, dòng phụ, nút "Nghe thử". */
+const VoicesSkeleton = () => (
+  <section className="card skel-card">
+    <div className="card-head">
+      <S w={160} h={22.6} />
+    </div>
+    {times(4, (i) => (
+      <div key={i} className="voice-row">
+        <div className="voice-main">
+          <S w="30%" h={22.6} />
+          <div className="voice-sub">
+            <T w="50%" />
+          </div>
+        </div>
+        <div className="voice-actions">
+          <S w={107} h={28} />
+        </div>
+      </div>
+    ))}
+  </section>
+);
+
 export function VoiceLibrary() {
   const { voices, parts } = useStudio();
   const [text, setText] = useState(DEFAULT_PREVIEW_TEXT);
@@ -229,7 +251,7 @@ export function VoiceLibrary() {
           <Icon name="plus" size={16} /> Clone giọng mới
         </button>
       </div>
-      <LoadGate key="voices" required={["voices"]} noun="giọng đọc" skeleton={<RowsSkeleton />}>
+      <LoadGate key="voices" required={["voices"]} noun="giọng đọc" skeleton={<VoicesSkeleton />}>
       <section className="card">
         <header className="card-head">
           <h3>

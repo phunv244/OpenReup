@@ -138,9 +138,10 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       if (!Object.keys(accepted).length) return;
       setStore((prev) => {
         const next = mergeOutcomes(prev.data, prev.parts, accepted, applyPart);
-        // asr lỗi: giữ danh sách cũ, chỉ ghi câu lỗi để trang models hiện (như refreshAsr).
-        const asr = accepted.asr;
-        return asr && !asr.ok ? { ...next, data: { ...next.data, asr: { ...next.data.asr, error: asr.error } } } : next;
+        // Trang models đọc lỗi ở data.asr.error: luôn chép từ parts.asr.error. Lỗi thì giữ danh sách cũ;
+        // dữ liệu cũ về muộn sau một lỗi mới hơn (keepError) vẫn giữ câu lỗi đó (K2b).
+        if (!accepted.asr) return next;
+        return { ...next, data: { ...next.data, asr: { ...next.data.asr, error: next.parts.asr.error || undefined } } };
       });
       // asr không tính: server không có .venv luôn trả lỗi ở đây, các phần khác vẫn dùng được.
       if (MAIN_PARTS.some((p) => accepted[p]?.ok)) setLoaded(true);

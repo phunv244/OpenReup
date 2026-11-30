@@ -31,7 +31,7 @@ function Frame({ pid, sk, tab, children }: { pid?: string; sk?: boolean; tab?: s
             children
           ) : (
             <div className="sk-wrap" aria-hidden="true">
-              {sub === "douyin" ? <DouyinSkeleton tabs batch={tab === "batch"} /> : <VideosSkeleton />}
+              {sub === "douyin" ? <DouyinSkeleton tabs batch={tab === "batch"} scan={tab === "scan"} /> : <VideosSkeleton />}
             </div>
           )}
         </main>

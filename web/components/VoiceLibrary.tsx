@@ -213,26 +213,40 @@ function CloneVoiceModal({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** Thẻ giọng với 4 hàng .voice-row (spec 1.3): tên, dòng phụ, nút "Nghe thử". */
+/** Hai thẻ như trang thật (spec 1.3): "Giọng clone" rỗng (.voice-empty chữ giả) rồi "Giọng có sẵn" (.hint + 4 .voice-row), để hàng giọng đầu không nhảy. */
 const VoicesSkeleton = () => (
-  <section className="card skel-card">
-    <div className="card-head">
-      <S w={160} h={22.6} />
-    </div>
-    {times(4, (i) => (
-      <div key={i} className="voice-row">
-        <div className="voice-main">
-          <S w="30%" h={22.6} />
-          <div className="voice-sub">
-            <T w="50%" />
+  <>
+    <section className="card skel-card">
+      <div className="card-head">
+        <S w={190} h={22.6} />
+      </div>
+      <div className="voice-empty">
+        {/* Chữ giả cùng độ dài câu thật (như X trong Skeletons.tsx; không nhập để trang này không kéo cả module đó). */}
+        <span className="sk-x">{"xxxxxxx ".repeat(10)}</span>
+      </div>
+    </section>
+    <section className="card skel-card">
+      <div className="card-head">
+        <S w={160} h={22.6} />
+        <span className="hint">
+          <T w={250} />
+        </span>
+      </div>
+      {times(4, (i) => (
+        <div key={i} className="voice-row">
+          <div className="voice-main">
+            <S w="30%" h={22.6} />
+            <div className="voice-sub">
+              <T w="50%" />
+            </div>
+          </div>
+          <div className="voice-actions">
+            <S w={107} h={28} />
           </div>
         </div>
-        <div className="voice-actions">
-          <S w={107} h={28} />
-        </div>
-      </div>
-    ))}
-  </section>
+      ))}
+    </section>
+  </>
 );
 
 export function VoiceLibrary() {

@@ -102,15 +102,15 @@ const Batch = () => (
   </section>
 );
 
-/** Phần dưới thanh tab của Kho Douyin. Guard vẽ thêm thanh tab. */
-export const DouyinSkeleton = ({ batch, tabs }: { batch?: boolean; tabs?: boolean }) => (
+/** Phần dưới thanh tab của Kho Douyin. Guard vẽ thêm thanh tab; tab "Quét kênh" (`scan`) chỉ có thanh tab vì bố cục 2 cột khác hẳn. */
+export const DouyinSkeleton = ({ batch, scan, tabs }: { batch?: boolean; scan?: boolean; tabs?: boolean }) => (
   <>
     {tabs && (
       <div className="page-tabs">
         <S w={290} h={33.7} />
       </div>
     )}
-    {batch ? <Batch /> : <DouyinList />}
+    {scan ? null : batch ? <Batch /> : <DouyinList />}
   </>
 );
 

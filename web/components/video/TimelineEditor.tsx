@@ -174,7 +174,8 @@ export function TimelineEditor({ jobId, video, speakers, edits, setEdits, spk, s
         </button>
       </div>
 
-      <div className="tl-scroll" ref={scroller}>
+      {/* tabIndex: cuộn ngang bằng ←/→ mặc định của trình duyệt; phím cách vẫn phát/dừng (div không nằm trong danh sách loại trừ). */}
+      <div className="tl-scroll" ref={scroller} tabIndex={0} role="region" aria-label="Dòng thời gian câu thoại">
         <TimelineRuler width={width} duration={duration} pxPerSec={pxPerSec} viewFrom={viewFrom} viewTo={viewTo} />
         <div className="tl-track" ref={trackRef} style={{ width }} onClick={clickTrack} onPointerMove={onEdgeMove} onPointerUp={onEdgeUp} onPointerCancel={cancel}>
           {!outline ? (

@@ -10,7 +10,10 @@ import {
 } from "./api";
 import { normalizeVideo } from "./douyin";
 import { taskName } from "./format";
-import { PARTS, Part, Parts, failures, initialParts, isTaskState, mergeOutcomes, settle, toastMessages } from "./load-state";
+import {
+  MAIN_PARTS, Outcome, PARTS, Part, Parts, failures, gateOutcomes, initialParts, initialSeqs, isTaskState, mergeOutcomes, settle,
+  shouldBackgroundLoad, toastMessages,
+} from "./load-state";
 
 type Data = {
   projects: Project[];
@@ -120,23 +123,61 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
   const [task, setTask] = useState<TaskState | null>(null);
   const lastEnded = useRef<number | null>(null); // ended_at của tác vụ xong gần nhất đã báo
   const tick = useRef(0);
+  // Đánh số lượt tải (lấy lúc bắt đầu) để kết quả cũ về muộn không ghi đè kết quả mới hơn của cùng phần.
+  const loadSeq = useRef(0);
+  const seqs = useRef(initialSeqs());
+  const lastLoadAt = useRef(0);
+  const inflight = useRef(new Map<number, number>()); // lượt đang chạy -> lúc bắt đầu
+  const pollSeq = useRef(0);
+  const pollApplied = useRef(0);
 
-  // Mỗi API một request riêng: phần lỗi giữ giá trị cũ và được báo, các phần khác vẫn cập nhật.
+  /** Ghi kết quả của lượt `seq` (đã lọc theo số thứ tự từng phần) và báo lỗi. */
+  const commit = useCallback(
+    (seq: number, outcomes: Partial<Record<Part, Outcome>>) => {
+      const accepted = gateOutcomes(seqs.current, seq, outcomes);
+      if (!Object.keys(accepted).length) return;
+      setStore((prev) => {
+        const next = mergeOutcomes(prev.data, prev.parts, accepted, applyPart);
+        // asr lỗi: giữ danh sách cũ, chỉ ghi câu lỗi để trang models hiện (như refreshAsr).
+        const asr = accepted.asr;
+        return asr && !asr.ok ? { ...next, data: { ...next.data, asr: { ...next.data.asr, error: asr.error } } } : next;
+      });
+      // asr không tính: server không có .venv luôn trả lỗi ở đây, các phần khác vẫn dùng được.
+      if (MAIN_PARTS.some((p) => accepted[p]?.ok)) setLoaded(true);
+      for (const msg of toastMessages(failures(accepted), shownErrors.current, Date.now())) toast(msg, "error");
+    },
+    [toast]
+  );
+
+  /**
+   * Lượt tải bắt buộc: bắt đầu ngay (được chạy chồng). Gửi cả 9 request cùng lúc, ghi theo 2 nhóm:
+   * 8 phần chính không phải chờ /api/asr-models (có thể chạy asr.py lâu). Promise chỉ xong khi cả 2 nhóm xong.
+   */
   const reload = useCallback(async () => {
-    const results = await Promise.all(PARTS.map((p) => settle(getJSON(URLS[p]))));
-    const outcomes = Object.fromEntries(PARTS.map((p, i) => [p, results[i]])) as Record<Part, (typeof results)[number]>;
-    setStore((prev) => {
-      const next = mergeOutcomes(prev.data, prev.parts, outcomes, applyPart);
-      // asr lỗi: giữ danh sách cũ, chỉ ghi câu lỗi để trang models hiện (như refreshAsr).
-      const asr = outcomes.asr;
-      return asr.ok ? next : { ...next, data: { ...next.data, asr: { ...next.data.asr, error: asr.error } } };
-    });
-    // asr không tính: server không có .venv luôn trả lỗi ở đây, các phần khác vẫn dùng được.
-    if (PARTS.some((p) => p !== "asr" && outcomes[p].ok)) setLoaded(true);
-    for (const msg of toastMessages(failures(outcomes), shownErrors.current, Date.now())) toast(msg, "error");
-  }, [toast]);
+    const seq = ++loadSeq.current;
+    const now = Date.now();
+    lastLoadAt.current = now;
+    inflight.current.set(seq, now);
+    const req = Object.fromEntries(PARTS.map((p) => [p, settle(getJSON(URLS[p]))])) as Record<Part, Promise<Outcome>>;
+    try {
+      await Promise.all([
+        Promise.all(MAIN_PARTS.map((p) => req[p])).then((rs) => commit(seq, Object.fromEntries(MAIN_PARTS.map((p, i) => [p, rs[i]])))),
+        req.asr.then((o) => commit(seq, { asr: o })),
+      ]);
+    } finally {
+      inflight.current.delete(seq);
+    }
+  }, [commit]);
+
+  /** Lượt tải nền (poll định kỳ, quay lại tab): bỏ qua nếu vừa tải < 2 s hoặc còn lượt đang chạy < 10 s. Trả true nếu đã tải. */
+  const reloadInBackground = useCallback(() => {
+    if (!shouldBackgroundLoad(Date.now(), lastLoadAt.current, inflight.current.values())) return false;
+    reload();
+    return true;
+  }, [reload]);
 
   const pollTask = useCallback(async () => {
+    const seq = ++pollSeq.current;
     let t: TaskState;
     try {
       t = await getJSON<TaskState>("/api/task");
@@ -145,9 +186,12 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
     }
     // Server trả lỗi: giữ trạng thái trước, không đụng lastEnded (nếu không, tác vụ cũ bị báo hoàn tất lại khi hồi phục).
     if (!isTaskState(t)) return;
+    // Poll bắt đầu trước phản hồi đã ghi thì bỏ: tránh lastEnded lùi và báo hoàn tất lặp.
+    if (seq < pollApplied.current) return;
+    pollApplied.current = seq;
     setTask(t);
     // Đang chạy: làm mới dữ liệu 10 giây/lần để thấy video vừa tải, % job đang dở...
-    if (t.running && ++tick.current % 4 === 0) reload();
+    if (t.running && ++tick.current % 4 === 0) reloadInBackground();
     // Báo từng tác vụ vừa xong (hàng đợi chạy tiếp ngay nên không dựa vào running chuyển sang false).
     const hist = t.history || [];
     if (lastEnded.current !== null) {
@@ -161,7 +205,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       }
     }
     lastEnded.current = hist[0]?.ended_at || 0;
-  }, [reload, toast]);
+  }, [reload, reloadInBackground, toast]);
 
   useEffect(() => {
     reload();
@@ -174,8 +218,8 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       if (document.visibilityState !== "visible") return;
       pollTask();
       if (Date.now() - last < 5000) return;
-      last = Date.now();
-      reload();
+      // Chỉ ghi mốc 5 s khi thật sự tải.
+      if (reloadInBackground()) last = Date.now();
     };
     document.addEventListener("visibilitychange", onBack);
     window.addEventListener("focus", onBack);
@@ -184,7 +228,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       document.removeEventListener("visibilitychange", onBack);
       window.removeEventListener("focus", onBack);
     };
-  }, [reload, pollTask]);
+  }, [reload, reloadInBackground, pollTask]);
 
   const startTask = useCallback(
     async (url: string, body: unknown, okMsg: string) => {
@@ -214,26 +258,25 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
     [pollTask]
   );
 
+  // Số thứ tự lấy lúc bắt đầu, cùng luật với reload: kết quả cũ về muộn không ghi đè danh sách mô hình mới hơn.
   const refreshAsr = useCallback(async () => {
+    const seq = ++loadSeq.current;
     try {
       const d = await getJSON<Partial<AsrInfo>>("/api/asr-models?refresh=1");
       if (d.error) {
         toast(d.error, "error");
-        setStore((prev) => ({ ...prev, data: { ...prev.data, asr: { ...prev.data.asr, error: d.error } } }));
+        commit(seq, { asr: { ok: false, error: d.error } });
         return false;
       }
-      setStore((prev) => ({
-        data: { ...prev.data, asr: { gpu: d.gpu || {}, models: d.models || [], vads: d.vads || [], vad: d.vad || "", error: "" } },
-        parts: { ...prev.parts, asr: { ready: true, error: "" } },
-      }));
+      commit(seq, { asr: { ok: true, value: d } });
       return true;
     } catch {
       const msg = "Không kiểm tra được trạng thái GPU từ máy chủ";
       toast(msg, "error");
-      setStore((prev) => ({ ...prev, data: { ...prev.data, asr: { ...prev.data.asr, error: msg } } }));
+      commit(seq, { asr: { ok: false, error: msg } });
       return false;
     }
-  }, [toast]);
+  }, [commit, toast]);
 
   const patchProject = useCallback(
     (p: Project) =>

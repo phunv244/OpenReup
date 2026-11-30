@@ -11,13 +11,18 @@ export type PartState = { ready: boolean; error: string };
 export type Parts = Record<Part, PartState>;
 export type PartStatus = "ready" | "error" | "loading";
 
-/** Kết quả 1 request: dữ liệu, hoặc câu lỗi. */
-export type Outcome = { ok: true; value: unknown } | { ok: false; error: string };
+/** Kết quả 1 request: dữ liệu, hoặc câu lỗi. keepError: dữ liệu ghi được nhưng đã có lỗi mới hơn, giữ câu lỗi đó. */
+export type Outcome = { ok: true; value: unknown; keepError?: boolean } | { ok: false; error: string };
 export type Failure = { part: Part; error: string };
 
 export const NETWORK_ERROR = "Không tải được dữ liệu từ máy chủ";
 export const BAD_DATA_ERROR = "Máy chủ trả dữ liệu không đọc được";
 export const TOAST_WINDOW_MS = 30_000;
+/** Lượt tải nền bỏ qua nếu lượt gần nhất bắt đầu chưa đủ 2 s, hoặc còn lượt đang chạy chưa quá 10 s (TechLead đặt). */
+export const BG_MIN_GAP_MS = 2_000;
+export const BG_STALL_MS = 10_000;
+/** 8 phần chính; `asr` ghi riêng vì /api/asr-models có thể chạy asr.py lâu. */
+export const MAIN_PARTS = PARTS.filter((p) => p !== "asr");
 
 const LABELS: Record<Part, string> = {
   videos: "video Douyin",
@@ -71,7 +76,7 @@ export function mergeOutcomes<D>(
     if (!o) continue;
     if (o.ok) {
       next = apply(next, part, o.value);
-      nextParts[part] = { ready: true, error: "" };
+      nextParts[part] = { ready: true, error: o.keepError ? parts[part].error : "" };
     } else {
       nextParts[part] = { ready: parts[part].ready, error: o.error };
     }
@@ -108,4 +113,45 @@ export function toastMessages(failed: Failure[], shown: Map<string, number>, now
 /** Phản hồi /api/task dùng được: không có `error` và có `running` kiểu boolean. */
 export function isTaskState(t: unknown): boolean {
   return !!t && typeof t === "object" && !(t as { error?: unknown }).error && typeof (t as { running?: unknown }).running === "boolean";
+}
+
+/** Số thứ tự đã xử lý của từng phần: ok = lần thành công gần nhất đã ghi; done = kết quả gần nhất đã xử lý (thành công hay lỗi). */
+export type Seqs = Record<Part, { ok: number; done: number }>;
+
+export function initialSeqs(): Seqs {
+  const seqs = {} as Seqs;
+  for (const p of PARTS) seqs[p] = { ok: 0, done: 0 };
+  return seqs;
+}
+
+/**
+ * Lọc kết quả của lượt `seq` (số tăng dần, lấy lúc BẮT ĐẦU lượt), cập nhật `seqs` tại chỗ:
+ * - thành công chỉ ghi nếu mới hơn lần thành công gần nhất của phần đó; nếu cũ hơn một lỗi đã xử lý thì ghi dữ liệu nhưng giữ câu lỗi;
+ * - lỗi chỉ đổi trạng thái nếu mới hơn kết quả gần nhất đã xử lý. Kết quả bị loại không có trong output (nên không gây toast).
+ */
+export function gateOutcomes(seqs: Seqs, seq: number, outcomes: Partial<Record<Part, Outcome>>): Partial<Record<Part, Outcome>> {
+  const out: Partial<Record<Part, Outcome>> = {};
+  for (const part of PARTS) {
+    const o = outcomes[part];
+    if (!o) continue;
+    const s = seqs[part];
+    if (o.ok) {
+      if (seq <= s.ok) continue;
+      out[part] = seq < s.done ? { ...o, keepError: true } : o;
+      s.ok = seq;
+      s.done = Math.max(s.done, seq);
+    } else {
+      if (seq <= s.done) continue;
+      out[part] = o;
+      s.done = seq;
+    }
+  }
+  return out;
+}
+
+/** Có nên chạy lượt tải nền lúc `now` không. `inflight`: thời điểm bắt đầu của các lượt đang chạy. */
+export function shouldBackgroundLoad(now: number, lastStartAt: number, inflight: Iterable<number>, minGap = BG_MIN_GAP_MS, stall = BG_STALL_MS): boolean {
+  if (now - lastStartAt < minGap) return false;
+  for (const at of inflight) if (now - at < stall) return false;
+  return true;
 }

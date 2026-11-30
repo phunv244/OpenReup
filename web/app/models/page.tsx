@@ -6,6 +6,7 @@ import { useToast } from "@/components/Toasts";
 import { EmptyState } from "@/components/ui";
 import { AsrModel, GpuInfo, GpuTier, VadModel, postJSON } from "@/lib/api";
 import { ASR_BENCH, ASR_RECOMMENDED } from "@/lib/asr";
+import { partStatus } from "@/lib/load-state";
 import { useStudio } from "@/lib/studio";
 
 /** Nhóm theo bộ máy nhận diện (thay cho nhãn lặp ở từng thẻ). */
@@ -280,7 +281,7 @@ function VadRow({ v }: { v: VadModel }) {
 }
 
 export default function ModelsPage() {
-  const { asr, loaded, refreshAsr } = useStudio();
+  const { asr, parts, refreshAsr } = useStudio();
   const [refreshing, setRefreshing] = useState(false);
   const top = <Topbar title="Mô hình nhận diện" />;
 
@@ -294,7 +295,8 @@ export default function ModelsPage() {
     }
   };
 
-  if (!loaded) {
+  // asr ghi riêng với 8 phần kia: giữ skeleton tới khi danh sách mô hình về; lỗi lần đầu thì hiện thẻ lỗi sẵn có.
+  if (partStatus(parts.asr) === "loading") {
     return (
       <>
         {top}

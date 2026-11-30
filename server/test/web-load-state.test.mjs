@@ -3,7 +3,8 @@ import "./isolate.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  BAD_DATA_ERROR, NETWORK_ERROR, PARTS, failures, initialParts, isTaskState, mergeOutcomes, partStatus, settle, toastMessages,
+  BAD_DATA_ERROR, MAIN_PARTS, NETWORK_ERROR, PARTS, failures, gateOutcomes, initialParts, initialSeqs, isTaskState, mergeOutcomes, partStatus,
+  settle, shouldBackgroundLoad, toastMessages,
 } from "../../web/lib/load-state.ts";
 
 const apply = (d, part, value) => ({ ...d, [part]: value });
@@ -83,4 +84,66 @@ test("isTaskState: bỏ phản hồi lỗi hoặc thiếu running boolean", () =
   assert.equal(isTaskState({ running: "yes" }), false);
   assert.equal(isTaskState({}), false);
   assert.equal(isTaskState(null), false);
+});
+
+// ---- K2: số thứ tự lượt tải ----
+/** Mô phỏng commit của StudioProvider: lọc theo số thứ tự rồi gộp; trả số toast phát ra. */
+function harness() {
+  const st = { data: {}, parts: initialParts(), seqs: initialSeqs(), shown: new Map(), toasts: 0 };
+  st.commit = (seq, outcomes, now = 0) => {
+    const acc = gateOutcomes(st.seqs, seq, outcomes);
+    ({ data: st.data, parts: st.parts } = mergeOutcomes(st.data, st.parts, acc, apply));
+    st.toasts += toastMessages(failures(acc), st.shown, now).length;
+  };
+  return st;
+}
+
+test("K2: hai lượt về ngược thứ tự -> giữ dữ liệu của lượt bắt đầu sau", () => {
+  const st = harness();
+  st.commit(2, { projects: ok("mới") });
+  st.commit(1, { projects: ok("cũ") });
+  assert.equal(st.data.projects, "mới");
+  assert.deepEqual(st.parts.projects, { ready: true, error: "" });
+});
+
+test("K2: lỗi của lượt mới về trước, thành công của lượt cũ về sau -> ghi dữ liệu nhưng giữ lỗi", () => {
+  const st = harness();
+  st.commit(1, { projects: ok("v1") });
+  st.commit(3, { projects: fail("lỗi thử") });
+  st.commit(2, { projects: ok("v2") });
+  assert.equal(st.data.projects, "v2");
+  assert.deepEqual(st.parts.projects, { ready: true, error: "lỗi thử" });
+  assert.equal(st.toasts, 1);
+});
+
+test("K2: lỗi cũ về muộn sau thành công mới -> bỏ, không toast, không gắn lỗi", () => {
+  const st = harness();
+  st.commit(2, { projects: ok("v2") });
+  st.commit(1, { projects: fail("lỗi thử") });
+  assert.deepEqual(st.parts.projects, { ready: true, error: "" });
+  assert.equal(st.data.projects, "v2");
+  assert.equal(st.toasts, 0);
+});
+
+test("K2: asr ghi riêng, về muộn không chặn và không bị lượt cũ ghi đè", () => {
+  const st = harness();
+  st.commit(1, Object.fromEntries(MAIN_PARTS.map((p) => [p, ok(`${p}-1`)])));
+  assert.equal(partStatus(st.parts.asr), "loading");
+  assert.ok(MAIN_PARTS.every((p) => st.parts[p].ready));
+  st.commit(2, { asr: ok("asr-2") }); // refreshAsr bắt đầu sau
+  st.commit(1, { asr: ok("asr-1") }); // asr của lượt đầu về muộn
+  assert.equal(st.data.asr, "asr-2");
+  assert.equal(st.toasts, 0);
+});
+
+test("K2: lượt nền bỏ qua khi lượt gần nhất < 2 s hoặc còn lượt chạy < 10 s", () => {
+  assert.equal(shouldBackgroundLoad(10_000, 8_500, []), false);
+  assert.equal(shouldBackgroundLoad(10_000, 8_000, []), true);
+  assert.equal(shouldBackgroundLoad(20_000, 15_000, [15_000]), false);
+  assert.equal(shouldBackgroundLoad(25_000, 15_000, [15_000]), true); // lượt treo quá 10 s không chặn mãi
+  // 3 lần quay lại tab trong 1 s sau 1 lượt vừa bắt đầu: không chạy lượt nào thêm.
+  let started = 0, last = 0;
+  const inflight = [];
+  for (const t of [5_000, 5_400, 5_900]) if (shouldBackgroundLoad(t, last, inflight)) { started++; last = t; inflight.push(t); }
+  assert.equal(started, 1);
 });

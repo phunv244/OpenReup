@@ -605,7 +605,8 @@ fieldset.group .check { margin-top: 10px; }
   display: grid;
   place-items: center;
 }
-.empty h4, .empty p { margin: 0 0 16px; font-size: var(--fs-body); }
+.empty h4, .load-err h2 { font-size: var(--fs-headline); margin-bottom: 4px; color: var(--text); }
+.empty p { margin: 0 0 16px; font-size: var(--fs-body); }
 
 /* Đang tải / lỗi + "Thử lại" (LoadGate). Đặt sau .empty p vì .load-err p cùng độ ưu tiên. */
 .load-err .empty-ico { background: var(--red-soft); color: var(--red); }

@@ -1,4 +1,6 @@
 "use client";
+import { useEffect, useRef } from "react";
+
 /** Tay kéo đổi độ rộng thanh bên; lưu vào localStorage (layout đọc lại trước khi vẽ). Bấm đúp để về mặc định. */
 
 /** snapAt: kéo hẹp hơn ngưỡng này thì gọi onSnap(true) (thu thành dải icon); kéo rộng ra lại thì onSnap(false). */
@@ -8,14 +10,34 @@ type Props = {
   max: number;
   side: "left" | "right";
   label: string;
+  /** Độ rộng mặc định (px) dùng cho ARIA lần vẽ đầu, để HTML server và trình duyệt khớp nhau. */
+  initial: number;
   snapAt?: number;
   onSnap?: (mini: boolean) => void;
 };
 
-export function Resizer({ cssVar, min, max, side, label, snapAt, onSnap }: Props) {
+export function Resizer({ cssVar, min, max, side, label, initial, snapAt, onSnap }: Props) {
+  const ref = useRef<HTMLDivElement>(null);
+  const clamp = (w: number) => Math.round(Math.max(min, Math.min(max, w)));
+  // Báo độ rộng thật qua ref (không setState mỗi khung hình khi kéo); bỏ qua 0 khi phần tử cha bị ẩn.
+  useEffect(() => {
+    const h = ref.current, box = h?.parentElement;
+    if (!h || !box) return;
+    const ro = new ResizeObserver(() => {
+      const w = box.getBoundingClientRect().width;
+      if (!w) return;
+      const mini = !!snapAt && w < snapAt;
+      const n = mini ? min : clamp(w);
+      h.setAttribute("aria-valuenow", String(n));
+      h.setAttribute("aria-valuetext", mini ? "Đã thu gọn" : `${n} px`);
+    });
+    ro.observe(box, { box: "border-box" });
+    return () => ro.disconnect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- clamp chỉ phụ thuộc min/max
+  }, [min, max, snapAt]);
   const root = () => document.documentElement;
   const set = (w: number) => {
-    w = Math.round(Math.max(min, Math.min(max, w)));
+    w = clamp(w);
     root().style.setProperty(`--${cssVar}`, `${w}px`);
     localStorage.setItem(cssVar, String(w));
   };
@@ -23,10 +45,15 @@ export function Resizer({ cssVar, min, max, side, label, snapAt, onSnap }: Props
 
   return (
     <div
+      ref={ref}
       className="resizer"
       role="separator"
       aria-orientation="vertical"
       aria-label={label}
+      aria-valuemin={min}
+      aria-valuemax={max}
+      aria-valuenow={initial}
+      aria-valuetext={`${initial} px`}
       tabIndex={0}
       onPointerDown={(e) => {
         e.preventDefault();
@@ -59,6 +86,19 @@ export function Resizer({ cssVar, min, max, side, label, snapAt, onSnap }: Props
         localStorage.removeItem(cssVar);
       }}
       onKeyDown={(e) => {
+        // Home: về min, không thu gọn (đang thu gọn thì thôi). End: mở lại nếu đang thu gọn rồi về max.
+        const home = e.key === "Home";
+        if (home || e.key === "End") {
+          e.preventDefault();
+          const mini = !!snapAt && width(e.currentTarget) < snapAt;
+          if (home) {
+            if (!mini) set(min);
+          } else {
+            if (mini) onSnap?.(false);
+            set(max);
+          }
+          return;
+        }
         const d = ({ ArrowLeft: -16, ArrowRight: 16 } as Record<string, number>)[e.key];
         if (!d) return;
         e.preventDefault();

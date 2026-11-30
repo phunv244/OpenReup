@@ -200,7 +200,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
             side="left"
             snapAt={150}
             onSnap={sb.set}
-            label="Kéo để đổi độ rộng thanh bên trái — kéo hẹp hẳn để thu thành dải icon"
+            initial={248}
+            label="Độ rộng thanh bên trái"
           />
           <button
             className="icon-btn sb-collapse"

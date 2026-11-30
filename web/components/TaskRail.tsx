@@ -17,7 +17,7 @@ export function TaskRail({ onClose }: { onClose: () => void }) {
   const history = task?.history || [];
   return (
     <aside className="rail" aria-label="Tiến trình và hàng đợi">
-      <Resizer cssVar="rail-w" min={260} max={640} side="right" label="Kéo để đổi độ rộng cột bên phải" />
+      <Resizer cssVar="rail-w" min={260} max={640} side="right" initial={340} label="Độ rộng cột bên phải" />
       <section className="rail-sec">
         <h4>
           Đang chạy

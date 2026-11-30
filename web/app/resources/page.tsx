@@ -95,6 +95,7 @@ export default function ResourcesPage() {
       <main className="content">
         <div className="toolbar">
           <Seg<Tab>
+            label="Loại tài nguyên"
             value={tab}
             onChange={setTab}
             items={[

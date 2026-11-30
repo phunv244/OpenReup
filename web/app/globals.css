@@ -1749,6 +1749,8 @@ body.resizing .sidebar, body.resizing .main { transition: none; }
   /* Thanh lọc dạng nút: một dòng, cuộn ngang */
   .toolbar .seg { max-width: 100%; overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; }
   .toolbar .seg button { flex: none; white-space: nowrap; }
+  /* .toolbar .seg cuộn ngang: viền focus thụt vào để nút đầu/cuối không bị cắt */
+  .toolbar .seg button:focus-visible { outline-offset: -2px; }
   .voice-actions { flex-wrap: nowrap; gap: 4px; }
   .voice-actions .select { min-width: 0; flex: 0 1 84px; }
   .voice-actions .btn { padding-left: 10px; padding-right: 10px; }

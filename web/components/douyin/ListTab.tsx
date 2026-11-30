@@ -26,6 +26,7 @@ export function ListTab({ pid }: { pid: string }) {
     <>
       <div className="toolbar">
         <Seg<Season>
+          label="Phần phim"
           value={f.season}
           onChange={(season) => upd({ season })}
           items={(
@@ -45,6 +46,7 @@ export function ListTab({ pid }: { pid: string }) {
           <Options list={[["all", "Mọi trạng thái"], ...Object.entries(STATUS_LABEL)]} />
         </select>
         <Seg<View>
+          label="Kiểu hiển thị"
           value={f.view}
           onChange={(view) => setF({ ...f, view })}
           items={[

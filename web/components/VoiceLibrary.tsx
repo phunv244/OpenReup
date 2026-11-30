@@ -149,8 +149,9 @@ function CloneVoiceModal({ onClose }: { onClose: () => void }) {
         <input id="cv-name" className="input" maxLength={60} autoFocus value={f.name} onChange={set("name")} placeholder="Ví dụ: Giọng kênh chính" />
       </div>
       <div className="field">
-        <span className="label">Lấy giọng từ</span>
+        <span className="label" id="cv-src-label">Lấy giọng từ</span>
         <Seg<Src>
+          labelledBy="cv-src-label"
           value={src}
           onChange={setSrc}
           items={[

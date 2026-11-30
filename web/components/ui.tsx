@@ -37,12 +37,12 @@ export function Options({ list }: { list: [string, string][] }) {
   );
 }
 
-/** Nhóm nút chọn 1 (class .seg). */
+/** Nhóm nút chọn 1 (class .seg): group + aria-pressed (đổi bộ lọc/kiểu xem, không phải tab). labelledBy: id của nhãn đang hiện. */
 export function Seg<T extends string>({
-  value, onChange, items, label,
-}: { value: T; onChange: (v: T) => void; items: { v: T; label: React.ReactNode; count?: number; disabled?: boolean; title?: string }[]; label?: string }) {
+  value, onChange, items, label, labelledBy,
+}: { value: T; onChange: (v: T) => void; items: { v: T; label: React.ReactNode; count?: number; disabled?: boolean; title?: string }[]; label?: string; labelledBy?: string }) {
   return (
-    <div className="seg" role="tablist" aria-label={label}>
+    <div className="seg" role="group" aria-label={labelledBy ? undefined : label} aria-labelledby={labelledBy}>
       {items.map((it) => (
         <button
           key={it.v}
@@ -50,11 +50,13 @@ export function Seg<T extends string>({
           className={it.v === value ? "active" : ""}
           disabled={it.disabled}
           title={it.title}
-          aria-label={it.title}
+          // Chỉ nút icon mới cần tên từ title; nút có chữ giữ chữ + số làm tên (WCAG 2.5.3).
+          aria-label={typeof it.label === "string" ? undefined : it.title}
+          aria-pressed={it.v === value}
           onClick={() => onChange(it.v)}
         >
           {it.label}
-          {it.count != null && <span className="cnt">{it.count}</span>}
+          {it.count != null && <>{" "}<span className="cnt">{it.count}</span></>}
         </button>
       ))}
     </div>

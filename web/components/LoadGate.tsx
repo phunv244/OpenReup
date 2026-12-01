@@ -25,6 +25,8 @@ type Props = {
   name: string;
   title: string;
   loadingText: string;
+  /** Câu status khi khối lỗi chuyển sang nội dung (mặc định "Đã tải xong"), vd nội dung là thông báo lỗi 4xx. */
+  doneText?: string;
   skeleton: React.ReactNode;
   /** Khung quanh khối lỗi (Guard: Topbar + main.content). */
   wrap?: (n: React.ReactNode) => React.ReactNode;
@@ -33,7 +35,7 @@ type Props = {
   children: React.ReactNode;
 };
 
-export function GateFrame({ state, name, title, loadingText, skeleton, wrap = (n) => n, link, onRetry, children }: Props) {
+export function GateFrame({ state, name, title, loadingText, doneText = "Đã tải xong", skeleton, wrap = (n) => n, link, onRetry, children }: Props) {
   const view = state.view === "redirect" ? "loading" : state.view;
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
@@ -52,7 +54,7 @@ export function GateFrame({ state, name, title, loadingText, skeleton, wrap = (n
       lost.current = false;
       anchor.current?.focus({ preventScroll: true });
     }
-    if (pv !== view) setStatus(view === "loading" ? loadingText : pv === "error" && view === "content" ? "Đã tải xong" : "");
+    if (pv !== view) setStatus(view === "loading" ? loadingText : pv === "error" && view === "content" ? doneText : "");
     else if (pb && !busy && state.view === "error") setStatus(`Vẫn chưa tải được. ${loadErrorText(state.error)}`);
   }, [view, busy]); // eslint-disable-line react-hooks/exhaustive-deps
 

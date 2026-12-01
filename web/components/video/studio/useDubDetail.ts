@@ -51,6 +51,7 @@ export function useDubDetail(jobId: string) {
   // Lỗi tải gắn với job: ngay lượt vẽ đầu của job mới đã không còn lỗi của job cũ. retry: lỗi mạng / JSON hỏng / 5xx (có nút Thử lại).
   const [fail, setFail] = useState<{ job: string; error: string; retry: boolean } | null>(null);
   const shown = useRef(""); // job đang có câu trên màn: lỗi tải lại chỉ toast, giữ nội dung và bản sửa
+  const gated = useRef(""); // job đang hiện khối lỗi: 4xx sau đó do status của GateFrame đọc (doneText), không toast lặp lại
   const waiter = useRef<(() => void) | undefined>(undefined); // Promise của nút Thử lại xong khi lượt tải đó có kết quả
   const done = () => {
     waiter.current?.();
@@ -80,7 +81,7 @@ export function useDubDetail(jobId: string) {
     setInfo(null);
     setFail(null);
     setMark(null);
-    shown.current = "";
+    shown.current = gated.current = "";
     done(); // đổi job khi đang thử lại: nút không kẹt
   }, [jobId]);
 
@@ -100,7 +101,8 @@ export function useDubDetail(jobId: string) {
         const retry = http.status < 400 || http.status >= 500;
         failed();
         setFail({ job: jobId, error: o.error, retry });
-        if (shown.current === jobId || !retry) toast(o.error, "error");
+        if (shown.current === jobId || (!retry && gated.current !== jobId)) toast(o.error, "error");
+        if (retry && shown.current !== jobId) gated.current = jobId;
         return;
       }
       const r = o.value as DubInfo;

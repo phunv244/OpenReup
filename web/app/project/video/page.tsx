@@ -7,7 +7,7 @@
  * Trạng thái và logic lưu: components/video/studio/useDubDetail.ts.
  */
 import { useSearchParams } from "next/navigation";
-import { Suspense, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Icon } from "@/components/Icon";
 import { GateFrame } from "@/components/LoadGate";
@@ -28,17 +28,27 @@ import { useProjectId } from "@/lib/project";
 import { useStudio } from "@/lib/studio";
 
 type Tab = "script" | "voice" | "video";
+/** Có câu rồi mà /api/dubbed (cả danh sách) chưa về thì giữ khung chờ tối đa chừng này, không để trang treo theo nó. */
+const DUB_WAIT_MS = 3000;
 
 function Detail() {
   const jobId = useSearchParams().get("job") || "";
   const pid = useProjectId();
-  const { projects, bili } = useStudio();
+  const { projects, bili, parts } = useStudio();
   const s = useDubDetail(jobId);
   const [tab, setTabRaw] = useState<Tab>("script");
   const [view, setView] = useState<StageView>("video");
   const [target, setTarget] = useState<RegionTarget | null>(null);
   const [detailHost, setDetailHost] = useState<HTMLDivElement | null>(null);
   const video = useRef<HTMLVideoElement>(null);
+  const hasInfo = Boolean(s.info);
+  const dubKnown = parts.dubbed.ready || Boolean(parts.dubbed.error);
+  const [dubWaited, setDubWaited] = useState(false);
+  useEffect(() => {
+    if (!hasInfo || dubKnown) return;
+    const t = setTimeout(() => setDubWaited(true), DUB_WAIT_MS);
+    return () => clearTimeout(t);
+  }, [hasInfo, dubKnown]);
 
   // Sang tab "Hình & phụ đề" thì sân khấu lớn chuyển sang khung hình xem trước; rời tab thì về video.
   const setTab = (t: Tab) => {
@@ -55,15 +65,22 @@ function Detail() {
   const { info, loadError, d } = s;
   if (!jobId) return <main className="content"><p className="muted">Thiếu mã bản lồng tiếng.</p></main>;
   const back = { href: projHref(pid, "videos"), label: "Video & Lồng tiếng" };
-  // Mọi nhánh trả về cùng một GateFrame ở gốc (React giữ nguyên nó, không gỡ mốc focus). Có info thì luôn là nội dung.
+  // Mọi nhánh trả về cùng một GateFrame ở gốc (React giữ nguyên nó, không gỡ mốc focus).
+  // Có info thì là nội dung, nhưng chờ /api/dubbed có kết quả lần đầu (tối đa DUB_WAIT_MS): nút MP4/SRT của thanh sân khấu
+  // theo d, hiện nội dung trước khi d về thì thanh đổi số dòng ở ≤ 390 px và đẩy cả trang 34 px. /api/dubbed lỗi thì hiện luôn.
   // Lỗi tạm (mạng / JSON hỏng / 5xx) -> khối lỗi có Thử lại; 4xx (sai mã / đã xóa) -> EmptyState như cũ.
+  const fatal = loadError && !s.canRetry;
   const top = <Topbar title="Video" back={back} />;
   const gate = (body: React.ReactNode) => (
     <GateFrame
-      state={info || (loadError && !s.canRetry) ? { view: "content" } : loadError ? { view: "error", error: loadError } : { view: "loading" }}
+      state={
+        info ? (dubKnown || dubWaited ? { view: "content" } : { view: "loading" }) : fatal ? { view: "content" } : loadError ? { view: "error", error: loadError } : { view: "loading" }
+      }
       name="Bản lồng tiếng"
       title="Không tải được bản lồng tiếng"
       loadingText="Đang tải bản lồng tiếng…"
+      // Thử lại gặp 4xx: status đọc câu lỗi thay cho "Đã tải xong" (không toast thêm, xem useDubDetail).
+      doneText={fatal ? `Không mở được bản lồng tiếng. ${loadError}` : undefined}
       // D6: cùng khung với skeleton của Guard để không nháy / lệch bố cục.
       skeleton={
         <>

@@ -795,6 +795,7 @@ table.tbl { width: 100%; border-collapse: collapse; }
 .vrow-link:focus-visible { outline: none; }
 .vrow.is-link:has(.vrow-link:focus-visible) { box-shadow: var(--ring); }
 .vrow-thumb, .vrow-actions { position: relative; z-index: 1; }
+.vrow-actions:has(.menu[open]) { z-index: 2; }
 
 .menu { position: relative; }
 .menu-pop {

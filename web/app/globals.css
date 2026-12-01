@@ -1033,6 +1033,7 @@ table.tbl { width: 100%; border-collapse: collapse; }
   flex-direction: column;
   box-shadow: var(--shadow-lg);
 }
+.modal:focus { outline: none; }
 .modal.wide { max-width: 860px; }
 .modal.xl { max-width: 1240px; height: calc(100vh - 40px); }
 .modal-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 12px 12px 20px; border-bottom: 1px solid var(--border); }

@@ -111,7 +111,7 @@ export function DubConfigModal({ v, projectId, onClose }: { v: WorkItem; project
       <div className="form-grid">
         <div className="field">
           <label htmlFor="mc-voice">Giọng lồng tiếng</label>
-          <select id="mc-voice" className="select" value={voice} onChange={set("voice")}>
+          <select id="mc-voice" className="select" autoFocus value={voice} onChange={set("voice")}>
             {!voice && <option value="">{loading("voices") ? "Đang tải giọng…" : "Chưa có giọng"}</option>}
             <Options list={voiceOptions(allVoices, proj, prev.voice)} />
           </select>

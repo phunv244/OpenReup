@@ -45,6 +45,8 @@ export function GateFrame({ state, name, title, loadingText, doneText = "Đã t�
   const lock = useRef(false); // chặn bấm đúp trước khi state kịp vẽ lại
   // Khối lỗi bị gỡ trước khi effect chạy: đánh dấu lúc vẽ, khi DOM cũ còn nguyên, xem focus có nằm trong khối không.
   const lost = useRef(false);
+  // Thử lại có thể đi lỗi → khung chờ → nội dung (vd chờ dubbed): vẫn báo doneText khi tới nội dung.
+  const fromErr = useRef(false);
   if (view !== "error" && err.current?.contains(document.activeElement)) lost.current = true;
 
   useEffect(() => {
@@ -54,8 +56,11 @@ export function GateFrame({ state, name, title, loadingText, doneText = "Đã t�
       lost.current = false;
       anchor.current?.focus({ preventScroll: true });
     }
-    if (pv !== view) setStatus(view === "loading" ? loadingText : pv === "error" && view === "content" ? doneText : "");
-    else if (pb && !busy && state.view === "error") setStatus(`Vẫn chưa tải được. ${loadErrorText(state.error)}`);
+    if (pv !== view) {
+      const back = pv === "error" || fromErr.current;
+      fromErr.current = back && view === "loading";
+      setStatus(view === "loading" ? loadingText : back && view === "content" ? doneText : "");
+    } else if (pb && !busy && state.view === "error") setStatus(`Vẫn chưa tải được. ${loadErrorText(state.error)}`);
   }, [view, busy]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const retry = async () => {

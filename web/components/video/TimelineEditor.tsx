@@ -157,21 +157,25 @@ export function TimelineEditor({ jobId, video, speakers, edits, setEdits, spk, s
           {fmtDur(cur) || "0:00"} / {fmtDur(duration)}
         </span>
         <span className="grow" />
-        <button className="btn btn-quiet btn-sm" type="button" disabled={!ops.canSplit} title="Cắt câu tại vị trí đang xem" onClick={ops.split}>
-          <Icon name="scissors" size={15} /> Cắt
-        </button>
-        <button className="btn btn-quiet btn-sm" type="button" disabled={!ops.canMergeNext} title="Ghép với câu kế tiếp" onClick={ops.mergeNext}>
-          <Icon name="merge" size={15} /> Ghép
-        </button>
-        <button className="btn btn-quiet btn-sm" type="button" disabled={!sel} title="Xóa câu" onClick={ops.remove}>
-          <Icon name="trash" size={15} /> Xóa
-        </button>
-        <button className="btn btn-quiet btn-sm" type="button" title="Thu nhỏ" onClick={() => zoom(1 / 1.5)}>
-          <Icon name="zoomOut" size={15} />
-        </button>
-        <button className="btn btn-quiet btn-sm" type="button" title="Phóng to" onClick={() => zoom(1.5)}>
-          <Icon name="zoomIn" size={15} />
-        </button>
+        <div className="tl-edit" role="group" aria-label="Sửa câu">
+          <button className="btn btn-quiet btn-sm" type="button" disabled={!ops.canSplit} title="Cắt câu tại vị trí đang xem" onClick={ops.split}>
+            <Icon name="scissors" size={15} /> Cắt
+          </button>
+          <button className="btn btn-quiet btn-sm" type="button" disabled={!ops.canMergeNext} title="Ghép với câu kế tiếp" onClick={ops.mergeNext}>
+            <Icon name="merge" size={15} /> Ghép
+          </button>
+          <button className="btn btn-quiet btn-sm" type="button" disabled={!sel} title="Xóa câu" onClick={ops.remove}>
+            <Icon name="trash" size={15} /> Xóa
+          </button>
+        </div>
+        <div className="tl-zoom" role="group" aria-label="Thu phóng">
+          <button className="btn btn-quiet btn-sm" type="button" title="Thu nhỏ" onClick={() => zoom(1 / 1.5)}>
+            <Icon name="zoomOut" size={15} />
+          </button>
+          <button className="btn btn-quiet btn-sm" type="button" title="Phóng to" onClick={() => zoom(1.5)}>
+            <Icon name="zoomIn" size={15} />
+          </button>
+        </div>
       </div>
 
       {/* tabIndex: cuộn ngang bằng ←/→ mặc định của trình duyệt; phím cách vẫn phát/dừng (div không nằm trong danh sách loại trừ). */}

@@ -61,15 +61,19 @@ export function Stage({ s, jobId, view, setView, video, target, setTarget }: Pro
           </button>
         )}
         <span className="grow" />
-        {d?.mp4_file && (
-          <a className="btn btn-quiet btn-sm" href={dubFileUrl(d.mp4_file)} download>
-            <Icon name="download" size={14} /> MP4
-          </a>
-        )}
-        {d?.srt_file && (
-          <a className="btn btn-quiet btn-sm" href={dubFileUrl(d.srt_file)} download>
-            <Icon name="cc" size={14} /> SRT
-          </a>
+        {(d?.mp4_file || d?.srt_file) && (
+          <div className="stage-dl">
+            {d.mp4_file && (
+              <a className="btn btn-quiet btn-sm" href={dubFileUrl(d.mp4_file)} download>
+                <Icon name="download" size={14} /> MP4
+              </a>
+            )}
+            {d.srt_file && (
+              <a className="btn btn-quiet btn-sm" href={dubFileUrl(d.srt_file)} download>
+                <Icon name="cc" size={14} /> SRT
+              </a>
+            )}
+          </div>
         )}
       </div>
       {view === "frame" && (

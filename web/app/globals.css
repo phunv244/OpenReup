@@ -1666,6 +1666,12 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 .studio-timeline { grid-area: tl; min-width: 0; }
 .studio-timeline .tl-wrap { margin: 0; padding: 8px 10px; background: var(--surface); border-color: var(--border); }
 .studio-timeline .tl-toolbar { margin-bottom: 6px; }
+.stage-dl, .tl-edit, .tl-zoom { display: flex; align-items: center; gap: 6px; flex: none; }
+@media (max-width: 640px) {
+  .stage-bar, .studio-timeline .tl-toolbar { flex-wrap: wrap; row-gap: 6px; }
+  .stage-dl, .tl-zoom { margin-left: auto; }
+  .tl-edit > .btn { padding-inline: 10px; }
+}
 .studio-timeline .tl-scroll { background: var(--surface-2); }
 
 .detail-bar {

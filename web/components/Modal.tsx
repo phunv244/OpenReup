@@ -44,7 +44,7 @@ export function Modal({ title, onClose, size = "", sticky = false, children }: P
   };
 
   return createPortal(
-    <div className="modal-bg" onMouseDown={(e) => !sticky && e.target === e.currentTarget && onClose()}>
+    <div className="modal-bg" onMouseDown={(e) => !sticky && e.target === e.currentTarget && (e.preventDefault(), onClose())}>
       <span tabIndex={0} onFocus={wrap(true)} />
       <div ref={box} tabIndex={-1} className={`modal ${size}`} role="dialog" aria-modal="true" aria-label={title}>
         <div className="modal-head">

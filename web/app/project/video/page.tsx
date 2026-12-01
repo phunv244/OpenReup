@@ -68,7 +68,7 @@ function Detail() {
       skeleton={
         <>
           {top}
-          <StudioSkeleton />
+          <StudioSkeleton mp4={!s.d || !!s.d.mp4_file} srt={!s.d || !!s.d.srt_file} />
         </>
       }
       wrap={(block) => (

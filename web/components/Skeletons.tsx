@@ -127,11 +127,24 @@ export const VideosSkeleton = () => (
 );
 
 /** Trang chi tiết (D6): lưới .studio thật, là con trực tiếp của .main như nội dung. */
-export const StudioSkeleton = () => (
+/**
+ * Trang chi tiết: thanh sân khấu và thanh timeline dùng đúng class của thanh thật (stage-dl, tl-toolbar, tl-edit, tl-zoom),
+ * ô xám cùng kích thước nút thật, nên xuống dòng giống hệt ở ≤ 640 px. `mp4`/`srt`: bản xuất có tệp đó (chưa biết: có),
+ * vì chỉ một nút thì thanh thật vừa một dòng ở 360–390 px.
+ */
+export const StudioSkeleton = ({ mp4 = true, srt = true }: { mp4?: boolean; srt?: boolean }) => (
   <main className="studio skel-studio" aria-busy="true">
     <div className="studio-stage" aria-hidden="true">
       <div className="stage-bar">
         <S w={187} h={32.6} />
+        <S w={30} h={30} />
+        <span className="grow" />
+        {(mp4 || srt) && (
+          <div className="stage-dl">
+            {mp4 && <S w={74.4} h={28} />}
+            {srt && <S w={70.1} h={28} />}
+          </div>
+        )}
       </div>
       <i className="gpu-skel stage-view" />
     </div>
@@ -146,7 +159,24 @@ export const StudioSkeleton = () => (
       </div>
     </div>
     <div className="studio-timeline" aria-hidden="true">
-      <S w="100%" h={128} />
+      <div className="tl-wrap">
+        <div className="tl-toolbar">
+          <S w={43} h={28} />
+          <S w={92} h={18.6} />
+          <span className="grow" />
+          {/* Bề rộng nút bản màn hẹp (đệm 10 px); desktop vẫn một dòng nên chiều cao không đổi. */}
+          <div className="tl-edit">
+            <S w={61.8} h={28} />
+            <S w={72.8} h={28} />
+            <S w={64.3} h={28} />
+          </div>
+          <div className="tl-zoom">
+            <S w={43} h={28} />
+            <S w={43} h={28} />
+          </div>
+        </div>
+        <S w="100%" h={76} />
+      </div>
     </div>
   </main>
 );

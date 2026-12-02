@@ -79,6 +79,49 @@ function collectThreadPostsFromObject(
   }
 }
 
+function matchesRoot(
+  reply: RawMetaPostNode,
+  root: RawMetaPostNode,
+): boolean {
+  const info = reply.text_post_app_info;
+  if (info?.is_reply !== true) {
+    return false;
+  }
+  const replyToPostId =
+    info.reply_to_post_id === undefined || info.reply_to_post_id === null
+      ? undefined
+      : String(info.reply_to_post_id);
+  const rootIds = [root.pk, root.id]
+    .filter((v) => v !== undefined && v !== null)
+    .map(String);
+  if (replyToPostId && rootIds.length > 0 && !rootIds.includes(replyToPostId)) {
+    return false;
+  }
+  const replyToAuthor = info.reply_to_author?.username;
+  const rootAuthor = root.user?.username;
+  if (replyToAuthor && rootAuthor && replyToAuthor !== rootAuthor) {
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Chỉ giữ bình luận thật của bài gốc (không lấy bài "liên quan" cùng trang).
+ * Nếu payload hoàn toàn không có trường `is_reply` (dữ liệu cũ/không đầy đủ) thì giữ hành vi cũ.
+ */
+export function filterRealReplies(
+  candidates: readonly RawMetaPostNode[],
+  root: RawMetaPostNode,
+): RawMetaPostNode[] {
+  const hasReplyFlag = candidates.some(
+    (post) => post.text_post_app_info?.is_reply !== undefined,
+  );
+  if (!hasReplyFlag) {
+    return [...candidates];
+  }
+  return candidates.filter((post) => matchesRoot(post, root));
+}
+
 export function buildRawScrapePayload(
   posts: readonly RawMetaPostNode[],
   targetShortcode?: string,
@@ -109,9 +152,12 @@ export function buildRawScrapePayload(
   }
 
   const rootKey = getPostIdentityKey(rootPost);
-  const allReplies = uniquePosts.filter((post) => getPostIdentityKey(post) !== rootKey);
+  const allReplies = filterRealReplies(
+    uniquePosts.filter((post) => getPostIdentityKey(post) !== rootKey),
+    rootPost,
+  );
 
-  // ST-COM-04: sort replies by likes desc and cap to top 20
+  // ST-COM-04: lọc bình luận thật trước, rồi sort theo lượt thích giảm dần và cắt MAX_STORED_REPLIES
   const sortedReplies = [...allReplies]
     .sort((a, b) => (b.like_count ?? 0) - (a.like_count ?? 0))
     .slice(0, MAX_STORED_REPLIES);

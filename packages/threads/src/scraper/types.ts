@@ -38,6 +38,10 @@ export interface RawMetaTextPostAppInfo {
   quote_count?: number;
   reshare_count?: number;
   share_count?: number;
+  /** true khi bài là trả lời của một bài khác (bình luận); bài "liên quan" thì false/vắng. */
+  is_reply?: boolean;
+  reply_to_author?: { username?: string | null } | null;
+  reply_to_post_id?: string | number | null;
 }
 
 export interface RawMetaPostNode {

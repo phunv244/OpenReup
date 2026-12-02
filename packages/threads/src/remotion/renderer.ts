@@ -4,6 +4,7 @@ import path from 'node:path';
 import { bundle } from '@remotion/bundler';
 import { renderMedia, renderStill, selectComposition } from '@remotion/renderer';
 import { AsyncSemaphore } from '../audio/tts-engine.js';
+import { probeNvenc } from '../reup/nvenc.js';
 import type { VideoCompositionProps } from '../contracts/video-composition.js';
 import {
   resolveRemotionEntryPoint,
@@ -225,6 +226,10 @@ export async function renderThreadsVideo(
       options?.outputPath ??
       path.resolve(outputDir, `video_${normalizedProps.meta.jobId}.mp4`);
 
+    // Remotion's 'if-possible' still selects h264_nvenc on hosts without a usable
+    // NVENC device and then dies with a shared-memory ACK pipe error. Probe first.
+    const nvenc = await probeNvenc();
+
     await renderMedia({
       composition,
       serveUrl: bundleLocation,
@@ -232,7 +237,7 @@ export async function renderThreadsVideo(
       inputProps: normalizedProps,
       codec: options?.codec ?? 'h264',
       crf: options?.crf,
-      hardwareAcceleration: 'if-possible',
+      hardwareAcceleration: nvenc.available ? 'if-possible' : 'disable',
       chromiumOptions: {
         gl: 'angle',
       },

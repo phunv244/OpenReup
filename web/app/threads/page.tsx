@@ -3,7 +3,7 @@
  * Tab Threads (/threads/): tái sử dụng trực tiếp layout `.studio` của OpenReup.
  * Ẩn/hiện đúng bảng đặc tả Phase 4 giữa 2 chế độ:
  * - Video (ReupThreads): URL/video cục bộ, giọng đọc, âm lượng gốc 0–200% (4 preset + limiter >100%), agy model, delogo, subcover, burn_sub.
- * - Chữ / Ảnh (VideoThreads): URL bài viết, giọng đọc, giao diện thẻ (dark/light), FPS (60/30), số bình luận (1–5), video nền gameplay.
+ * - Chữ / Ảnh (VideoThreads): URL bài viết, giọng đọc, giao diện thẻ (dark/light), FPS (60/30), số bình luận (1–15), video nền gameplay.
  */
 import { useCallback, useEffect, useState } from "react";
 import { Icon } from "@/components/Icon";
@@ -51,7 +51,7 @@ export default function ThreadsPage() {
   // Chữ/Ảnh (VideoThreads)
   const [theme, setTheme] = useState<"dark" | "light">("dark");
   const [fps, setFps] = useState<60 | 30>(60);
-  const [maxComments, setMaxComments] = useState(5);
+  const [maxComments, setMaxComments] = useState(10);
   const [bgVideoPath, setBgVideoPath] = useState("");
 
   const [jobs, setJobs] = useState<ThreadsJob[]>([]);
@@ -309,15 +309,15 @@ export default function ThreadsPage() {
                 </div>
 
                 <div className="field">
-                  <label htmlFor="th-max-comments">Số bình luận tối đa (1–5)</label>
+                  <label htmlFor="th-max-comments">Số bình luận tối đa (1–15)</label>
                   <input
                     id="th-max-comments"
                     className="input"
                     type="number"
                     min={1}
-                    max={5}
+                    max={15}
                     value={maxComments}
-                    onChange={(e) => setMaxComments(Math.min(5, Math.max(1, Number(e.target.value) || 5)))}
+                    onChange={(e) => setMaxComments(Math.min(15, Math.max(1, Number(e.target.value) || 10)))}
                   />
                 </div>
 

@@ -32,7 +32,7 @@ Server gọi worker bằng `node packages/threads/dist/cli.js <command> [flags]`
 - `video-threads`: Chạy pipeline VideoThreads (chữ/ảnh → MP4 1080×1920 @ 60fps). Cờ chọn bình luận/độ dài: `--max-comments <1–15>`, `--min-duration-sec <10–90>`, `--max-duration-sec <10–90>` (`min ≤ max`). Lưu ý: `--max-duration-sec` của `video-threads` là độ dài video mục tiêu, khác nghĩa với cờ cùng tên của `reup-threads` (giới hạn thời lượng video nguồn).
 - `reup-threads`: Chạy pipeline ReupThreads 6 bước tuần tự (`INGEST -> PROBE -> TRANSCRIBE -> ADAPT_SCRIPT -> DUB_AND_MASTER -> RENDER_EXPORT`).
 - `scrape`: Cào bài viết Threads 2 tầng.
-- `extract-video`: Trích xuất và tải video từ bài viết Threads.
+- `extract-video`: Trích xuất và tải video từ bài viết Threads. Có cờ `--max-duration-sec` riêng (giới hạn thời lượng video nguồn, mặc định `180`).
 - `probe-nvenc`: Kiểm tra nhanh 0.2s `h264_nvenc` (fallback `libx264`).
 
 Chuẩn stdout:
@@ -66,7 +66,7 @@ Mọi hàm đều trả về `CodeModeResult<T>` (`{ ok, success, data | error, 
 4. `scrapeThreadsPost` (`scraper.ts`) — trả `ERR_VIDEO_ONLY_POST` cho bài chỉ chứa video.
 5. `prefetchAndOptimizeImages` (`scraper.ts`)
 6. `normalizeVietnameseTtsText` (`director.ts`)
-7. `directVideoScript` (`director.ts`) — không có bước scoring. `maxComments` `0–15` (mặc định `10`); `minDurationSec`/`maxDurationSec` tùy chọn (nguyên `10–90`), chỉ khi có đủ cả hai mới truyền `targetDuration` để chọn bình luận theo ước lượng thời lượng.
+7. `directVideoScript` (`director.ts`) — không có bước scoring. `maxComments` `0–15` (mặc định `10`); `minDurationSec`/`maxDurationSec` tùy chọn (nguyên `10–90`), phải truyền cả hai hoặc bỏ cả hai (một mình → `ERR_VALIDATION_FAILED`); khi có đủ cả hai mới truyền `targetDuration` để chọn bình luận theo ước lượng thời lượng.
 8. `synthesizeVoiceSegments` (`audio.ts`)
 9. `extractAndProbeMedia` (`audio.ts`)
 10. `mixMasterAudio` (`audio.ts`)
@@ -76,11 +76,11 @@ Mọi hàm đều trả về `CodeModeResult<T>` (`{ ok, success, data | error, 
 14. `renderThreadsVideo` (`remotion.ts`)
 15. `openVideoPreview` (`remotion.ts`)
 16. `runThreadsVideoPipeline` (`pipeline.ts`) — trả `ERR_VIDEO_ONLY_POST` cho bài chỉ chứa video.
-    - Đầu vào: `maxComments` `1–15` (bỏ trống = `10`); `minDurationSec` (mặc định `30`), `maxDurationSec` (mặc định `45`), nguyên `10–90`, `min ≤ max` (sai trả lỗi validate).
-    - Hai pha: ước lượng ở director, chốt bằng TTS thật (tối đa 3 vòng; thêm bình luận chỉ synth phần thêm; vượt `max` thì bỏ bình luận cuối). Cấm kéo dài bằng khoảng lặng/`apad`, đọc lặp, làm chậm giọng.
+    - Đầu vào: `maxComments` `1–15` (bỏ trống = `10`); `minDurationSec` (mặc định `30`), `maxDurationSec` (mặc định `45`), nguyên `10–90`, `min ≤ max`; chỉ truyền một trong hai hoặc `min > max` trả `ERR_VALIDATION_FAILED`.
+    - Hai pha: ước lượng ở director, chốt bằng TTS thật (lặp thêm bình luận, mỗi vòng chỉ synth phần thêm, không bị chặn bởi số vòng khi còn chỗ; vượt `max` thì bỏ bình luận cuối). Cấm kéo dài bằng khoảng lặng/`apad`, đọc lặp, làm chậm giọng.
     - Đầu ra thêm `data.durationSec` và `data.comments`: `{requested, scraped, used, usedIds, targetMinSec, targetMaxSec, shortfallReason?, warning?}`. `warning` có khi `durationSec < minDurationSec`.
-    - `shortfallReason`: `NOT_ENOUGH_COMMENTS` (bài không đủ bình luận thật), `POLICY_FILTERED` (bình luận bị lọc chính sách), `MAX_COMMENTS_REACHED` (đã đủ `maxComments`), `MAX_DURATION_REACHED` (chạm `max` hoặc hết vòng).
-    - Bộ cào chỉ giữ bình luận cấp 1 của bài gốc (`is_reply` + khớp `reply_to_post_id`/`reply_to_author`), sắp theo lượt thích, lưu tối đa 20 (`MAX_STORED_REPLIES`). Tầng 1 có ít hơn `maxComments` bình luận thì chạy tầng 2; không cuộn, không đăng nhập.
+    - Lấp bình luận: thêm bình luận theo thứ tự xếp hạng cho tới khi đạt `maxComments` hoặc bình luận kế tiếp làm vượt `maxDurationSec`; `minDurationSec` chỉ là sàn, không phải điểm dừng. `shortfallReason` chỉ xuất hiện khi số bình luận dùng < `maxComments`: `NOT_ENOUGH_SCRAPED` (cào được ít hơn số yêu cầu), `MAX_DURATION_REACHED` (dừng vì chạm trần giây `max`, còn bình luận nhưng không thêm được), `POLICY_FILTERED` (hết bình luận do bị lọc chính sách). `warning` riêng khi video ngắn hơn `minDurationSec`.
+    - Bộ cào chỉ giữ bình luận cấp 1 của bài gốc (`is_reply` + khớp `reply_to_post_id`/`reply_to_author`), sắp theo lượt thích, lưu tối đa 20 (`MAX_STORED_REPLIES`). Tầng 2 (Playwright) chạy khi tầng 1 có ít hơn `min(direct_reply_count, maxComments)` bình luận hoặc HTML không có Relay JSON; ngưỡng `maxComments` chỉ áp dụng cho pipeline video. Không cuộn, không đăng nhập.
 
 *(Ngoài ra `types.ts` export 2 helper bao bọc: `runCodeMode`, `toCodeModeError`.)*
 

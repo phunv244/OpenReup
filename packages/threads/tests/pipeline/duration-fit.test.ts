@@ -138,6 +138,31 @@ describe('fitCommentsToDuration (TTS giả, thời lượng cố định)', () =
     expect(res.shortfallReason).toBe('POLICY_FILTERED');
   });
 
+  it('thứ tự nhãn: cào thiếu (6/10) nhưng còn bình luận bị bỏ vì max → MAX_DURATION_REACHED', async () => {
+    const t = await setup(6, 3, 10);
+    const res = await t.run(5, 25);
+    expect(res.usedCommentIds.length).toBeLessThan(6);
+    expect(res.shortfallReason).toBe('MAX_DURATION_REACHED');
+  });
+
+  it('thứ tự nhãn: cào 8/10, bị lọc 2, hết bình luận → NOT_ENOUGH_SCRAPED', async () => {
+    const post = makePostWithComments(8);
+    for (const reply of post.topReplies.slice(6)) reply.text = 'kêu gọi diệt chủng người khác';
+    const script = await new AIDirectorService().direct(post, { maxComments: 3 });
+    const res = await fitCommentsToDuration({
+      post,
+      script,
+      audio: fakeSynthesize(script.segments),
+      fps: FPS,
+      minDurationSec: 5,
+      maxDurationSec: 90,
+      maxComments: 10,
+      synthesize: (segments: DirectorSegment[]) => Promise.resolve(fakeSynthesize(segments)),
+    });
+    expect(res.usedCommentIds).toHaveLength(6);
+    expect(res.shortfallReason).toBe('NOT_ENOUGH_SCRAPED');
+  });
+
   it('không lặp đoạn: segmentId và wav là duy nhất, audio khớp segments', async () => {
     const t = await setup(15, 3);
     const res = await t.run(30, 45);

@@ -2,7 +2,7 @@ import type React from 'react';
 import { Composition, type CalculateMetadataFunction } from 'remotion';
 import { ThreadsVideo } from './ThreadsVideo.js';
 import { CANVAS_HEIGHT, CANVAS_WIDTH, DEFAULT_FPS } from './constants.js';
-import { createSampleCompositionProps } from './sample-props.js';
+import { createDefaultCompositionProps } from './default-props.js';
 import {
   VideoCompositionPropsSchema,
   type VideoCompositionProps,
@@ -18,7 +18,7 @@ export const calculateThreadsVideoMetadata: CalculateMetadataFunction<
 });
 
 export const RemotionRoot: React.FC = () => {
-  const sampleProps = createSampleCompositionProps();
+  const sampleProps = createDefaultCompositionProps();
 
   return (
     <>

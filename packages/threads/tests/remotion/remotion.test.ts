@@ -1,12 +1,13 @@
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { resolveRemotionPublicDir } from '../../src/paths.js';
+import { resolveRemotionPublicDir, resolveThreadsAssetsDir } from '../../src/paths.js';
 import { buildVideoCompositionProps } from '../../src/remotion/builder.js';
 import { calculateThreadsVideoMetadata } from '../../src/remotion/Root.js';
 import {
   computeDisplayTextActiveTokenIndex,
   tokenizeDisplayText,
 } from '../../src/remotion/components/ThreadsCard.js';
+import { createDefaultCompositionProps } from '../../src/remotion/default-props.js';
 import { createSampleCompositionProps } from '../../src/remotion/sample-props.js';
 import { VideoCompositionPropsSchema } from '../../src/contracts/video-composition.js';
 import {
@@ -44,6 +45,29 @@ describe('VideoCompositionProps Schema & Builder (T3.5)', () => {
     const sampleProps = createSampleCompositionProps();
     const parsed = VideoCompositionPropsSchema.safeParse(sampleProps);
     expect(parsed.success).toBe(true);
+  });
+
+  it('validates createDefaultCompositionProps() against Zod schema', () => {
+    expect(VideoCompositionPropsSchema.safeParse(createDefaultCompositionProps()).success).toBe(true);
+  });
+
+  it('createSampleCompositionProps() keeps absolute asset paths and the default props otherwise', () => {
+    const sample = createSampleCompositionProps();
+    const base = createDefaultCompositionProps();
+    const assetsDir = resolveThreadsAssetsDir();
+    expect(sample.background.videoSrc).toBe(path.join(assetsDir, 'gameplay', 'default.mp4'));
+    expect(sample.audio.masterAudioSrc).toBe(path.join(assetsDir, 'bgm', 'default.wav'));
+    expect(path.isAbsolute(sample.background.videoSrc)).toBe(true);
+    expect(sample.meta).toEqual(base.meta);
+    expect({ ...sample, background: base.background, audio: base.audio }).toEqual(base);
+    expect({ ...sample.background, videoSrc: '' }).toEqual({ ...base.background, videoSrc: '' });
+    expect({ ...sample.audio, masterAudioSrc: '' }).toEqual({ ...base.audio, masterAudioSrc: '' });
+  });
+
+  it('default props use public-relative asset paths', () => {
+    const base = createDefaultCompositionProps();
+    expect(path.isAbsolute(base.background.videoSrc)).toBe(false);
+    expect(path.isAbsolute(base.audio.masterAudioSrc)).toBe(false);
   });
 
   it('buildVideoCompositionProps creates a valid schema-compliant object', () => {

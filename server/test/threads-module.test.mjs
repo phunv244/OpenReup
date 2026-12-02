@@ -23,7 +23,7 @@ if (outPath) {
   const rel = path.relative(mediaRoot, outPath).split(path.sep).join("/");
   console.log("SAVED_FILE:::" + rel);
 }
-console.log('@@RESULT ' + JSON.stringify({ ok: true, data: { mode: args[0], args, durationSec: 31.5, comments: { requested: 10, scraped: 4, used: 4, usedIds: ["c1"], targetMinSec: 30, targetMaxSec: 45, shortfallReason: "NOT_ENOUGH_COMMENTS" } } }));
+console.log('@@RESULT ' + JSON.stringify({ ok: true, data: { mode: args[0], args, durationSec: 31.5, comments: { requested: 10, scraped: 4, used: 4, usedIds: ["c1"], targetMinSec: 30, targetMaxSec: 45, shortfallReason: "NOT_ENOUGH_SCRAPED" } } }));
 `,
   { mode: 0o755 },
 );
@@ -226,6 +226,6 @@ test("hàm threads_video_pipeline: schema 1–15 mặc định 10, có min/max d
   assert.equal(final.status, "done", done.body);
   body.result = final.result.result;
   assert.equal(body.result.comments.requested, 10);
-  assert.equal(body.result.comments.shortfallReason, "NOT_ENOUGH_COMMENTS");
+  assert.equal(body.result.comments.shortfallReason, "NOT_ENOUGH_SCRAPED");
   assert.equal(body.result.duration_sec, 31.5);
 });

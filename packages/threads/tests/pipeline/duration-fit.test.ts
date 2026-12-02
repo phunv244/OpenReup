@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { quantizeAudioTimeline } from '../../src/audio/timeline-quantizer.js';
 import type { DirectorSegment } from '../../src/contracts/ai-director.js';
 import { AIDirectorService } from '../../src/director/index.js';
-import { fitCommentsToDuration } from '../../src/pipeline/duration-fit.js';
-import { fakeSynthesize, makePostWithComments } from '../helpers-comments.js';
+import { MAX_FIT_ROUNDS, fitCommentsToDuration } from '../../src/pipeline/duration-fit.js';
+import { FAKE_DURATION_MS, fakeSynthesize, makePostWithComments } from '../helpers-comments.js';
 
 const FPS = 30 as const;
 
@@ -32,7 +32,7 @@ async function setup(totalComments: number, initialComments: number, maxComments
 
 describe('fitCommentsToDuration (TTS giả, thời lượng cố định)', () => {
   it('đúng biên dưới (min = thời lượng hiện tại): không thêm, không TTS thêm', async () => {
-    const t = await setup(12, 4);
+    const t = await setup(12, 4, 4);
     const res = await t.run(t.durationOf(t.audio), 60);
     expect(res.usedCommentIds).toHaveLength(4);
     expect(res.shortfallReason).toBeUndefined();
@@ -40,7 +40,7 @@ describe('fitCommentsToDuration (TTS giả, thời lượng cố định)', () =
   });
 
   it('min lớn hơn hiện tại chút (biên dưới −): thêm bình luận, chỉ TTS phần thêm', async () => {
-    const t = await setup(12, 4);
+    const t = await setup(12, 4, 8);
     const d = t.durationOf(t.audio);
     const res = await t.run(d + 0.01, 60);
     expect(res.usedCommentIds.length).toBeGreaterThan(4);
@@ -58,7 +58,7 @@ describe('fitCommentsToDuration (TTS giả, thời lượng cố định)', () =
     const res = await t.run(30, 45);
     expect(res.durationSec).toBeGreaterThanOrEqual(30);
     expect(res.durationSec).toBeLessThanOrEqual(45);
-    expect(res.shortfallReason).toBeUndefined();
+    expect(res.shortfallReason).toBe('MAX_DURATION_REACHED');
   });
 
   it('đúng biên trên (max = thời lượng hiện tại): giữ nguyên', async () => {
@@ -78,21 +78,64 @@ describe('fitCommentsToDuration (TTS giả, thời lượng cố định)', () =
     expect(res.usedCommentIds).toEqual(t.script.selectedCommentIds.slice(0, res.usedCommentIds.length));
   });
 
-  it('bài thiếu bình luận: video ngắn hơn min, báo NOT_ENOUGH_COMMENTS, không kéo dài giả', async () => {
+  it('bài thiếu bình luận: video ngắn hơn min, báo NOT_ENOUGH_SCRAPED, không kéo dài giả', async () => {
     const t = await setup(4, 4, 10);
     const res = await t.run(60, 90);
     expect(res.usedCommentIds).toHaveLength(4);
     expect(res.durationSec).toBeLessThan(60);
-    expect(res.shortfallReason).toBe('NOT_ENOUGH_COMMENTS');
+    expect(res.shortfallReason).toBe('NOT_ENOUGH_SCRAPED');
     // Thời lượng chỉ là tổng các đoạn thật + khoảng nghỉ chuẩn của timeline (không apad/lặp)
     expect(res.durationSec).toBe(t.durationOf(res.audio));
   });
 
-  it('chạm max_comments mà vẫn thiếu: MAX_COMMENTS_REACHED', async () => {
+  it('chạm max_comments (đủ số yêu cầu) dù chưa tới min: không có shortfallReason', async () => {
     const t = await setup(12, 3, 3);
     const res = await t.run(60, 90);
     expect(res.usedCommentIds).toHaveLength(3);
-    expect(res.shortfallReason).toBe('MAX_COMMENTS_REACHED');
+    expect(res.shortfallReason).toBeUndefined();
+  });
+
+  it('lấp đầy: đã đạt min vẫn thêm tiếp tới khi bình luận kế vượt max (MAX_DURATION_REACHED)', async () => {
+    const t = await setup(15, 3);
+    const res = await t.run(10, 45);
+    expect(res.usedCommentIds.length).toBeGreaterThan(5);
+    expect(res.durationSec).toBeLessThanOrEqual(45);
+    // thêm một bình luận nữa sẽ vượt max
+    expect(res.durationSec + FAKE_DURATION_MS.COMMENT / 1000).toBeGreaterThan(45);
+    expect(res.shortfallReason).toBe('MAX_DURATION_REACHED');
+  });
+
+  it('lấp đủ trần max_comments khi còn chỗ: không dừng sớm, không shortfallReason', async () => {
+    const t = await setup(15, 3, 8);
+    const res = await t.run(10, 90);
+    expect(res.usedCommentIds).toHaveLength(8);
+    expect(res.shortfallReason).toBeUndefined();
+  });
+
+  it('nhiều vòng: ước lượng ban đầu quá thấp vẫn lấp tiếp, không bị MAX_FIT_ROUNDS chặn sớm', async () => {
+    const t = await setup(15, 1, 15);
+    const res = await t.run(10, 90);
+    expect(res.usedCommentIds).toHaveLength(15);
+    expect(res.shortfallReason).toBeUndefined();
+    expect(MAX_FIT_ROUNDS).toBeGreaterThanOrEqual(15);
+  });
+
+  it('bình luận bị lọc chính sách: không đủ số yêu cầu → POLICY_FILTERED', async () => {
+    const post = makePostWithComments(8);
+    for (const reply of post.topReplies.slice(4)) reply.text = 'kêu gọi diệt chủng người khác';
+    const script = await new AIDirectorService().direct(post, { maxComments: 4 });
+    const res = await fitCommentsToDuration({
+      post,
+      script,
+      audio: fakeSynthesize(script.segments),
+      fps: FPS,
+      minDurationSec: 10,
+      maxDurationSec: 90,
+      maxComments: 6,
+      synthesize: (segments: DirectorSegment[]) => Promise.resolve(fakeSynthesize(segments)),
+    });
+    expect(res.usedCommentIds).toHaveLength(4);
+    expect(res.shortfallReason).toBe('POLICY_FILTERED');
   });
 
   it('không lặp đoạn: segmentId và wav là duy nhất, audio khớp segments', async () => {

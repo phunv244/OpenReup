@@ -74,7 +74,9 @@ describe('runThreadsVideoPipeline: báo cáo comments và chốt thời lượng
     expect(res.comments.used).toBe(res.comments.usedIds.length);
     expect(res.comments.used).toBeGreaterThan(3);
     expect(res.comments.warning).toBeUndefined();
-    expect(res.comments.shortfallReason).toBeUndefined();
+    // Lấp tới trần giây: bình luận kế tiếp sẽ vượt max nên dừng vì MAX_DURATION_REACHED
+    expect(res.comments.used).toBeLessThan(15);
+    expect(res.comments.shortfallReason).toBe('MAX_DURATION_REACHED');
   });
 
   it('cào thiếu (4 bình luận, yêu cầu 10): requested=10, scraped=4, báo thiếu và cảnh báo ngắn hơn min', async () => {
@@ -89,7 +91,7 @@ describe('runThreadsVideoPipeline: báo cáo comments và chốt thời lượng
     expect(res.comments.requested).toBe(10);
     expect(res.comments.scraped).toBe(4);
     expect(res.comments.used).toBeLessThanOrEqual(4);
-    expect(res.comments.shortfallReason).toBe('NOT_ENOUGH_COMMENTS');
+    expect(res.comments.shortfallReason).toBe('NOT_ENOUGH_SCRAPED');
     expect(res.durationSec).toBeLessThan(60);
     expect(res.comments.warning).toMatch(/ngắn hơn mức tối thiểu 60s/);
   });

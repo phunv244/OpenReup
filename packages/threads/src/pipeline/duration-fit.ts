@@ -14,13 +14,18 @@ import {
 
 export const DEFAULT_MIN_DURATION_SEC = 30;
 export const DEFAULT_MAX_DURATION_SEC = 45;
-/** Số vòng tối đa thêm bình luận (mỗi vòng chỉ TTS phần thêm). */
-export const MAX_FIT_ROUNDS = 3;
+/**
+ * Chặn an toàn số vòng thêm bình luận (mỗi vòng chỉ TTS phần thêm). Mỗi vòng thêm ≥ 1 bình luận
+ * nên số vòng thực tế bị chặn bởi `maxComments` (≤ 15); hằng này không được làm dừng sớm khi còn chỗ.
+ */
+export const MAX_FIT_ROUNDS = 15;
 
 export type CommentShortfallReason =
-  | 'NOT_ENOUGH_COMMENTS'
+  /** Cào được ít bình luận hơn số yêu cầu. */
+  | 'NOT_ENOUGH_SCRAPED'
+  /** Còn bình luận nhưng bị lọc chính sách nên không đủ số yêu cầu. */
   | 'POLICY_FILTERED'
-  | 'MAX_COMMENTS_REACHED'
+  /** Dừng vì bình luận kế tiếp làm video vượt `maxDurationSec`. */
   | 'MAX_DURATION_REACHED';
 
 export interface FitCommentsToDurationInput {
@@ -55,15 +60,15 @@ interface CommentGroup {
 }
 
 /**
- * Chốt số bình luận theo thời lượng TTS thật: thêm bình luận (xếp hạng kế tiếp) khi thiếu `min`,
- * bỏ bình luận cuối khi vượt `max`. Không kéo dài bằng khoảng lặng, đọc lặp hay làm chậm giọng:
- * nếu hết bình luận phù hợp thì video ngắn hơn `min` và `shortfallReason` giải thích lý do.
+ * Chốt số bình luận theo thời lượng TTS thật: LẤP thêm bình luận (xếp hạng kế tiếp) cho tới khi
+ * đạt `maxComments` hoặc bình luận kế tiếp làm vượt `max`; `min` chỉ là sàn (không dừng ở `min`).
+ * Bỏ bình luận cuối khi TTS thật vượt `max`. Không kéo dài bằng khoảng lặng, đọc lặp hay làm chậm
+ * giọng: `shortfallReason` giải thích vì sao số dùng < số yêu cầu.
  */
 export async function fitCommentsToDuration(
   input: FitCommentsToDurationInput,
 ): Promise<FitCommentsToDurationResult> {
-  const { post, script, fps, minDurationSec, maxDurationSec, maxComments } = input;
-  const minMs = minDurationSec * 1000;
+  const { post, script, fps, maxDurationSec, maxComments } = input;
   const maxMs = maxDurationSec * 1000;
 
   const mainSegments: DirectorSegment[] = [];
@@ -96,7 +101,6 @@ export async function fitCommentsToDuration(
   });
 
   const safeRanked = rankComments(post.topReplies).filter(isCommentPolicySafe);
-  const policyDropped = post.topReplies.length - safeRanked.length;
   const usedIds = (): Set<string> => new Set(groups.map((g) => g.commentId));
 
   let synthRound = 0;
@@ -131,13 +135,13 @@ export async function fitCommentsToDuration(
   let rounds = 0;
   let shrunk = false;
 
-  // Thêm bình luận khi thiếu min (tối đa MAX_FIT_ROUNDS lần synth phần thêm)
-  while (rounds < MAX_FIT_ROUNDS && !shrunk && totalMs < minMs && groups.length < maxComments) {
+  // Lấp bình luận tới trần maxComments / max_duration (min chỉ là sàn, không phải điểm dừng)
+  while (rounds < MAX_FIT_ROUNDS && !shrunk && groups.length < maxComments) {
     const taken = usedIds();
     const additions: { comment: (typeof safeRanked)[number]; segments: DirectorSegment[] }[] = [];
     let estimatedMs = totalMs;
     for (const comment of safeRanked) {
-      if (groups.length + additions.length >= maxComments || estimatedMs >= minMs) break;
+      if (groups.length + additions.length >= maxComments) break;
       if (taken.has(comment.id)) continue;
       const ordinal = groups.length + additions.length + 1;
       const addMs = estimateCommentDurationMs(post, comment, ordinal);
@@ -179,18 +183,18 @@ export async function fitCommentsToDuration(
   const final = await assemble();
   const durationSec = (quantizeAudioTimeline(final.audio, fps).totalFrames / fps);
 
+  // Chỉ báo lý do khi số dùng < số yêu cầu
   let shortfallReason: CommentShortfallReason | undefined;
-  if (totalMs > maxMs) {
-    shortfallReason = 'MAX_DURATION_REACHED';
-  } else if (totalMs < minMs) {
+  if (groups.length < maxComments) {
     const taken = usedIds();
     const remaining = safeRanked.filter((c) => !taken.has(c.id));
-    if (groups.length >= maxComments) {
-      shortfallReason = 'MAX_COMMENTS_REACHED';
-    } else if (remaining.length === 0) {
-      shortfallReason = policyDropped > 0 ? 'POLICY_FILTERED' : 'NOT_ENOUGH_COMMENTS';
-    } else {
+    if (remaining.length > 0 || totalMs > maxMs) {
+      // Còn bình luận nhưng không thêm được: chạm trần giây
       shortfallReason = 'MAX_DURATION_REACHED';
+    } else if (post.topReplies.length < maxComments) {
+      shortfallReason = 'NOT_ENOUGH_SCRAPED';
+    } else {
+      shortfallReason = 'POLICY_FILTERED';
     }
   }
 

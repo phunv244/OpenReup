@@ -342,8 +342,8 @@ export function buildCtaSegment(post: NormalizedThreadsPost): DirectorSegment {
 }
 
 /**
- * Chọn bình luận theo thời lượng ước lượng: thêm theo thứ tự xếp hạng cho tới khi đạt `minSec`
- * hoặc hết `maxComments`; bình luận nào làm vượt `maxSec` thì bỏ qua và thử bình luận kế tiếp.
+ * Chọn bình luận theo thời lượng ước lượng: thêm theo thứ tự xếp hạng (lấp) cho tới khi đạt trần
+ * `maxComments`; `minSec` chỉ là sàn, không phải điểm dừng. Bình luận nào làm vượt `maxSec` thì bỏ qua và thử bình luận kế tiếp.
  */
 export function selectCommentsForDuration(
   post: NormalizedThreadsPost,
@@ -352,13 +352,12 @@ export function selectCommentsForDuration(
   maxComments: number,
   target: DirectTargetDuration,
 ): NormalizedThreadsComment[] {
-  const minMs = target.minSec * 1000;
   const maxMs = target.maxSec * 1000;
   const selected: NormalizedThreadsComment[] = [];
   let totalMs = ESTIMATED_INTRO_OUTRO_MS + estimateSegmentsMs(baseSegments);
 
   for (const comment of candidates) {
-    if (selected.length >= maxComments || totalMs >= minMs) break;
+    if (selected.length >= maxComments) break;
     const addMs = estimateSegmentsMs(buildCommentSegments(post, comment, selected.length + 1));
     if (totalMs + addMs > maxMs) continue;
     selected.push(comment);

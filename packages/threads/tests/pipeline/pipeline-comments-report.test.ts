@@ -106,4 +106,16 @@ describe('runThreadsVideoPipeline: báo cáo comments và chốt thời lượng
       }),
     ).rejects.toThrow(/minDurationSec/);
   });
+
+  it('lõi pipeline: chỉ truyền một trong min/max bị từ chối bằng lỗi validation', async () => {
+    for (const only of [{ minDurationSec: 50 }, { maxDurationSec: 20 }]) {
+      await expect(
+        runThreadsVideoPipeline({
+          scrapedPost: makePostWithComments(4),
+          ttsAdapters: [fakeAdapter],
+          ...only,
+        }),
+      ).rejects.toThrow(/ERR_VALIDATION_FAILED.*minDurationSec và maxDurationSec/);
+    }
+  });
 });

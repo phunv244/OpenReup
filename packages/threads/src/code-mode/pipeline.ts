@@ -26,6 +26,13 @@ export const RunThreadsVideoPipelineInputSchema = z
     ttsAdapters: z.array(z.any()).optional(),
   })
   .refine(
+    (data) => (data.minDurationSec === undefined) === (data.maxDurationSec === undefined),
+    {
+      message: 'Phải truyền cả minDurationSec và maxDurationSec, hoặc bỏ trống cả hai',
+      path: ['minDurationSec'],
+    },
+  )
+  .refine(
     (data) =>
       data.minDurationSec === undefined ||
       data.maxDurationSec === undefined ||

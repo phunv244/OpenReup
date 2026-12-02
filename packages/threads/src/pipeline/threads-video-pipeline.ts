@@ -106,6 +106,11 @@ export async function runThreadsVideoPipeline(
   const fps = options.fps ?? 60;
   const dimOpacity = options.dimOpacity ?? 0.45;
   const requestedComments = options.maxComments ?? DEFAULT_MAX_SELECTED_COMMENTS;
+  if ((options.minDurationSec === undefined) !== (options.maxDurationSec === undefined)) {
+    throw new Error(
+      'ERR_VALIDATION_FAILED: phải truyền cả minDurationSec và maxDurationSec, hoặc bỏ trống cả hai',
+    );
+  }
   const minDurationSec = options.minDurationSec ?? DEFAULT_MIN_DURATION_SEC;
   const maxDurationSec = options.maxDurationSec ?? DEFAULT_MAX_DURATION_SEC;
   if (minDurationSec > maxDurationSec) {

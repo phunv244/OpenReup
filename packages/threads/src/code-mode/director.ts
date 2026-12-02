@@ -31,14 +31,26 @@ export function normalizeVietnameseTtsText(
   });
 }
 
-export const DirectVideoScriptInputSchema = z.object({
-  post: NormalizedThreadsPostSchema,
-  maxComments: z.number().int().min(0).max(15).default(10),
-  minDurationSec: z.number().int().min(10).max(90).optional(),
-  maxDurationSec: z.number().int().min(10).max(90).optional(),
-  scriptId: z.string().min(1).optional(),
-  nowEpochSec: z.number().int().positive().optional(),
-});
+export const DirectVideoScriptInputSchema = z
+  .object({
+    post: NormalizedThreadsPostSchema,
+    maxComments: z.number().int().min(0).max(15).default(10),
+    minDurationSec: z.number().int().min(10).max(90).optional(),
+    maxDurationSec: z.number().int().min(10).max(90).optional(),
+    scriptId: z.string().min(1).optional(),
+    nowEpochSec: z.number().int().positive().optional(),
+  })
+  .refine((data) => (data.minDurationSec === undefined) === (data.maxDurationSec === undefined), {
+    message: 'Phải truyền cả minDurationSec và maxDurationSec, hoặc bỏ trống cả hai',
+    path: ['minDurationSec'],
+  })
+  .refine(
+    (data) =>
+      data.minDurationSec === undefined ||
+      data.maxDurationSec === undefined ||
+      data.minDurationSec <= data.maxDurationSec,
+    { message: 'minDurationSec phải nhỏ hơn hoặc bằng maxDurationSec', path: ['minDurationSec'] },
+  );
 export type DirectVideoScriptInput = z.input<typeof DirectVideoScriptInputSchema>;
 
 export interface DirectVideoScriptData {

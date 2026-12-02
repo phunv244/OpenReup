@@ -44,4 +44,24 @@ describe('code-mode: giới hạn max_comments và độ dài mục tiêu', () =
       expect(res.data.script.selectedCommentIds).toHaveLength(15);
     }
   });
+
+  it('chỉ truyền một trong minDurationSec/maxDurationSec: lỗi validation rõ ràng', async () => {
+    const post = makePostWithComments(3);
+    for (const only of [{ minDurationSec: 30 }, { maxDurationSec: 45 }]) {
+      expect(RunThreadsVideoPipelineInputSchema.safeParse({ ...base, ...only }).success).toBe(false);
+      expect(DirectVideoScriptInputSchema.safeParse({ post, ...only }).success).toBe(false);
+      const res = await directVideoScript({ post, ...only });
+      expect(res.success).toBe(false);
+      if (!res.success) {
+        expect(res.error.code).toBe('ERR_VALIDATION_FAILED');
+        expect(res.error.message).toMatch(/cả minDurationSec và maxDurationSec/);
+      }
+    }
+    expect(
+      DirectVideoScriptInputSchema.safeParse({ post, minDurationSec: 30, maxDurationSec: 45 }).success,
+    ).toBe(true);
+    expect(
+      DirectVideoScriptInputSchema.safeParse({ post, minDurationSec: 50, maxDurationSec: 40 }).success,
+    ).toBe(false);
+  });
 });

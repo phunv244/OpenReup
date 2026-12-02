@@ -39,6 +39,7 @@ data/openreup.db*
 data/voices/_tmp/
 data/voices/_preview/
 data/voices/_src/
+data/threads_cache/
 data/video_projects.json
 data/asr_models/
 data/asr_settings.json

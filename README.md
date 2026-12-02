@@ -64,7 +64,7 @@ PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm install
 
 # 2. Tạo Python venv cho Whisper & TTS
 uv venv .venv
-uv pip install --python .venv/bin/python faster-whisper requests vieneu
+uv pip install --python .venv/bin/python faster-whisper requests vieneu edge-tts
 ```
 
 ### Mô hình nhận diện tiếng Trung

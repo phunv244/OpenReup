@@ -1674,6 +1674,10 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
   .stage-dl, .tl-zoom { margin-left: auto; }
   .tl-edit > .btn { padding-inline: 10px; }
 }
+@media (max-width: 430px) {
+  .stage-bar { min-height: 79.6px; align-content: flex-start; }
+  .stage-dl { flex-basis: 100%; justify-content: flex-end; }
+}
 .studio-timeline .tl-scroll { background: var(--surface-2); }
 
 .detail-bar {

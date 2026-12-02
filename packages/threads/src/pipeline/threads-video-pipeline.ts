@@ -30,6 +30,13 @@ import {
   resolveThreadsWorkDir,
 } from '../paths.js';
 import { ThreadsScraperService } from '../scraper/threads-scraper.js';
+import { DEFAULT_MAX_SELECTED_COMMENTS } from '../director/ai-director.js';
+import {
+  DEFAULT_MAX_DURATION_SEC,
+  DEFAULT_MIN_DURATION_SEC,
+  fitCommentsToDuration,
+  type CommentShortfallReason,
+} from './duration-fit.js';
 
 export interface RunThreadsVideoPipelineOptions {
   url?: string;
@@ -44,8 +51,26 @@ export interface RunThreadsVideoPipelineOptions {
   outputPath?: string;
   previewStillPath?: string;
   maxComments?: number;
+  /** Thời lượng video mục tiêu (giây). Mặc định 30–45. */
+  minDurationSec?: number;
+  maxDurationSec?: number;
   onProgress?: (stage: string, percent: number) => void;
   ttsAdapters?: readonly TtsBackendAdapter[];
+}
+
+export interface RunThreadsVideoCommentsReport {
+  /** Số bình luận người dùng yêu cầu tối đa (max_comments). */
+  requested: number;
+  /** Số bình luận thật cào được (sau lọc bài liên quan). */
+  scraped: number;
+  /** Số bình luận thực sự có trong video. */
+  used: number;
+  usedIds: string[];
+  targetMinSec: number;
+  targetMaxSec: number;
+  shortfallReason?: CommentShortfallReason;
+  /** Có khi video ngắn hơn targetMinSec. */
+  warning?: string;
 }
 
 export interface RunThreadsVideoPipelineResult {
@@ -64,6 +89,7 @@ export interface RunThreadsVideoPipelineResult {
     segmentCount: number;
     estimatedCostUsd: number;
   };
+  comments: RunThreadsVideoCommentsReport;
 }
 
 export async function runThreadsVideoPipeline(
@@ -79,6 +105,12 @@ export async function runThreadsVideoPipeline(
   const theme = options.theme ?? 'dark';
   const fps = options.fps ?? 60;
   const dimOpacity = options.dimOpacity ?? 0.45;
+  const requestedComments = options.maxComments ?? DEFAULT_MAX_SELECTED_COMMENTS;
+  const minDurationSec = options.minDurationSec ?? DEFAULT_MIN_DURATION_SEC;
+  const maxDurationSec = options.maxDurationSec ?? DEFAULT_MAX_DURATION_SEC;
+  if (minDurationSec > maxDurationSec) {
+    throw new Error('minDurationSec phải nhỏ hơn hoặc bằng maxDurationSec');
+  }
 
   const workDir = resolveThreadsWorkDir(jobId);
   const outputDir = options.outputPath
@@ -100,7 +132,10 @@ export async function runThreadsVideoPipeline(
     post = options.scrapedPost;
     notify('SCRAPING', 20);
   } else if (options.url) {
-    const scraperService = new ThreadsScraperService();
+    // Tầng 1 thiếu bình luận so với số yêu cầu thì leo lên tầng 2
+    const scraperService = new ThreadsScraperService({
+      minRepliesForTier1: requestedComments,
+    });
     try {
       const scrapeRes = await scraperService.scrapePost(options.url, { jobId });
       post = scrapeRes.post;
@@ -115,8 +150,9 @@ export async function runThreadsVideoPipeline(
   // Stage 2: AI Director & Script Structuring (20% - 35%)
   notify('DIRECTING', 25);
   const directorService = new AIDirectorService();
-  const directorScript: AIDirectorOutput = await directorService.direct(post, {
-    maxComments: options.maxComments ?? 5,
+  const initialScript: AIDirectorOutput = await directorService.direct(post, {
+    maxComments: requestedComments,
+    targetDuration: { minSec: minDurationSec, maxSec: maxDurationSec },
     scriptId: `dir_${jobId}`,
   });
   notify('DIRECTING', 35);
@@ -127,11 +163,33 @@ export async function runThreadsVideoPipeline(
   const ttsOutputDir = path.join(workDir, 'tts');
   await mkdir(ttsOutputDir, { recursive: true });
 
-  const ttsResult = await ttsEngine.synthesizeSegments(directorScript.segments, {
+  const ttsResult = await ttsEngine.synthesizeSegments(initialScript.segments, {
     voiceId,
     refAudioPath,
     outputDir: ttsOutputDir,
   });
+  notify('TTS_SYNTHESIS', 60);
+
+  // Chốt số bình luận theo thời lượng TTS thật (thêm/bớt bình luận, không kéo dài giả)
+  const fitted = await fitCommentsToDuration({
+    post,
+    script: initialScript,
+    audio: ttsResult.audioSegments,
+    fps,
+    minDurationSec,
+    maxDurationSec,
+    maxComments: requestedComments,
+    synthesize: (segments, round) =>
+      ttsEngine
+        .synthesizeSegments(segments, {
+          voiceId,
+          refAudioPath,
+          outputDir: path.join(ttsOutputDir, `fit_${round}`),
+        })
+        .then((res) => res.audioSegments),
+  });
+  const directorScript: AIDirectorOutput = fitted.script;
+  const audioSegments = fitted.audio;
   notify('TTS_SYNTHESIS', 65);
 
   // Stage 4: FFmpeg Audio & SFX Mastering (65% - 75%)
@@ -142,10 +200,10 @@ export async function runThreadsVideoPipeline(
   // Map audio cues accurately using quantized timeline & triggerWord wordTimings
   const sfxDir = path.join(assetsDir, 'sfx');
   const audioCues: AudioMixCue[] = [];
-  const timeline = quantizeAudioTimeline(ttsResult.audioSegments, fps);
+  const timeline = quantizeAudioTimeline(audioSegments, fps);
 
   directorScript.segments.forEach((seg, sIdx) => {
-    const synthSeg = ttsResult.audioSegments[sIdx];
+    const synthSeg = audioSegments[sIdx];
     const qSeg = timeline.quantizedSegments[sIdx];
     const segStartMs = qSeg?.startMs ?? 200;
     const segDurMs = synthSeg?.durationMs ?? qSeg?.audioDurationMs ?? 3000;
@@ -172,7 +230,7 @@ export async function runThreadsVideoPipeline(
   });
 
   await mixMasterAudio({
-    voiceSegments: ttsResult.audioSegments,
+    voiceSegments: audioSegments,
     audioCues,
     outputPath: masterAudioPath,
     bgmPath: existsSync(bgmPath) && statSync(bgmPath).isFile() ? bgmPath : undefined,
@@ -185,7 +243,7 @@ export async function runThreadsVideoPipeline(
   const compositionProps = buildVideoCompositionProps({
     jobId,
     directorScript,
-    synthesizedSegments: ttsResult.audioSegments,
+    synthesizedSegments: audioSegments,
     masterAudioPath,
     scrapedPost: post,
     backgroundVideoPath: options.backgroundVideoPath,
@@ -218,6 +276,22 @@ export async function runThreadsVideoPipeline(
   notify('DONE', 100);
   const totalElapsedMs = Date.now() - started;
 
+  const shortBy = minDurationSec - renderResult.durationSec;
+  const comments: RunThreadsVideoCommentsReport = {
+    requested: requestedComments,
+    scraped: post.topReplies.length,
+    used: fitted.usedCommentIds.length,
+    usedIds: fitted.usedCommentIds,
+    targetMinSec: minDurationSec,
+    targetMaxSec: maxDurationSec,
+    ...(fitted.shortfallReason ? { shortfallReason: fitted.shortfallReason } : {}),
+    ...(shortBy > 0
+      ? {
+          warning: `Video ${renderResult.durationSec.toFixed(1)}s ngắn hơn mức tối thiểu ${minDurationSec}s (dùng ${fitted.usedCommentIds.length}/${requestedComments} bình luận, cào được ${post.topReplies.length}).`,
+        }
+      : {}),
+  };
+
   return {
     jobId,
     videoPath: renderResult.outputPath,
@@ -234,5 +308,6 @@ export async function runThreadsVideoPipeline(
       segmentCount: directorScript.segments.length,
       estimatedCostUsd: directorScript.estimatedCostUsd,
     },
+    comments,
   };
 }

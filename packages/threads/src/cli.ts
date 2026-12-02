@@ -154,6 +154,8 @@ export async function runCli(argv: readonly string[]): Promise<number> {
       outputPath,
       previewStillPath,
       maxComments: numFlag(flags, 'max-comments'),
+      minDurationSec: numFlag(flags, 'min-duration-sec'),
+      maxDurationSec: numFlag(flags, 'max-duration-sec'),
       onProgress: (stage, pct) => {
         emitProgress(pct, `VideoThreads · ${stage}`, stageMap[stage] ?? 0);
       },

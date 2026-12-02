@@ -75,13 +75,16 @@ describe('AI Director (No-Scoring) & VieNeu-TTS Voice Contracts', () => {
     }
   });
 
-  it('enforces hookLines max 2 lines and selectedCommentIds max 5 items', () => {
+  it('enforces hookLines max 2 lines and selectedCommentIds max 15 items', () => {
     const singleLine = makeValidDirectorOutput({ hookLines: ['Drama công sở cực căng 🔥'] });
     expect(AIDirectorOutputSchema.safeParse(singleLine).success).toBe(true);
 
-    const tooManyComments = makeValidDirectorOutput({
-      selectedCommentIds: ['c1', 'c2', 'c3', 'c4', 'c5', 'c6'],
-    });
+    const ids = (n: number) => Array.from({ length: n }, (_, i) => `c${i + 1}`);
+    expect(
+      AIDirectorOutputSchema.safeParse(makeValidDirectorOutput({ selectedCommentIds: ids(15) }))
+        .success,
+    ).toBe(true);
+    const tooManyComments = makeValidDirectorOutput({ selectedCommentIds: ids(16) });
     expect(AIDirectorOutputSchema.safeParse(tooManyComments).success).toBe(false);
   });
 

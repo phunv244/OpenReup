@@ -59,7 +59,7 @@ export const AIDirectorOutputSchema = z.object({
   postId: z.string().min(1),
   modelName: z.string().min(1),
   hookLines: HookLinesSchema,
-  selectedCommentIds: z.array(z.string().min(1)).max(5).default([]),
+  selectedCommentIds: z.array(z.string().min(1)).max(15).default([]),
   segments: z.array(DirectorSegmentSchema).min(1),
   promptTokens: z.number().int().nonnegative(),
   completionTokens: z.number().int().nonnegative(),

@@ -19,10 +19,19 @@ export const RunThreadsVideoPipelineInputSchema = z
     backgroundVideoPath: z.string().optional(),
     outputPath: z.string().optional(),
     previewStillPath: z.string().optional(),
-    maxComments: z.number().int().min(1).max(5).optional(),
+    maxComments: z.number().int().min(1).max(15).optional(),
+    minDurationSec: z.number().int().min(10).max(90).optional(),
+    maxDurationSec: z.number().int().min(10).max(90).optional(),
     onProgress: z.function().optional(),
     ttsAdapters: z.array(z.any()).optional(),
   })
+  .refine(
+    (data) =>
+      data.minDurationSec === undefined ||
+      data.maxDurationSec === undefined ||
+      data.minDurationSec <= data.maxDurationSec,
+    { message: 'minDurationSec phải nhỏ hơn hoặc bằng maxDurationSec', path: ['minDurationSec'] },
+  )
   .refine((data) => Boolean(data.url || data.scrapedPost), {
     message: 'Either url or scrapedPost must be provided to runThreadsVideoPipeline',
     path: ['url'],

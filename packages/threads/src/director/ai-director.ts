@@ -16,11 +16,29 @@ import { assertContentPolicySafe } from './policy-guard.js';
 import { normalizeVietnameseTtsText } from './tts-normalizer.js';
 
 export const DEFAULT_DIRECTOR_MODEL = 'deterministic-rule-director-v1';
-export const DEFAULT_MAX_SELECTED_COMMENTS = 5;
+export const DEFAULT_MAX_SELECTED_COMMENTS = 10;
+export const MAX_COMMENTS_CAP = 15;
 export const MIN_IDEAL_COMMENTS = 3;
+
+/**
+ * Ước lượng tốc độ đọc tiếng Việt (ký tự/giây) để chọn bình luận trước khi có TTS thật.
+ * Chưa hiệu chỉnh bằng nhiều mẫu: pipeline luôn chốt lại bằng thời lượng TTS thật.
+ */
+export const ESTIMATED_TTS_CHARS_PER_SEC = 14;
+/** Khoảng đệm mỗi đoạn (gap giữa thẻ) khi ước lượng thời lượng. */
+const ESTIMATED_GAP_PER_SEGMENT_MS = 260;
+/** Đệm đầu + cuối video (INTRO_PAD_MS + OUTRO_PAD_MS của timeline-quantizer). */
+const ESTIMATED_INTRO_OUTRO_MS = 650;
+
+export interface DirectTargetDuration {
+  minSec: number;
+  maxSec: number;
+}
 
 export interface DirectPostOptions {
   maxComments?: number;
+  /** Khi có: chọn bình luận theo thời lượng ước lượng thay vì top-N cố định. */
+  targetDuration?: DirectTargetDuration;
   nowEpochSec?: number;
   scriptId?: string;
 }
@@ -164,19 +182,19 @@ function buildHookLines(post: NormalizedThreadsPost): HookLines {
   return [line1];
 }
 
-/**
- * Selects 3-5 engaging comments from topReplies:
- * prioritizes high likes, distinct authors, and varied length for dialogue pacing.
- */
-export function selectBestComments(
-  replies: readonly NormalizedThreadsComment[],
-  maxComments: number = DEFAULT_MAX_SELECTED_COMMENTS,
-): NormalizedThreadsComment[] {
-  const cap = Math.max(0, Math.min(maxComments, 5));
-  if (cap === 0 || replies.length === 0) {
-    return [];
-  }
+export function clampMaxComments(maxComments: number | undefined): number {
+  const value = maxComments ?? DEFAULT_MAX_SELECTED_COMMENTS;
+  return Math.max(0, Math.min(Math.trunc(value), MAX_COMMENTS_CAP));
+}
 
+/**
+ * Xếp hạng toàn bộ bình luận theo thứ tự ưu tiên đưa vào video:
+ * điểm cao (lượt thích + thưởng độ dài hợp lý) trước, mỗi tác giả một bình luận trước,
+ * phần còn lại nối sau. Thứ tự này ổn định để có thể thêm bình luận dần (tiền tố nhất quán).
+ */
+export function rankComments(
+  replies: readonly NormalizedThreadsComment[],
+): NormalizedThreadsComment[] {
   const sorted = [...replies].sort((a, b) => {
     const textA = a.text ?? '';
     const textB = b.text ?? '';
@@ -187,26 +205,165 @@ export function selectBestComments(
     return scoreB - scoreA;
   });
 
-  const selected: NormalizedThreadsComment[] = [];
+  const ranked: NormalizedThreadsComment[] = [];
+  const rankedIds = new Set<string>();
   const seenAuthors = new Set<string>();
 
   for (const comment of sorted) {
-    if (selected.length >= cap) break;
     const authorKey = comment.authorHandle.toLowerCase();
     if (!seenAuthors.has(authorKey)) {
-      selected.push(comment);
+      ranked.push(comment);
+      rankedIds.add(comment.id);
       seenAuthors.add(authorKey);
     }
   }
-
-  // Fill remaining slots if fewer unique authors than cap
   for (const comment of sorted) {
-    if (selected.length >= cap) break;
-    if (!selected.some((c) => c.id === comment.id)) {
-      selected.push(comment);
+    if (!rankedIds.has(comment.id)) {
+      ranked.push(comment);
+      rankedIds.add(comment.id);
     }
   }
+  return ranked;
+}
 
+/**
+ * Selects up to `maxComments` (cap MAX_COMMENTS_CAP) engaging comments from topReplies.
+ */
+export function selectBestComments(
+  replies: readonly NormalizedThreadsComment[],
+  maxComments: number = DEFAULT_MAX_SELECTED_COMMENTS,
+): NormalizedThreadsComment[] {
+  const cap = clampMaxComments(maxComments);
+  if (cap === 0 || replies.length === 0) {
+    return [];
+  }
+  return rankComments(replies).slice(0, cap);
+}
+
+export function isCommentPolicySafe(comment: NormalizedThreadsComment): boolean {
+  try {
+    assertContentPolicySafe(comment.text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Ước lượng thời lượng đọc của một đoạn (ms), chưa gồm khoảng nghỉ. */
+export function estimateSegmentDurationMs(ttsText: string): number {
+  const chars = ttsText.trim().length;
+  return Math.round((chars / ESTIMATED_TTS_CHARS_PER_SEC) * 1000);
+}
+
+function estimateSegmentsMs(segments: readonly DirectorSegment[]): number {
+  return segments.reduce(
+    (sum, seg) => sum + estimateSegmentDurationMs(seg.ttsText) + ESTIMATED_GAP_PER_SEGMENT_MS,
+    0,
+  );
+}
+
+/** Dựng các đoạn COMMENT (1 bình luận có thể tách tối đa 2 trang). `ordinal` bắt đầu từ 1. */
+export function buildCommentSegments(
+  post: NormalizedThreadsPost,
+  comment: NormalizedThreadsComment,
+  ordinal: number,
+): DirectorSegment[] {
+  const commentPages = paginatePostText(comment.text, {
+    hasImages: Boolean(comment.image),
+    maxPages: 2,
+  });
+  const effectiveCommentPages = commentPages.length > 0 ? commentPages : [comment.text];
+  const segments: DirectorSegment[] = [];
+
+  for (let pIdx = 0; pIdx < effectiveCommentPages.length; pIdx += 1) {
+    const pageText = effectiveCommentPages[pIdx]!;
+    const normalized = normalizeVietnameseTtsText(pageText);
+    const safeTtsText =
+      normalized.ttsText.length > 0 ? normalized.ttsText : 'Bình luận biểu cảm';
+    const segmentId = `cmt_${ordinal}_p${pIdx + 1}`;
+    const { audioCues, visualCues } = buildCuesForSegment(
+      segmentId,
+      'COMMENT',
+      safeTtsText,
+      Boolean(comment.image) && pIdx === 0,
+      false,
+    );
+
+    segments.push({
+      segmentId,
+      kind: 'COMMENT',
+      sourceCommentId: comment.id,
+      authorHandle: comment.authorHandle,
+      replyingToHandle: post.authorHandle,
+      pageIndicator:
+        effectiveCommentPages.length > 1
+          ? { current: pIdx + 1, total: effectiveCommentPages.length }
+          : undefined,
+      displayText: normalized.displayText,
+      ttsText: safeTtsText,
+      imageIndexes: [],
+      audioCues,
+      visualCues,
+    });
+  }
+  return segments;
+}
+
+/** Đoạn CTA kết video (dùng khi có ít hơn MIN_IDEAL_COMMENTS bình luận). */
+export function buildCtaSegment(post: NormalizedThreadsPost): DirectorSegment {
+  const ctaDisplay =
+    'Còn bạn, bạn nghĩ sao về tình huống này? Hãy để lại bình luận phía dưới! 👇';
+  const ctaNorm = normalizeVietnameseTtsText(ctaDisplay);
+  return {
+    segmentId: 'cta_outro',
+    kind: 'CTA_OUTRO',
+    authorHandle: post.authorHandle,
+    displayText: ctaNorm.displayText,
+    ttsText: ctaNorm.ttsText,
+    imageIndexes: [],
+    audioCues: [
+      {
+        cueId: 'cta_outro_ac_ding',
+        sfxSlug: 'ding',
+        triggerWord: extractFirstWord(ctaNorm.ttsText),
+        volumeDb: -5,
+      },
+    ],
+    visualCues: [
+      {
+        cueId: 'cta_outro_vc_q',
+        stickerCode: 'question',
+        triggerWord: extractFirstWord(ctaNorm.ttsText),
+        position: 'TOP_RIGHT',
+        animation: 'PULSE',
+      },
+    ],
+  };
+}
+
+/**
+ * Chọn bình luận theo thời lượng ước lượng: thêm theo thứ tự xếp hạng cho tới khi đạt `minSec`
+ * hoặc hết `maxComments`; bình luận nào làm vượt `maxSec` thì bỏ qua và thử bình luận kế tiếp.
+ */
+export function selectCommentsForDuration(
+  post: NormalizedThreadsPost,
+  baseSegments: readonly DirectorSegment[],
+  candidates: readonly NormalizedThreadsComment[],
+  maxComments: number,
+  target: DirectTargetDuration,
+): NormalizedThreadsComment[] {
+  const minMs = target.minSec * 1000;
+  const maxMs = target.maxSec * 1000;
+  const selected: NormalizedThreadsComment[] = [];
+  let totalMs = ESTIMATED_INTRO_OUTRO_MS + estimateSegmentsMs(baseSegments);
+
+  for (const comment of candidates) {
+    if (selected.length >= maxComments || totalMs >= minMs) break;
+    const addMs = estimateSegmentsMs(buildCommentSegments(post, comment, selected.length + 1));
+    if (totalMs + addMs > maxMs) continue;
+    selected.push(comment);
+    totalMs += addMs;
+  }
   return selected;
 }
 
@@ -222,51 +379,12 @@ export class AIDirectorService {
     options?: DirectPostOptions,
   ): Promise<AIDirectorOutput> {
     const nowEpochSec = options?.nowEpochSec ?? Math.floor(Date.now() / 1000);
-    const maxComments = Math.max(
-      0,
-      Math.min(options?.maxComments ?? DEFAULT_MAX_SELECTED_COMMENTS, 5),
-    );
+    const maxComments = clampMaxComments(options?.maxComments);
 
     // 1. Content Moderation Gate (ST-ERR-06) before script generation & TTS
     assertContentPolicySafe(post.rawText);
 
-    // 2. Obtain hook lines & comment selection (LLM if configured, otherwise deterministic)
-    let modelName = DEFAULT_DIRECTOR_MODEL;
-    let hookLines: HookLines;
-    let selectedComments: NormalizedThreadsComment[];
-    let promptTokens = 0;
-    let completionTokens = 0;
-    let estimatedCostUsd = 0;
-
-    if (this.llmAdapter) {
-      const draft = await this.llmAdapter.generateDraft(post, maxComments);
-      modelName = draft.modelName;
-      hookLines = draft.hookLines;
-      promptTokens = draft.promptTokens;
-      completionTokens = draft.completionTokens;
-      estimatedCostUsd = draft.estimatedCostUsd;
-
-      const byId = new Map(post.topReplies.map((c) => [c.id, c]));
-      selectedComments = draft.selectedCommentIds
-        .map((id) => byId.get(id))
-        .filter((c): c is NormalizedThreadsComment => Boolean(c))
-        .slice(0, maxComments);
-    } else {
-      hookLines = buildHookLines(post);
-      selectedComments = selectBestComments(post.topReplies, maxComments);
-    }
-
-    // Filter out any policy-violating comments cleanly
-    const safeComments: NormalizedThreadsComment[] = [];
-    for (const comment of selectedComments) {
-      try {
-        assertContentPolicySafe(comment.text);
-        safeComments.push(comment);
-      } catch {
-        // Drop offending comment without crashing the post
-      }
-    }
-
+    // 2. MAIN_POST segments (paginated if long)
     const segments: DirectorSegment[] = [];
     const hasPostImages = post.images.length > 0;
     const postPages = paginatePostText(post.rawText, {
@@ -276,7 +394,6 @@ export class AIDirectorService {
     const effectivePostPages =
       postPages.length > 0 ? postPages : [post.rawText.trim() || 'Bài viết trên Threads'];
 
-    // 3. Build MAIN_POST segments (paginated if long)
     for (let i = 0; i < effectivePostPages.length; i += 1) {
       const pageText = effectivePostPages[i]!;
       const normalized = normalizeVietnameseTtsText(pageText);
@@ -309,79 +426,51 @@ export class AIDirectorService {
       });
     }
 
-    // 4. Build COMMENT segments (paginated if comment > 280 chars)
-    for (let cIdx = 0; cIdx < safeComments.length; cIdx += 1) {
-      const comment = safeComments[cIdx]!;
-      const commentPages = paginatePostText(comment.text, {
-        hasImages: Boolean(comment.image),
-        maxPages: 2,
-      });
-      const effectiveCommentPages =
-        commentPages.length > 0 ? commentPages : [comment.text];
+    // 3. Hook lines & comment selection (LLM if configured, otherwise deterministic)
+    let modelName = DEFAULT_DIRECTOR_MODEL;
+    let hookLines: HookLines;
+    let safeComments: NormalizedThreadsComment[];
+    let promptTokens = 0;
+    let completionTokens = 0;
+    let estimatedCostUsd = 0;
 
-      for (let pIdx = 0; pIdx < effectiveCommentPages.length; pIdx += 1) {
-        const pageText = effectiveCommentPages[pIdx]!;
-        const normalized = normalizeVietnameseTtsText(pageText);
-        const safeTtsText =
-          normalized.ttsText.length > 0 ? normalized.ttsText : 'Bình luận biểu cảm';
-        const segmentId = `cmt_${cIdx + 1}_p${pIdx + 1}`;
-        const { audioCues, visualCues } = buildCuesForSegment(
-          segmentId,
-          'COMMENT',
-          safeTtsText,
-          Boolean(comment.image) && pIdx === 0,
-          false,
-        );
+    if (this.llmAdapter) {
+      const draft = await this.llmAdapter.generateDraft(post, maxComments);
+      modelName = draft.modelName;
+      hookLines = draft.hookLines;
+      promptTokens = draft.promptTokens;
+      completionTokens = draft.completionTokens;
+      estimatedCostUsd = draft.estimatedCostUsd;
 
-        segments.push({
-          segmentId,
-          kind: 'COMMENT',
-          sourceCommentId: comment.id,
-          authorHandle: comment.authorHandle,
-          replyingToHandle: post.authorHandle,
-          pageIndicator:
-            effectiveCommentPages.length > 1
-              ? { current: pIdx + 1, total: effectiveCommentPages.length }
-              : undefined,
-          displayText: normalized.displayText,
-          ttsText: safeTtsText,
-          imageIndexes: [],
-          audioCues,
-          visualCues,
-        });
-      }
+      const byId = new Map(post.topReplies.map((c) => [c.id, c]));
+      // Bình luận vi phạm chính sách bị loại, không làm sập bài
+      safeComments = draft.selectedCommentIds
+        .map((id) => byId.get(id))
+        .filter((c): c is NormalizedThreadsComment => Boolean(c))
+        .filter(isCommentPolicySafe)
+        .slice(0, maxComments);
+    } else {
+      hookLines = buildHookLines(post);
+      const candidates = rankComments(post.topReplies).filter(isCommentPolicySafe);
+      safeComments = options?.targetDuration
+        ? selectCommentsForDuration(
+            post,
+            segments,
+            candidates,
+            maxComments,
+            options.targetDuration,
+          )
+        : candidates.slice(0, maxComments);
     }
 
-    // 5. Auto CTA_OUTRO when post has 0 or fewer than MIN_IDEAL_COMMENTS (ST-COM-01 / ST-COM-02)
+    // 4. COMMENT segments (paginated if comment > 280 chars)
+    safeComments.forEach((comment, cIdx) => {
+      segments.push(...buildCommentSegments(post, comment, cIdx + 1));
+    });
+
+    // 5. Auto CTA_OUTRO when fewer than MIN_IDEAL_COMMENTS (ST-COM-01 / ST-COM-02)
     if (safeComments.length < MIN_IDEAL_COMMENTS) {
-      const ctaDisplay =
-        'Còn bạn, bạn nghĩ sao về tình huống này? Hãy để lại bình luận phía dưới! 👇';
-      const ctaNorm = normalizeVietnameseTtsText(ctaDisplay);
-      segments.push({
-        segmentId: 'cta_outro',
-        kind: 'CTA_OUTRO',
-        authorHandle: post.authorHandle,
-        displayText: ctaNorm.displayText,
-        ttsText: ctaNorm.ttsText,
-        imageIndexes: [],
-        audioCues: [
-          {
-            cueId: 'cta_outro_ac_ding',
-            sfxSlug: 'ding',
-            triggerWord: extractFirstWord(ctaNorm.ttsText),
-            volumeDb: -5,
-          },
-        ],
-        visualCues: [
-          {
-            cueId: 'cta_outro_vc_q',
-            stickerCode: 'question',
-            triggerWord: extractFirstWord(ctaNorm.ttsText),
-            position: 'TOP_RIGHT',
-            animation: 'PULSE',
-          },
-        ],
-      });
+      segments.push(buildCtaSegment(post));
     }
 
     return AIDirectorOutputSchema.parse({
@@ -397,4 +486,13 @@ export class AIDirectorService {
       createdAt: nowEpochSec,
     });
   }
+}
+
+/** Ước lượng thời lượng thêm vào video khi đưa một bình luận (kể cả khoảng nghỉ giữa thẻ). */
+export function estimateCommentDurationMs(
+  post: NormalizedThreadsPost,
+  comment: NormalizedThreadsComment,
+  ordinal: number,
+): number {
+  return estimateSegmentsMs(buildCommentSegments(post, comment, ordinal));
 }

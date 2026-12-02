@@ -33,7 +33,9 @@ export function normalizeVietnameseTtsText(
 
 export const DirectVideoScriptInputSchema = z.object({
   post: NormalizedThreadsPostSchema,
-  maxComments: z.number().int().min(0).max(5).default(5),
+  maxComments: z.number().int().min(0).max(15).default(10),
+  minDurationSec: z.number().int().min(10).max(90).optional(),
+  maxDurationSec: z.number().int().min(10).max(90).optional(),
   scriptId: z.string().min(1).optional(),
   nowEpochSec: z.number().int().positive().optional(),
 });
@@ -51,6 +53,10 @@ export function directVideoScript(
     const service = new AIDirectorService({ llmAdapter: input.llmAdapter });
     const script = await service.direct(parsed.post, {
       maxComments: parsed.maxComments,
+      targetDuration:
+        parsed.minDurationSec !== undefined && parsed.maxDurationSec !== undefined
+          ? { minSec: parsed.minDurationSec, maxSec: parsed.maxDurationSec }
+          : undefined,
       scriptId: parsed.scriptId,
       nowEpochSec: parsed.nowEpochSec,
     });

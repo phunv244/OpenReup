@@ -1,8 +1,10 @@
 import { execFile } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { mkdir, readFile, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { DEFAULT_VOICE_ID, type VoiceId } from '../contracts/index.js';
+import { resolveOpenReupDataDir } from '../paths.js';
 import { resolveFfmpegBin } from './ffmpeg-mastering.js';
 import {
   AUDIO_SAMPLE_RATE,
@@ -18,8 +20,28 @@ import {
   type TtsSegmentInput,
   type WordTimingMs,
 } from './types.js';
+import { resolveVieneuVoice } from './voice-resolver.js';
 
 const execFileAsync = promisify(execFile);
+
+/**
+ * Voice + ref_audio as Vieneu expects them; a clone's own sample wins over any default ref.
+ * A missing clone sample fails fast here: otherwise Vieneu would fall back to `voice=<slug>`
+ * and report a misleading "Voice not found".
+ */
+function resolveVieneuRequest(req: { voiceId: string; refAudioPath?: string }): {
+  voice: string;
+  refAudioPath?: string;
+} {
+  const resolved = resolveVieneuVoice(req.voiceId, path.join(resolveOpenReupDataDir(), 'voices'));
+  if (resolved.kind === 'preset') {
+    return { voice: resolved.voice, refAudioPath: req.refAudioPath };
+  }
+  if (!existsSync(resolved.refAudioPath)) {
+    throw new Error(`Clone voice "${resolved.slug}": reference sample not found at ${resolved.refAudioPath}`);
+  }
+  return { voice: resolved.slug, refAudioPath: resolved.refAudioPath };
+}
 
 export function resolveVieneuPythonBin(): string {
   return process.env['VIENEU_PYTHON_BIN'] || DEFAULT_VIENEU_PYTHON_BIN;
@@ -168,15 +190,16 @@ export class VieneuGpuSidecarAdapter implements TtsBackendAdapter {
   }
 
   async synthesize(req: TtsBackendRequest): Promise<TtsBackendResponse> {
+    const { voice, refAudioPath } = resolveVieneuRequest(req);
     const response = await this.fetchFn(`${this.daemonUrl}/synthesize`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       signal: AbortSignal.timeout(req.timeoutMs),
       body: JSON.stringify({
         text: req.segment.ttsText,
-        voiceId: req.voiceId,
+        voiceId: voice,
         outputPath: req.outputPath,
-        refAudioPath: req.refAudioPath,
+        refAudioPath,
       }),
     });
 
@@ -229,6 +252,7 @@ export class VieneuOnnxCpuAdapter implements TtsBackendAdapter {
 
   async synthesize(req: TtsBackendRequest): Promise<TtsBackendResponse> {
     await mkdir(path.dirname(req.outputPath), { recursive: true });
+    const { voice, refAudioPath } = resolveVieneuRequest(req);
     const inlineScript = [
       'import os, sys',
       'from pathlib import Path',
@@ -243,7 +267,7 @@ export class VieneuOnnxCpuAdapter implements TtsBackendAdapter {
 
     await execFileAsync(
       this.pythonBin,
-      ['-c', inlineScript, req.segment.ttsText, req.voiceId, req.outputPath, req.refAudioPath ?? ''],
+      ['-c', inlineScript, req.segment.ttsText, voice, req.outputPath, refAudioPath ?? ''],
       {
         timeout: req.timeoutMs,
         env: { ...process.env, HF_HUB_OFFLINE: process.env['HF_HUB_OFFLINE'] ?? '1' },

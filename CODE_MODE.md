@@ -29,7 +29,7 @@ Tài liệu chuẩn hóa toàn bộ **Skill / Rule / Tool** và **Code Mode SDK*
 ## 2. Giao thức CLI Worker (`packages/threads/dist/cli.js`)
 
 Server gọi worker bằng `node packages/threads/dist/cli.js <command> [flags]` thông qua `spawnTask`:
-- `video-threads`: Chạy pipeline VideoThreads (chữ/ảnh → MP4 1080×1920 @ 60fps).
+- `video-threads`: Chạy pipeline VideoThreads (chữ/ảnh → MP4 1080×1920 @ 60fps). Cờ chọn bình luận/độ dài: `--max-comments <1–15>`, `--min-duration-sec <10–90>`, `--max-duration-sec <10–90>` (`min ≤ max`). Lưu ý: `--max-duration-sec` của `video-threads` là độ dài video mục tiêu, khác nghĩa với cờ cùng tên của `reup-threads` (giới hạn thời lượng video nguồn).
 - `reup-threads`: Chạy pipeline ReupThreads 6 bước tuần tự (`INGEST -> PROBE -> TRANSCRIBE -> ADAPT_SCRIPT -> DUB_AND_MASTER -> RENDER_EXPORT`).
 - `scrape`: Cào bài viết Threads 2 tầng.
 - `extract-video`: Trích xuất và tải video từ bài viết Threads.
@@ -48,7 +48,7 @@ Chuẩn stdout:
 
 | Tên tool | Route nội bộ | Chạy nền | Mô tả |
 |---|---|---|---|
-| `threads_video_pipeline` | `POST /api/threads/video` | Có (`spawnTask`) | Tạo video dọc 9:16 60fps từ bài chữ/ảnh Threads (VideoThreads + Remotion). |
+| `threads_video_pipeline` | `POST /api/threads/video` | Có (`spawnTask`) | Tạo video dọc 9:16 60fps từ bài chữ/ảnh Threads (VideoThreads + Remotion). Tham số: `max_comments` `1–15` (mặc định `10`), `min_duration_sec` (mặc định `30`) và `max_duration_sec` (mặc định `45`), số nguyên, `10 ≤ min ≤ max ≤ 90`. Chọn bình luận theo thời lượng TTS thật; không kéo dài bằng khoảng lặng, đọc lặp hay làm chậm giọng. Bài thiếu bình luận thì video ngắn hơn `min` kèm cảnh báo. Kết quả (`get_call`) có `comments` `{requested, scraped, used, usedIds, targetMinSec, targetMaxSec, shortfallReason?, warning?}` và `duration_sec`. |
 | `threads_reup_pipeline` | `POST /api/threads/reup` | Có (`spawnTask`) | Reup video Threads 6 bước, hỗ trợ `original_audio_volume_pct` `0–200`, `delogo`, `subcover`, `burn_sub`, `agy_model`. |
 | `threads_scrape_post` | `POST /api/threads/scrape` | Có (`spawnTask`) | Cào bài viết Threads 2 tầng (trả `ERR_VIDEO_ONLY_POST` nếu bài chỉ có video). |
 | `threads_list_jobs` | đọc `threads_jobs` | Không (`nolog`) | Liệt kê lịch sử job Threads từ `data/openreup.db`. |
@@ -66,7 +66,7 @@ Mọi hàm đều trả về `CodeModeResult<T>` (`{ ok, success, data | error, 
 4. `scrapeThreadsPost` (`scraper.ts`) — trả `ERR_VIDEO_ONLY_POST` cho bài chỉ chứa video.
 5. `prefetchAndOptimizeImages` (`scraper.ts`)
 6. `normalizeVietnameseTtsText` (`director.ts`)
-7. `directVideoScript` (`director.ts`) — không có bước scoring.
+7. `directVideoScript` (`director.ts`) — không có bước scoring. `maxComments` `0–15` (mặc định `10`); `minDurationSec`/`maxDurationSec` tùy chọn (nguyên `10–90`), chỉ khi có đủ cả hai mới truyền `targetDuration` để chọn bình luận theo ước lượng thời lượng.
 8. `synthesizeVoiceSegments` (`audio.ts`)
 9. `extractAndProbeMedia` (`audio.ts`)
 10. `mixMasterAudio` (`audio.ts`)
@@ -76,6 +76,11 @@ Mọi hàm đều trả về `CodeModeResult<T>` (`{ ok, success, data | error, 
 14. `renderThreadsVideo` (`remotion.ts`)
 15. `openVideoPreview` (`remotion.ts`)
 16. `runThreadsVideoPipeline` (`pipeline.ts`) — trả `ERR_VIDEO_ONLY_POST` cho bài chỉ chứa video.
+    - Đầu vào: `maxComments` `1–15` (bỏ trống = `10`); `minDurationSec` (mặc định `30`), `maxDurationSec` (mặc định `45`), nguyên `10–90`, `min ≤ max` (sai trả lỗi validate).
+    - Hai pha: ước lượng ở director, chốt bằng TTS thật (tối đa 3 vòng; thêm bình luận chỉ synth phần thêm; vượt `max` thì bỏ bình luận cuối). Cấm kéo dài bằng khoảng lặng/`apad`, đọc lặp, làm chậm giọng.
+    - Đầu ra thêm `data.durationSec` và `data.comments`: `{requested, scraped, used, usedIds, targetMinSec, targetMaxSec, shortfallReason?, warning?}`. `warning` có khi `durationSec < minDurationSec`.
+    - `shortfallReason`: `NOT_ENOUGH_COMMENTS` (bài không đủ bình luận thật), `POLICY_FILTERED` (bình luận bị lọc chính sách), `MAX_COMMENTS_REACHED` (đã đủ `maxComments`), `MAX_DURATION_REACHED` (chạm `max` hoặc hết vòng).
+    - Bộ cào chỉ giữ bình luận cấp 1 của bài gốc (`is_reply` + khớp `reply_to_post_id`/`reply_to_author`), sắp theo lượt thích, lưu tối đa 20 (`MAX_STORED_REPLIES`). Tầng 1 có ít hơn `maxComments` bình luận thì chạy tầng 2; không cuộn, không đăng nhập.
 
 *(Ngoài ra `types.ts` export 2 helper bao bọc: `runCodeMode`, `toCodeModeError`.)*
 

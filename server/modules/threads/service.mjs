@@ -48,7 +48,7 @@ function makeJobId(prefix) {
   return `${prefix}_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`;
 }
 
-function extractResultFromLogs(logs) {
+export function extractResultFromLogs(logs) {
   for (let i = logs.length - 1; i >= 0; i -= 1) {
     const line = String(logs[i] || "");
     const idx = line.indexOf("@@RESULT ");
@@ -119,9 +119,23 @@ export function createThreadsService(repo, { validAgyModel, onTaskEnd }) {
       if (body.voice && !validVoice(body.voice)) throw httpError(400, "Giọng đọc không hợp lệ.");
       const theme = body.theme === "light" ? "light" : "dark";
       const fps = Number(body.fps) === 30 ? 30 : 60;
-      const maxComments = body.max_comments !== undefined ? Number(body.max_comments) : 5;
-      if (!Number.isInteger(maxComments) || maxComments < 1 || maxComments > 5) {
-        throw httpError(400, "ERR_VALIDATION_FAILED: max_comments phải từ 1 đến 5.");
+      const maxComments = body.max_comments !== undefined ? Number(body.max_comments) : 10;
+      if (!Number.isInteger(maxComments) || maxComments < 1 || maxComments > 15) {
+        throw httpError(400, "ERR_VALIDATION_FAILED: max_comments phải từ 1 đến 15.");
+      }
+      const minDurationSec = body.min_duration_sec !== undefined ? Number(body.min_duration_sec) : 30;
+      const maxDurationSec = body.max_duration_sec !== undefined ? Number(body.max_duration_sec) : 45;
+      if (
+        !Number.isInteger(minDurationSec) ||
+        !Number.isInteger(maxDurationSec) ||
+        minDurationSec < 10 ||
+        maxDurationSec > 90 ||
+        minDurationSec > maxDurationSec
+      ) {
+        throw httpError(
+          400,
+          "ERR_VALIDATION_FAILED: min_duration_sec và max_duration_sec phải là số nguyên, 10 ≤ min ≤ max ≤ 90.",
+        );
       }
 
       fs.mkdirSync(THREADS_DIR, { recursive: true });
@@ -136,6 +150,8 @@ export function createThreadsService(repo, { validAgyModel, onTaskEnd }) {
         "--theme", theme,
         "--fps", String(fps),
         "--max-comments", String(maxComments),
+        "--min-duration-sec", String(minDurationSec),
+        "--max-duration-sec", String(maxDurationSec),
         "--output", outputAbs,
         "--preview-still", previewAbs,
       ];
@@ -149,7 +165,15 @@ export function createThreadsService(repo, { validAgyModel, onTaskEnd }) {
         mode: "video_threads",
         url,
         status: started.queued ? "queued" : "running",
-        params: { url, voice: body.voice || "", theme, fps, max_comments: maxComments },
+        params: {
+          url,
+          voice: body.voice || "",
+          theme,
+          fps,
+          max_comments: maxComments,
+          min_duration_sec: minDurationSec,
+          max_duration_sec: maxDurationSec,
+        },
         task_id: started.task_id,
       });
       pendingByTaskId.set(started.task_id, jobId);

@@ -1,21 +1,32 @@
 /** Hàm /api/functions (MCP / Code Mode) của module Threads. */
 import { P_DELOGO, P_SUBCOVER, P_VOICE, bool, num, str } from "../../core/schema.mjs";
 import { threadsRepo } from "./repo.mjs";
+import { extractResultFromLogs } from "./service.mjs";
 
 export const THREADS_FUNCTIONS = [
   {
     name: "threads_video_pipeline",
     description:
-      "Tạo video dọc 1080x1920 @ 60fps từ bài viết chữ/ảnh trên Threads (VideoThreads: cào 2 tầng, AI Director không scoring, VieNeu-TTS 48kHz -14 LUFS, Remotion). Chạy nền trên GPU queue chung.",
+      "Tạo video dọc 1080x1920 @ 60fps từ bài viết chữ/ảnh trên Threads (VideoThreads: cào 2 tầng, AI Director không scoring, VieNeu-TTS 48kHz -14 LUFS, Remotion). Mặc định lấy tới 10 bình luận (tối đa 15) và nhắm video dài 30–45 giây bằng cách thêm/bớt bình luận theo thời lượng TTS thật (không kéo dài bằng khoảng lặng, đọc lặp hay làm chậm giọng); bài ít bình luận thì video ngắn hơn và kết quả `comments` ghi rõ số yêu cầu/cào được/dùng cùng lý do. Chạy nền trên GPU queue chung.",
     route: ["POST", "/api/threads/video"],
     task: true,
-    result: (_a, ev) => ({ saved_files: ev.saved_files || [] }),
+    result: (_a, ev) => {
+      const parsed = extractResultFromLogs(ev.logs || []);
+      const data = parsed?.data ?? null;
+      return {
+        saved_files: ev.saved_files || [],
+        ...(data?.comments ? { comments: data.comments } : {}),
+        ...(typeof data?.durationSec === "number" ? { duration_sec: data.durationSec } : {}),
+      };
+    },
     parameters: {
       url: str("Link bài viết Threads công khai (https://www.threads.net/@user/post/xyz)."),
       voice: P_VOICE,
       theme: str("Giao diện thẻ Threads: dark hoặc light.", { enum: ["dark", "light"], default: "dark" }),
       fps: num("Tốc độ khung hình xuất video (30 hoặc 60).", { default: 60, minimum: 30, maximum: 60 }),
-      max_comments: num("Số bình luận tối đa đưa vào video (1–5).", { default: 5, minimum: 1, maximum: 5 }),
+      max_comments: num("Số bình luận tối đa đưa vào video (1–15).", { default: 10, minimum: 1, maximum: 15 }),
+      min_duration_sec: num("Thời lượng video tối thiểu mong muốn (giây, 10–90, ≤ max_duration_sec).", { default: 30, minimum: 10, maximum: 90 }),
+      max_duration_sec: num("Thời lượng video tối đa (giây, 10–90, ≥ min_duration_sec). Vượt thì bớt bình luận cuối.", { default: 45, minimum: 10, maximum: 90 }),
       background_video_path: str("Đường dẫn video nền gameplay (tùy chọn)."),
     },
     required: ["url"],

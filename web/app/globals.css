@@ -1669,6 +1669,8 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 .studio-timeline .tl-wrap { margin: 0; padding: 8px 10px; background: var(--surface); border-color: var(--border); }
 .studio-timeline .tl-toolbar { margin-bottom: 6px; }
 .stage-dl, .tl-edit, .tl-zoom { display: flex; align-items: center; gap: 6px; flex: none; }
+/* 150.5 = MP4 74.4 + gap 6 + SRT 70.1 (đo DOM thật): khung chờ vẽ 2 nút, bản thật có thể 1 nút; giữ ô cố định để nút MP4 không dịch ngang */
+.stage-dl { min-width: 150.5px; }
 @media (max-width: 640px) {
   .stage-bar, .studio-timeline .tl-toolbar { flex-wrap: wrap; row-gap: 6px; }
   .stage-dl, .tl-zoom { margin-left: auto; }
@@ -1676,7 +1678,7 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 }
 @media (max-width: 430px) {
   .stage-bar { min-height: 79.6px; align-content: flex-start; }
-  .stage-dl { flex-basis: 100%; justify-content: flex-end; }
+  .stage-dl { flex-basis: 100%; padding-left: calc(100% - 150.5px); }
 }
 .studio-timeline .tl-scroll { background: var(--surface-2); }
 

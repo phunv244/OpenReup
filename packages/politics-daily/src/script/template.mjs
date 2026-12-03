@@ -18,6 +18,29 @@ const ensureStop = (t) => (/[.!?…]["”')]?$/.test(t) ? t : `${t}.`);
 // Từ nối/giới từ: cắt ngay TRƯỚC những từ này thì không chẻ đôi từ ghép (tiếng Việt tính theo âm tiết: "hư | hại", "kinh | tế").
 const BREAK_BEFORE = new Set(["và", "của", "ở", "tại", "với", "để", "cho", "trong", "từ", "khi", "nhưng", "nên", "sau", "trước", "giữa", "về", "theo", "bởi", "do", "nếu", "mà", "đã", "sẽ", "đang", "bị", "được", "cùng", "hoặc", "trên", "dưới", "sang", "vào", "ra"]);
 const MIN_PIECE = 4;
+/** Câu disputed chứa số liệu/ký hiệu (≥21, 15:39) đọc chậm ≈0,6 s/từ: đoạn nói ≤ 10 từ để một cảnh không vượt 8 s (đo TTS thật 03/12: 14 từ = 8,7 s). */
+export const DISPUTED_MAX_WORDS = 10;
+
+/**
+ * Đoạn nói của một câu disputed: câu ≤ DISPUTED_MAX_WORDS từ giữ nguyên; dài hơn thì tách ở ranh giới `;` / `:` (không đổi chữ), ghép đoạn ngắn (≤ MIN_PIECE từ)
+ * với đoạn sau nếu tổng vẫn ≤ DISPUTED_MAX_WORDS. Đoạn nào vẫn dài hơn thì speechUnits chia như câu thường (phẩy, tối đa 18 từ).
+ * @returns {string[]}
+ */
+export function disputedChunks(text) {
+  if (words(text).length <= DISPUTED_MAX_WORDS) return [text];
+  const parts = text.trim().split(/(?<=[;:])\s+/);
+  if (parts.length < 2) return speechUnits(text).flat(); // không có ranh giới `;`/`:` → chia như câu thường (theo phẩy, ≤ 18 từ)
+  const out = [];
+  let cur = "";
+  const flush = () => { if (cur) out.push(cur); cur = ""; };
+  for (const part of parts) {
+    const joined = cur ? `${cur} ${part}` : part;
+    if (!cur || (words(cur).length <= MIN_PIECE && words(joined).length <= DISPUTED_MAX_WORDS)) { cur = joined; continue; }
+    flush(); cur = part;
+  }
+  flush();
+  return out.flatMap((c) => (words(c).length > DISPUTED_MAX_WORDS ? speechUnits(c).flat() : [c]));
+}
 
 // Không cắt ngay SAU những từ này (loại từ, định ngữ, chức danh đi liền danh từ sau): "chuyến | thăm", "ông | Kim".
 const NO_BREAK_AFTER = new Set(["chuyến", "cuộc", "vụ", "việc", "sự", "các", "những", "một", "mỗi", "từng", "hai", "ba", "bốn", "năm", "ông", "bà", "ngài", "thủ", "tổng", "bộ", "chủ", "phó", "đặc", "phát", "cựu", "tân", "nhà", "đảng", "nước", "quân", "lực", "cơ", "hội", "ủy", "ban", "tòa", "phía", "theo", "như", "là", "không", "chưa", "rất", "hơn", "nhất", "cả", "đầu", "thứ", "số"]);
@@ -144,7 +167,7 @@ export function topicItems(topic, rank, format) {
   const add = (section, text, ids, overlay, max) => speechUnits(text, max).flatMap((chunks) => { const u = `u${unitNo++}`; return chunks.map((t) => mk(section, t, ids, overlay, u)); });
   const items = [mk("title", ensureStop(`Tin số ${rank}: ${topic.shortTitle}`), [], { type: "lower_third", lines: [topic.title] })];
   // Câu disputed: section "body" nhưng gắn `disputed` — không tính vào giới hạn đoạn body của short, không bị bỏ khi chép nguồn/vượt ngân sách.
-  const disputed = () => disputedSentences(topic, format).flatMap((d) => speechUnits(d.text).flatMap((chunks) => { const u = `u${unitNo++}`; return chunks.map((t) => ({ ...mk("body", t, d.source_ids.length ? d.source_ids : factIds, undefined, u), disputed: true })); }));
+  const disputed = () => disputedSentences(topic, format).flatMap((d) => [disputedChunks(d.text)].flatMap((chunks) => { const u = `u${unitNo++}`; return chunks.map((t) => ({ ...mk("body", t, d.source_ids.length ? d.source_ids : factIds, undefined, u), disputed: true })); }));
   if (format === "short") {
     const body = speechUnits(topic.summary).flatMap((chunks) => { const u = `u${unitNo++}`; return chunks.map((t) => mk("body", t, factIds, undefined, u)); });
     return [...items, ...body, ...disputed()]; // bản short: toàn bộ các câu body; dropCopiedShort() chọn nguyên câu cho tới khi đủ 2 đoạn (câu disputed luôn giữ)

@@ -97,3 +97,18 @@ test("template trên bản tin thật 03/12: dùng đủ ảnh (long 66/66, shor
   const short = await stat("short");
   assert.ok(short.used.size >= 23, `short chỉ dùng ${short.used.size} ảnh`);
 });
+
+test("template trên bản tin thật 03/12: câu disputed tin 1 không tạo cảnh > 8 s dù TTS đọc chậm (0,62 s/từ, số đo thật 8,7 s cho 14 từ), không cần bước tách sau TTS", { skip }, async () => {
+  const { toScenes, withSegmentDurations } = await import("../src/news/to-scenes.mjs");
+  const brief = await load();
+  for (const format of ["long", "short"]) {
+    const { script } = await buildScript({ brief, format });
+    const dur = Object.fromEntries(script.segments.map((s) => [s.id, Math.round(s.text.trim().split(/\s+/).length * 62) / 100]));
+    const disputedIds = new Set(script.segments.filter((s) => s.disputed).map((s) => s.id));
+    assert.ok(disputedIds.size, format);
+    const doc = toScenes(withSegmentDurations(script, dur), { voice: "v" });
+    const hit = doc.scenes.filter((sc) => sc.meta.segments.some((g) => disputedIds.has(g.id)));
+    assert.ok(hit.length, format);
+    for (const sc of hit) assert.ok(sc.duration_sec <= 8 + 1e-9, `${format} ${sc.id}: ${sc.duration_sec} s`);
+  }
+});

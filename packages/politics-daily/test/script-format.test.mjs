@@ -4,7 +4,7 @@ import test from "node:test";
 import { loadApprovedBrief } from "../src/adapter/research-brief.mjs";
 import { buildCreditText, buildSourcesLine, formatUpdatedVN, graphicVisual, toScriptVisual } from "../src/script/format.mjs";
 import { buildScript } from "../src/script/build.mjs";
-import { applyWordBudget, assignVisuals, pickShortCut, dropCopied, dropCopiedShort, speechUnits, splitForSpeech, splitWords, topicItems } from "../src/script/template.mjs";
+import { DISPUTED_MAX_WORDS, applyWordBudget, assignVisuals, disputedChunks, pickShortCut, dropCopied, dropCopiedShort, speechUnits, splitForSpeech, splitWords, topicItems } from "../src/script/template.mjs";
 import { splitSentences, splitSubtitle, validateChunks, wrapLines } from "../src/script/subtitle.mjs";
 import { findCopied, ngramSet, scanCopied, validateScript } from "../src/script/validate.mjs";
 
@@ -588,4 +588,17 @@ test("dropRaw (qua dropCopied): câu thường chung vùng trùng 8 từ với c
   const r = dropCopied(items, corpus, topic);
   assert.deepEqual(r.items.map((x) => x.text), ["Tin số một.", "epsilon zeta eta theta iota."]);
   assert.equal(r.dropped.length, 1);
+});
+
+test("disputedChunks: câu số liệu dài tách ở ';' và ':' (không đổi chữ), mỗi đoạn ≤ giới hạn, câu ngắn giữ nguyên", () => {
+  const w = (t) => t.trim().split(/\s+/).length;
+  const text = "Reuters: ≥21 (15:39 giờ VN 2/12, chỉ tiêu đề); France 24 dẫn Bộ trưởng Nội vụ Vyhivskyi: 24 chết, 90 bị thương (cập nhật 2/12); SCMP: ≥24; BBC: ≥25 (07:15 giờ VN 3/12).";
+  const parts = disputedChunks(text);
+  assert.equal(parts.join(" "), text);
+  assert.ok(parts.every((p) => w(p) <= DISPUTED_MAX_WORDS), JSON.stringify(parts));
+  assert.deepEqual(parts, ["Reuters: ≥21 (15:39 giờ VN 2/12, chỉ tiêu đề);", "France 24 dẫn Bộ trưởng Nội vụ Vyhivskyi:", "24 chết, 90 bị thương (cập nhật 2/12);", "SCMP: ≥24; BBC: ≥25 (07:15 giờ VN 3/12)."]);
+  assert.deepEqual(disputedChunks("Hai bên đưa ra thông tin trái ngược."), ["Hai bên đưa ra thông tin trái ngược."]);
+  const noPunct = "một hai ba bốn năm sáu bảy tám chín mười mười_một mười_hai.";
+  assert.equal(disputedChunks(noPunct).join(" "), noPunct);
+  assert.ok(disputedChunks(noPunct).every((p) => w(p) <= 18), "không có ; : thì chia như câu thường");
 });

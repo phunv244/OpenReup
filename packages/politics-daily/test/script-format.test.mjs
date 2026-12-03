@@ -611,3 +611,20 @@ test("disputedChunks không tách ; hoặc : nằm trong ngoặc đơn, không �
   assert.ok(parts.length >= 2);
   assert.ok(parts.some((p) => p.includes("15:39 giờ VN; chỉ tiêu đề)")), "dấu ; trong ngoặc bị tách");
 });
+
+test("validateScript: tin agy (llm) có fact disputed trong brief mà thiếu câu nêu tranh cãi → disputed_missing; đủ câu → qua; template không bị luật này", () => {
+  const disputedBrief = { topics: [{ ...miniBrief.topics[0], facts: [{ status: "disputed", text: "Reuters: ≥21; BBC: ≥25 người chết.", figures: "", source_ids: ["s1"] }] }] };
+  const llm = () => { const s = goodScript(); s.script_mode = "llm"; s.script_mode_reason = ""; s.topics[0].script_mode = "llm"; s.topics[0].reason = ""; return s; };
+  const missing = (r) => r.errors.filter((e) => e.code === "disputed_missing");
+  // chiều 1: thiếu → lỗi
+  assert.equal(missing(validateScript(llm(), { brief: disputedBrief, format: "short" })).length, 1);
+  // chiều 2a: có câu nêu chưa kiểm chứng → qua
+  const ok = llm(); ok.segments.push(mkSeg("t-s9", "body", "Số người chết giữa các nguồn khác nhau giữa Reuters và BBC, chưa kiểm chứng độc lập.", "v1", { duration: 4 }));
+  assert.deepEqual(missing(validateScript(ok, { brief: disputedBrief, format: "short" })), []);
+  // chiều 2b: lấy nguyên văn fact disputed → qua
+  const verbatim = llm(); verbatim.segments.push(mkSeg("t-s9", "body", "Reuters: ≥21; BBC: ≥25 người chết.", "v1", { duration: 4 }));
+  assert.deepEqual(missing(validateScript(verbatim, { brief: disputedBrief, format: "short" })), []);
+  // không có fact disputed trong brief → không đòi; tin template → không áp dụng luật
+  assert.deepEqual(missing(validateScript(llm(), { brief: miniBrief, format: "short" })), []);
+  assert.deepEqual(missing(validateScript(goodScript(), { brief: disputedBrief, format: "short" })), []);
+});

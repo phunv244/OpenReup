@@ -24,7 +24,9 @@ function validOutput() {
   let k = 0;
   const seg = (section, text, extra = {}) => ({ section, text, source_ids: src, visual_ref: ids[Math.floor(k++ / 2) % ids.length], motion: "zoom_in", focus: [0.5, 0.4], overlay_type: "none", ...extra });
   const out = [seg("title", "Đây là phần mở đầu thử nghiệm của tin.", { source_ids: [], overlay_type: "lower_third", lines: [topic.title] })];
-  out.push(seg("body", "Câu thân bài thứ nhất do tác nhân giả lập viết ra."), seg("body", "Câu thân bài thứ hai nói thêm về diễn biến chính."));
+  // tin có fact disputed: agy thật phải nêu chỗ còn tranh cãi (validator: disputed_missing)
+  const hasDisputed = (topic.facts ?? []).some((f) => f.status === "disputed");
+  out.push(seg("body", hasDisputed ? "Số liệu thương vong khác nhau giữa các nguồn và chưa kiểm chứng độc lập." : "Câu thân bài thứ nhất do tác nhân giả lập viết ra."), seg("body", "Câu thân bài thứ hai nói thêm về diễn biến chính."));
   if (prompt.includes("Bản short:")) return { segments: out };
   out.push(seg("background", "Bối cảnh được tóm lược bằng một câu thử nghiệm."));
   for (const p of topic.parties) out.push(seg("parties", `Phía ${p.name.replace(/\s*\(.*?\)/g, "")} có lập trường riêng trong tin này.`, { source_ids: p.source_ids, overlay_type: "lower_third", party: p.name.replace(/\s*\(.*?\)/g, "") }));

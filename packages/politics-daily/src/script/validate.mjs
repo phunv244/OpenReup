@@ -180,6 +180,18 @@ export function validateScript(script, opts = {}) {
     else if (bt && line !== buildSourcesLine(bt)) err("card", `${at}.card.sources_line`, `không khớp updated_at/nguồn của brief (cần "${buildSourcesLine(bt)}")`);
   });
 
+  // đường agy: tin có fact disputed trong brief thì lời đọc phải nêu chỗ còn tranh cãi (template đã tự chèn nguyên văn)
+  for (const t of script.topics) {
+    const bt = briefTopics.get(t.id);
+    if (t.script_mode !== "llm" || !bt) continue;
+    const idx = disputedIndex({ topics: [bt] }).get(bt.id);
+    if (!idx) continue;
+    const spoken = script.segments.filter((s) => isObj(s) && s.topic_id === t.id && typeof s.text === "string");
+    if (!spoken.some((s) => DISPUTED_CAVEAT.test(s.text) || (idx.includes(normText(s.text)) && normText(s.text)))) {
+      err("disputed_missing", `topic:${t.id}`, "tin có fact disputed trong brief nhưng kịch bản agy không có câu nào nêu chỗ còn tranh cãi/chưa kiểm chứng");
+    }
+  }
+
   // hình
   const visuals = new Map();
   script.visuals.forEach((v, i) => {
@@ -292,6 +304,8 @@ export function validateScript(script, opts = {}) {
   return { errors, warnings, quoteExempt };
 }
 
+/** Dấu hiệu một câu nêu chỗ còn tranh cãi (ai nói/chưa kiểm chứng/khác nhau giữa các nguồn). */
+const DISPUTED_CAVEAT = /(?<![\p{L}\p{N}])(chưa (?:được )?(?:kiểm chứng|xác nhận)|không xác nhận|cáo buộc|phủ nhận|bác bỏ|tranh cãi|trái ngược|mâu thuẫn|khác nhau giữa|theo tuyên bố)(?![\p{L}\p{N}])/iu;
 const normText = (t) => String(t ?? "").toLowerCase().replace(/\s+/g, " ").replace(/[\s.!?…"”')\]]+$/u, "").trim();
 /** topic_id → chuỗi chuẩn hóa của mọi fact disputed trong brief (text + figures); dùng để tự tính lại cờ disputed của segment. */
 function disputedIndex(brief) {

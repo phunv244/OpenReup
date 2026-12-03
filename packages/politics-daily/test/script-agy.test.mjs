@@ -213,3 +213,24 @@ test("M2: cache — đổi model, đổi danh sách hình, đổi ngày/sha đ�
     assert.equal(n >= 5, true);
   } finally { await f.done(); }
 });
+
+test("M2/M4: bản cache hết hạn theo cacheTtlDays bị gọi lại agy; còn hạn thì dùng cache", async () => {
+  const f = await fake("ok");
+  try {
+    const { readdir, writeFile } = await import("node:fs/promises");
+    const cacheDir = path.join(f.dir, "cache-ttl");
+    const base = { visuals: pool, briefSha: brief.sha256, date: brief.date, cacheDir, ...f.opts };
+    const calls = async () => Number(await readFile(path.join(f.dir, "n"), "utf8"));
+    await writeTopic(T, base);
+    const n0 = await calls();
+    const file = path.join(cacheDir, (await readdir(cacheDir)).find((x) => x.endsWith(".json")));
+    const age = async (days) => writeFile(file, JSON.stringify({ ...JSON.parse(await readFile(file, "utf8")), created_at: new Date(Date.now() - days * 86400000).toISOString() }));
+    await age(10);
+    assert.equal((await writeTopic(T, { ...base, cacheTtlDays: 30 })).call.cached, true, "TTL 30 ngày: 10 ngày tuổi vẫn dùng");
+    assert.equal(await calls(), n0);
+    const r = await writeTopic(T, { ...base, cacheTtlDays: 7 });
+    assert.equal(r.call.cached, false, "TTL 7 ngày: hết hạn → gọi lại");
+    assert.equal(await calls(), n0 + 1);
+    assert.equal((await writeTopic(T, { ...base, cacheTtlDays: 7 })).call.cached, true, "bản mới ghi lại có hạn");
+  } finally { await f.done(); }
+});

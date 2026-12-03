@@ -122,6 +122,8 @@ test("displayAuthor: tác giả là URL/tên miền được đổi thành tên 
   assert.equal(displayAuthor("https://mfa.gov.ua"), "Bộ Ngoại giao Ukraine");
   assert.equal(displayAuthor("council.gov.ru"), "Hội đồng Liên bang Nga");
   assert.equal(displayAuthor("Nguyễn Văn A"), "Nguyễn Văn A");
+  assert.equal(displayAuthor("en.kremlin.ru"), "en.kremlin.ru", "domain lạ giữ nguyên, không bịa tên");
+  assert.equal(displayAuthor("https://www.example.org/"), "example.org");
   const v = toScriptVisual({ id: "x", kind: "image", match: "event", author: "council.gov.ru", license: "CC BY 4.0", source_page: "https://c", depicts: "d" });
   assert.equal(v.credit_text, "Ảnh: Hội đồng Liên bang Nga · CC BY 4.0");
   assert.equal(v.author_raw, "council.gov.ru");

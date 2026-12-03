@@ -11,7 +11,7 @@ const cfg = await loadRenderConfig();
 const brief = await loadApprovedBrief({ file: arg("brief"), schemaPath: arg("schema"), exclude: cfg.exclude });
 const model = arg("model", DEFAULT_MODEL);
 const t0 = Date.now();
-const { script, errors, warnings } = await buildScript({ brief, format: arg("format", "long"), agy: { model, concurrency: Number(arg("concurrency", 2)) } });
+const { script, errors, warnings } = await buildScript({ brief, format: arg("format", "long"), agy: { model, concurrency: Number(arg("concurrency", 2)), cacheTtlDays: cfg.cacheTtlDays } });
 const calls = script.agy.calls;
 const sum = (k) => calls.reduce((a, c) => a + c[k], 0);
 const report = {

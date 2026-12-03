@@ -69,7 +69,7 @@ export function displayAuthor(author) {
   if (!/^(https?:\/\/)?[a-z0-9-]+(\.[a-z0-9-]+)+\/?$/i.test(a)) return a;
   let host = "";
   try { host = new URL(/^https?:/i.test(a) ? a : `https://${a}`).hostname.replace(/^www\./, ""); } catch { return a.replace(/^https?:\/\//i, "").replace(/[/.]/g, " ").trim(); }
-  return AUTHOR_ALIASES[host] ?? host.split(".")[0].replace(/^./, (c) => c.toUpperCase());
+  return AUTHOR_ALIASES[host] ?? host; // domain lạ giữ nguyên, không bịa tên
 }
 
 export const toScriptVisual = (v) => ({

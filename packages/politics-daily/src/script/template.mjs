@@ -218,8 +218,10 @@ export function dropCopied(items, corpusSet, topic) {
   return { items: stripUnit(r.items), dropped: r.dropped };
 }
 
-/** Từ mở đầu phần BỊ BỎ khiến việc cắt đổi nghĩa (điều kiện/giới hạn/đối lập): không được cắt ngay trước chúng. */
-const LIMITING_START = /^(nếu|trừ khi|với điều kiện|chỉ khi|miễn là|nhưng|tuy nhiên|song|dù|mặc dù|ngoại trừ|chừng nào|hễ|giả sử|trong khi)(?![\p{L}\p{N}])/iu;
+/** Từ/cụm điều kiện, giới hạn, đối lập: xuất hiện ở BẤT KỲ chỗ nào trong phần bị bỏ thì việc cắt có thể đổi nghĩa. */
+const LIMITING = /(?<![\p{L}\p{N}])(nếu|trừ khi|trừ phi|với điều kiện|chỉ khi|miễn là|một khi|ngay cả khi|kể cả khi|bất chấp|khi|nhưng|tuy nhiên|song|dù|mặc dù|ngoại trừ|chừng nào|hễ|giả sử|trong khi)(?![\p{L}\p{N}])/iu;
+/** Phần giữ lại kết bằng động từ tường thuật: nội dung được tường thuật nằm ở phần bị bỏ. */
+const NARRATIVE_END = /(?<![\p{L}\p{N}])(tuyên bố|cho biết|cho rằng|nói|khẳng định|thông báo|cảnh báo|nhấn mạnh|tiết lộ|viết|đăng|yêu cầu|đề nghị|kêu gọi)\s*[,:;]?\s*$/iu;
 /** Mở đầu trạng ngữ (thời gian/nơi chốn/căn cứ): phần này đứng một mình thì chưa có vị ngữ chính. */
 const ADVERBIAL_START = /^(ngày|sau|trước|tại|khi|từ|theo|vào|trong|hôm|đầu|cuối|sáng|chiều|tối|tuần|tháng|năm|ở)(?![\p{L}\p{N}])/iu;
 const hasMainPredicate = (text) => {
@@ -233,7 +235,7 @@ const hasMainPredicate = (text) => {
 /**
  * Chọn số đoạn giữ lại của câu dẫn dài hơn `maxChunks`.
  * - Ưu tiên cắt ở ranh giới mệnh đề kết dấu phẩy/chấm, nhưng phần giữ lại phải ≥ 8 từ và có vị ngữ chính; không thì lấy đủ `maxChunks`.
- * - Phần bị bỏ bắt đầu bằng từ điều kiện/giới hạn: nới tới maxChunks+1 đoạn; vẫn còn đoạn bị bỏ như vậy thì `unsafe` (không tự cắt, báo biên tập).
+ * - Phần bị bỏ (toàn bộ) chứa từ điều kiện/giới hạn, hoặc phần giữ kết bằng động từ tường thuật ("tuyên bố,"): nới tới maxChunks+1 đoạn; vẫn còn nghi thì `unsafe` (không tự cắt, báo biên tập).
  */
 export function pickShortCut(lead, maxChunks = 2) {
   const clauseEnd = (x) => /[,;:–—.]$/.test(x.text.trim());
@@ -243,7 +245,9 @@ export function pickShortCut(lead, maxChunks = 2) {
   while (n > 1 && !(clauseEnd(lead[n - 1]) && good(n))) n--;
   if (!(clauseEnd(lead[n - 1]) && good(n))) n = maxChunks;
   let extended = false;
-  while (n < lead.length && LIMITING_START.test(lead[n].text.trim())) {
+  // kiểm TOÀN BỘ phần bị bỏ (lead.slice(n)), không chỉ đoạn đầu; còn nghi thì không tự cắt
+  const risky = () => n < lead.length && (LIMITING.test(lead.slice(n).map((x) => x.text).join(" ")) || NARRATIVE_END.test(kept(n).trim()));
+  while (risky()) {
     if (n >= maxChunks + 1) return { n: lead.length, unsafe: true, extended: true };
     n++; extended = true;
   }

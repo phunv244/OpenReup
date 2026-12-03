@@ -327,7 +327,7 @@ test("dropCopiedShort: bỏ câu trùng, chọn trọn câu vừa chỗ (không 
 });
 
 test("dropCopiedShort: ưu tiên câu dẫn — câu dẫn quá dài thì cắt ở ranh giới mệnh đề và kết dấu chấm, không thay bằng câu phụ", () => {
-  const long = "Ngày 2/12, Tổng tham mưu trưởng lực lượng vũ trang Iran tuyên bố sẽ tấn công hạ tầng năng lượng toàn khu vực, kể cả cảng xuất khẩu dầu lớn nhất vùng Vịnh, nếu Mỹ tiếp tục phong tỏa hải quân quanh các cảng của nước này";
+  const long = "Ngày 2/12, Tổng tham mưu trưởng lực lượng vũ trang Iran tuyên bố sẽ tấn công hạ tầng năng lượng toàn khu vực, kể cả cảng xuất khẩu dầu lớn nhất vùng Vịnh, trong bối cảnh Mỹ tiếp tục phong tỏa hải quân quanh các cảng của nước này";
   assert.ok(speechUnits(long).flat().length > 2);
   const mk = (summary) => ({ id: "t", shortTitle: "Tin T", title: "Tin T", summary, background: "", parties: [], facts: [], sources: [], quotes: [] });
   const set = ngramSet(["không liên quan gì cả ở đây hết"]);
@@ -417,4 +417,34 @@ test("pickShortCut: phần giữ lại phải ≥ 8 từ; ngắn quá thì lấy
   assert.equal(pickShortCut(lead, 2).n, 2);
   const ok = [{ text: "Tổng thống Mỹ tuyên bố sẽ áp thuế mới lên hàng nhập khẩu," }, { text: "bắt đầu từ tuần sau," }, { text: "theo văn phòng báo chí." }];
   assert.equal(pickShortCut(ok, 2).n, 2);
+});
+
+test("pickShortCut: kiểm toàn bộ phần bị bỏ và động từ tường thuật (5 ca Review)", () => {
+  const L = (...t) => t.map((text) => ({ text }));
+  // Lavrov: giữ "tuyên bố," thì mất vế điều kiện → nới đủ 3 đoạn, không cắt
+  const lavrov = pickShortCut(L("Ngoại trưởng Nga Lavrov tuyên bố,", "Moscow sẵn sàng ký ngay thỏa thuận hòa bình,", "khi Kyiv rút quân khỏi các vùng đã bị chiếm đóng."), 2);
+  assert.ok(lavrov.n === 3 && !lavrov.unsafe);
+  // Peskov: "cho biết," là động từ tường thuật; nội dung bị bỏ có "do" + "khi"
+  const peskov = pickShortCut(L("Người phát ngôn Điện Kremlin Peskov cho biết,", "Nga bác bỏ đề xuất ngừng bắn trên bộ vào dịp cuối năm,", "do Mỹ chưa đưa ra bảo đảm an ninh,", "khi chưa có lệnh ngừng bắn đối ứng."), 2);
+  assert.ok(peskov.unsafe);
+  // Iran: "nếu" ở đoạn cuối trong 4 đoạn
+  const iran = pickShortCut(L("Tehran tuyên bố sẽ tiếp tục làm giàu urani ở mức hiện nay,", "phục vụ mục đích dân sự theo như phía Iran khẳng định,", "và sẽ không đóng eo biển,", "nếu các lệnh trừng phạt mới không được áp dụng."), 2);
+  assert.ok(iran.unsafe);
+  // Israel: "trừ phi" ở đoạn cuối
+  const lebanon = pickShortCut(L("Israel nói sẽ không rút quân khỏi miền nam Liban sau chiến dịch,", "kể cả khi lực lượng Liban triển khai trở lại,", "trừ phi Hezbollah giải giáp hoàn toàn."), 2);
+  assert.ok(lebanon.unsafe || lebanon.n === 3);
+  // "ngay cả khi" ở đoạn bị bỏ
+  const evenIf = pickShortCut(L("Washington cam kết tiếp tục viện trợ quân sự cho Kyiv trong năm tới,", "bao gồm cả hệ thống phòng không tầm xa,", "ngay cả khi Quốc hội bất đồng về ngân sách,", "theo quan chức cấp cao."), 2);
+  assert.ok(evenIf.unsafe || evenIf.n >= 3);
+});
+
+test("validateScript short: 3 đoạn body chỉ hợp lệ với tin short_extended", async () => {
+  const { buildScript } = await import("../src/script/build.mjs");
+  const { validateScript } = await import("../src/script/validate.mjs");
+  assert.equal(typeof validateScript, "function");
+  // kiểm qua checkOrder: dùng script giả tối thiểu với partial=false sẽ báo nhiều lỗi khác; chỉ lọc lỗi order của topic
+  const mk = (n) => ({ schema: "openreup.politics-script/2", format: "short", topics: [], segments: [{ id: "a", section: "title", topic_id: "t", text: "Tin.", source_ids: [], visual: { ref: "x", motion: "still" } }, ...Array.from({ length: n }, (_, i) => ({ id: `b${i}`, section: "body", topic_id: "t", text: "Câu.", source_ids: ["s"], visual: { ref: "x", motion: "still" } }))], visuals: [] });
+  const ord = (n, ext) => validateScript(mk(n), { format: "short", extendedTopics: ext, partial: false }).errors.filter((e) => e.code === "order" && e.at === "topic:t").length;
+  assert.equal(ord(2, []), 0); assert.equal(ord(3, []), 1); assert.equal(ord(3, ["t"]), 0); assert.equal(ord(4, ["t"]), 1);
+  void buildScript;
 });

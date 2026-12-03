@@ -4,11 +4,24 @@
  * Chỉ dùng ffmpeg/ffprobe có sẵn; không thêm phụ thuộc.
  */
 import { execFile } from "node:child_process";
-import { mkdir, stat } from "node:fs/promises";
+import { mkdir, realpath, stat } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 
 const run = promisify(execFile);
+
+/** realpath của đường dẫn có thể chưa tồn tại: phân giải tổ tiên gần nhất đã có, nối phần chưa có. */
+async function realpathLoose(p) {
+  let cur = path.resolve(p), rest = "";
+  for (;;) {
+    try { return path.join(await realpath(cur), rest); } catch (e) {
+      if (e.code !== "ENOENT" && e.code !== "ENOTDIR") throw e;
+      const up = path.dirname(cur);
+      if (up === cur) return path.resolve(p);
+      rest = path.join(path.basename(cur), rest); cur = up;
+    }
+  }
+}
 const MAX_BUF = 1 << 26;
 
 /** Khung hình đích theo tỉ lệ. */
@@ -49,10 +62,10 @@ export async function prepareBroll(src, out, { allowedDir, start = 0, end, maxSe
   const bad = (m) => Object.assign(new Error(`broll: ${m}`), { code: "E_ARG" });
   if (typeof src !== "string" || typeof out !== "string" || !src || !out) throw bad("thiếu đường dẫn nguồn hoặc đích");
   for (const f of [src, out]) if (path.basename(f).startsWith("-")) throw bad(`tên tệp không được bắt đầu bằng "-": ${path.basename(f)}`);
-  if (allowedDir) {
-    const root = path.resolve(allowedDir) + path.sep;
-    for (const f of [src, out]) if (!(path.resolve(f) + path.sep).startsWith(root)) throw bad(`đường dẫn nằm ngoài allowedDir: ${f}`);
-  }
+  if (typeof allowedDir !== "string" || !allowedDir) throw bad("allowedDir là bắt buộc (thư mục chứa tư liệu và đầu ra)");
+  // realpath: chặn symlink thoát khỏi allowedDir; tệp đích có thể chưa tồn tại nên lấy realpath của tổ tiên gần nhất rồi nối phần còn lại.
+  const root = (await realpathLoose(allowedDir)) + path.sep;
+  for (const f of [src, out]) if (!(await realpathLoose(f) + path.sep).startsWith(root)) throw bad(`đường dẫn nằm ngoài allowedDir: ${f}`);
   const frame = FRAME[aspect];
   if (!frame) throw new Error(`broll: aspect không hợp lệ ${aspect}`);
   const info = await probeVideo(src);

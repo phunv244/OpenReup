@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -25,6 +25,16 @@ test("ASS: xuống dòng thật (\\n, \\r) bị bỏ, thay bằng khoảng trắ
   assert.equal(assText("a\nb\r\nc"), "a b c");
   const ass = cuesToAss([{ scene_id: "s", start: 0, end: 1, text: "dòng một\ndòng hai" }]);
   assert.equal(ass.split("\n").filter((l) => l.startsWith("Dialogue")).length, 1);
+});
+
+test("prepareBroll: allowedDir bắt buộc; symlink thoát allowedDir bị chặn (realpath)", async () => {
+  await assert.rejects(prepareBroll("/tmp/a.mp4", "/tmp/o.mp4"), { code: "E_ARG", message: /allowedDir/ });
+  const d = await tmp(), out = await tmp();
+  try {
+    await symlink(out, path.join(d, "lnk"));
+    await assert.rejects(prepareBroll(path.join(d, "lnk", "in.mp4"), path.join(d, "o.mp4"), { allowedDir: d }), { code: "E_ARG", message: /ngoài allowedDir/ });
+    await assert.rejects(prepareBroll(path.join(d, "in.mp4"), path.join(d, "lnk", "o.mp4"), { allowedDir: d }), { code: "E_ARG", message: /ngoài allowedDir/ });
+  } finally { await rm(d, { recursive: true, force: true }); await rm(out, { recursive: true, force: true }); }
 });
 
 test("prepareBroll: tên tệp bắt đầu '-' và đường dẫn ngoài allowedDir bị từ chối trước khi chạy ffmpeg", async () => {

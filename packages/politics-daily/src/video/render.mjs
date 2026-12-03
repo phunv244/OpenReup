@@ -4,7 +4,8 @@
  * Cảnh phải có tệp cục bộ: image/video/map qua `scene.file` hoặc `scene.map.file` (bên gọi phân giải URL → tệp, D9).
  */
 import { execFile } from "node:child_process";
-import { copyFile, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { access, constants, copyFile, stat, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
@@ -19,6 +20,39 @@ export const VIDEO_BITRATE = "3500k"; // Designer/PM: 3–4 Mbps
 const STILL_MAX_W = 1920;
 /** Đo trên máy 8 nhân (tải nền ~13): concurrency 2 → 3,3× thời lượng; 4 → 2,3×; 6 → 2,2× nhưng RAM +0,6 GB. */
 export const DEFAULT_CONCURRENCY = 4;
+
+const PKG_ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+
+const SHELL_EXE = path.join("linux64", "chrome-headless-shell-linux64", "chrome-headless-shell");
+const fileExists = (f, mode) => access(f, mode).then(() => true, () => false);
+const isRegularFile = (f) => stat(f).then((s) => s.isFile(), () => false);
+
+/** Thư mục cache của Remotion tính từ `cwd` đúng như @remotion/renderer: lên tới package.json gần nhất → `<đó>/node_modules/.remotion`; không có thì `<cwd>/.remotion`. */
+export function remotionCacheRoot(cwd = process.cwd(), { hasPackageJson = (d) => existsSync(path.join(d, "package.json")) } = {}) {
+  for (let dir = cwd; ; dir = path.dirname(dir)) {
+    if (hasPackageJson(dir)) return path.join(dir, "node_modules", ".remotion");
+    if (path.dirname(dir) === dir) return path.join(cwd, ".remotion");
+  }
+}
+
+/**
+ * Trình duyệt dựng: `POLITICS_DAILY_CHROME` (đường dẫn tuyệt đối tới tệp chạy được, không phải thư mục) > cache Remotion tính từ cwd
+ * > cache của chính gói này (truyền `browserExecutable` khi cwd khác gói nên Remotion không thấy cache) > tải mới.
+ * Biến đặt sai → E_ARG (không âm thầm rơi về bản tải về). Không có cache nào → cảnh báo `browser_download`: lần dựng đầu sẽ tải Chrome Headless Shell từ mạng.
+ */
+export async function resolveBrowser({ env = process.env, cwd = process.cwd(), pkgCacheDir = path.join(PKG_ROOT, "node_modules", ".remotion"), exists = fileExists, isFile = isRegularFile } = {}) {
+  const exe = env.POLITICS_DAILY_CHROME;
+  if (exe) {
+    if (!path.isAbsolute(exe)) throw new RenderError("E_ARG", `POLITICS_DAILY_CHROME phải là đường dẫn tuyệt đối, nhận "${exe}"`);
+    if (!(await isFile(exe))) throw new RenderError("E_ARG", `POLITICS_DAILY_CHROME phải là tệp (không phải thư mục) và tồn tại: ${exe}`);
+    if (!(await exists(exe, constants.X_OK))) throw new RenderError("E_ARG", `POLITICS_DAILY_CHROME không chạy được: ${exe}`);
+    return { browserExecutable: exe, source: "env", warnings: [] };
+  }
+  if (await exists(path.join(remotionCacheRoot(cwd), "chrome-headless-shell"), constants.R_OK)) return { browserExecutable: null, source: "remotion", warnings: [] };
+  const own = path.join(pkgCacheDir, "chrome-headless-shell", SHELL_EXE);
+  if (await isFile(own) && await exists(own, constants.X_OK)) return { browserExecutable: own, source: "package-cache", warnings: [] };
+  return { browserExecutable: null, source: "remotion", warnings: [{ code: "browser_download", message: "chưa có Chrome Headless Shell trong cache Remotion; Remotion sẽ tải ở lần dựng này (cần mạng). Muốn cố định: đặt POLITICS_DAILY_CHROME" }] };
+}
 
 export class RenderError extends Error {
   constructor(code, message, details = []) { super(message); this.name = "RenderError"; this.code = code; this.details = details; }
@@ -87,7 +121,7 @@ async function stagePublic(plan, publicDir, warnings = []) {
  *   `range` = [từ, đến) theo chỉ số cảnh; `scale` (mặc định 1) chỉ để thử nhanh.
  */
 export async function renderScenesVideo(doc, ctx, { audio, outRoot, jobId, range, concurrency = DEFAULT_CONCURRENCY, bitrate = VIDEO_BITRATE, scale = 1, allowedDirs = [], keepWork = false }) {
-  if (!/^[A-Za-z0-9_-]+$/.test(String(jobId))) throw new RenderError("E_ARG", `jobId không hợp lệ "${jobId}" (chỉ A-Z a-z 0-9 _ -)`);
+  if (typeof jobId !== "string" || !/^[A-Za-z0-9_-]+$/.test(jobId)) throw new RenderError("E_ARG", `jobId không hợp lệ "${jobId}" (chỉ A-Z a-z 0-9 _ -)`);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(doc?.date))) throw new RenderError("E_ARG", `date phải YYYY-MM-DD, nhận "${doc?.date}"`);
   if (!KINDS.includes(doc?.kind)) throw new RenderError("E_ARG", `kind phải thuộc ${KINDS.join("|")}, nhận "${doc?.kind}"`);
   if (!outRoot || !audio) throw new RenderError("E_ARG", "thiếu outRoot hoặc audio");
@@ -100,10 +134,10 @@ export async function renderScenesVideo(doc, ctx, { audio, outRoot, jobId, range
   const full = planOverlays(doc, ctx);
   const [a, b] = range ?? [0, full.scenes.length];
   const scenes = full.scenes.slice(a, b);
-  if (!scenes.length) throw new RenderError("E_RANGE", `range ${a}-${b} không có cảnh nào (tổng ${full.scenes.length})`);
   const ids = new Set(scenes.map((s) => s.id));
   const planErrors = full.errors.filter((e) => e.scene_id === null || ids.has(e.scene_id));
   if (planErrors.length) throw new RenderError("E_PLAN", `${planErrors.length} lỗi lớp phủ: ${planErrors.slice(0, 5).map((e) => `${e.scene_id ?? "-"} ${e.code} ${e.message}`).join("; ")}`, planErrors);
+  if (!scenes.length) throw new RenderError("E_RANGE", `range ${a}-${b} không có cảnh nào (tổng ${full.scenes.length})`);
   const missing = scenes.filter((s) => s.type !== "card" && !s.file).map((s) => s.id);
   if (missing.length) throw new RenderError("E_FILE", `cảnh thiếu tệp cục bộ: ${missing.join(", ")}`, missing);
 
@@ -111,11 +145,13 @@ export async function renderScenesVideo(doc, ctx, { audio, outRoot, jobId, range
   const plan = { fps: FPS, totalFrames: scenes.reduce((n, s) => n + s.frames, 0), scenes: scenes.map((s) => ({ ...s, from: s.from - base, layers: s.layers.map((l) => ({ ...l })) })) };
   const startSec = (doc.scenes[a].meta?.audio_start ?? 0), durSec = plan.totalFrames / FPS;
 
+  const browserInfo = await resolveBrowser(); // trước mọi ghi đĩa: biến sai thì không để lại thư mục rỗng
   await mkdir(path.dirname(outDir), { recursive: true });
   await mkdir(outDir); // không đệ quy: đã tồn tại → lỗi, không ghi đè
   const work = path.join(outDir, "_work"), publicDir = path.join(work, "public");
   let t = performance.now();
   const warnings = [];
+  warnings.push(...browserInfo.warnings);
   const staged = await stagePublic(plan, publicDir, warnings);
   await writeFile(path.join(outDir, "plan.json"), JSON.stringify(plan));
   mark("stage", t);
@@ -129,7 +165,7 @@ export async function renderScenesVideo(doc, ctx, { audio, outRoot, jobId, range
     const serveUrl = await bundle({ entryPoint: ENTRY, publicDir, outDir: path.join(work, "bundle"), enableCaching: false, onProgress: () => {} });
     mark("bundle", t);
     t = performance.now();
-    const browser = await openBrowser("chrome", { chromeMode: "headless-shell" });
+    const browser = await openBrowser("chrome", { chromeMode: "headless-shell", ...(browserInfo.browserExecutable ? { browserExecutable: browserInfo.browserExecutable } : {}) });
     try {
       const inputProps = { plan };
       const composition = await selectComposition({ serveUrl, id: "NewsLong", inputProps, puppeteerInstance: browser });
@@ -146,7 +182,7 @@ export async function renderScenesVideo(doc, ctx, { audio, outRoot, jobId, range
   const { stdout } = await run("ffprobe", ["-v", "error", "-show_entries", "format=duration,bit_rate:stream=codec_name,width,height", "-of", "json", finalMp4]);
   const probe = JSON.parse(stdout);
   timings.total = +((performance.now() - t0) / 1000).toFixed(1);
-  const report = { jobId, outDir, mp4: finalMp4, range: [a, b], scenes: scenes.length, frames: plan.totalFrames, seconds: durSec, probe, bitrate_requested: bitrate, concurrency, staged, warnings, timings, peakTreeRssMB: peakRssMB, plan_errors: 0 };
+  const report = { jobId, outDir, mp4: finalMp4, range: [a, b], scenes: scenes.length, frames: plan.totalFrames, seconds: durSec, probe, bitrate_requested: bitrate, concurrency, staged, warnings, timings, peakTreeRssMB: peakRssMB, plan_errors: 0, browser: browserInfo.source };
   await writeFile(path.join(outDir, "build-report.json"), JSON.stringify(report, null, 2));
   return report;
 }

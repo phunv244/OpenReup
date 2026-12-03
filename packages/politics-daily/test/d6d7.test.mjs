@@ -45,11 +45,11 @@ test("b-roll: cắt/chuyển mã đúng khung và thời lượng, không tiến
   const d = await tmp();
   try {
     execFileSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "testsrc=s=640x360:r=25:d=4", "-f", "lavfi", "-i", "sine=d=4", "-shortest", `${d}/in.mp4`]);
-    const r = await prepareBroll(`${d}/in.mp4`, `${d}/out.mp4`, { start: 1, maxSec: 2, aspect: "9:16", preset: "ultrafast" });
+    const r = await prepareBroll(`${d}/in.mp4`, `${d}/out.mp4`, { allowedDir: d, start: 1, maxSec: 2, aspect: "9:16", preset: "ultrafast" });
     assert.deepEqual([r.width, r.height, r.hasAudio, r.codec], [1080, 1920, false, "h264"]);
     assert.ok(Math.abs(r.durationSec - 2) < 0.1);
     assert.equal((await probeVideo(`${d}/in.mp4`)).hasAudio, true);
-    await assert.rejects(prepareBroll(`${d}/in.mp4`, `${d}/o2.mp4`, { start: 9 }), /khoảng cắt không hợp lệ/);
+    await assert.rejects(prepareBroll(`${d}/in.mp4`, `${d}/o2.mp4`, { allowedDir: d, start: 9 }), /khoảng cắt không hợp lệ/);
   } finally { await rm(d, { recursive: true, force: true }); }
 });
 

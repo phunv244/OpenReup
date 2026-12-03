@@ -45,3 +45,18 @@ jobs:
       - run: python pipeline/tests/test_dub_video.py
         env:
           SKIP_TESTS: test_vieneu_voice_parsing,test_gpu_batched_tts_dedup_and_unload
+
+  politics-daily:
+    name: politics-daily (kiểm cú pháp + node:test)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      # Gói độc lập, không cài node_modules: unit test chỉ dùng thư viện của Node (sharp/Remotion nạp muộn).
+      - name: node --check mọi tệp .mjs
+        run: git ls-files 'packages/politics-daily/**/*.mjs' | xargs -n1 node --check
+      - run: node --test packages/politics-daily/test/*.test.mjs
+        env:
+          POLITICS_DAILY_CI: "1"

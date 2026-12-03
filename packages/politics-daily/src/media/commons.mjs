@@ -2,7 +2,6 @@
 import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile, access } from "node:fs/promises";
 import path from "node:path";
-import sharp from "sharp";
 import { checkLicense, stripHtml } from "./license.mjs";
 
 const API = "https://commons.wikimedia.org/w/api.php";
@@ -71,6 +70,7 @@ export async function fetchAndResize(candidate, { cacheDir, width = 1404, height
     break;
   }
   if (!buf) throw new Error(`download failed ${candidate.downloadUrl}`);
+  const { default: sharp } = await import("sharp"); // nạp muộn: unit test/CI không cần node_modules
   await sharp(buf).rotate().resize({ width, height, fit: "cover", position: position === "attention" ? sharp.strategy.attention : position }).jpeg({ quality: 86 }).toFile(out);
   await sleep(800);
   return out;

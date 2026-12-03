@@ -13,7 +13,7 @@ const hasFfmpeg = spawnSync("ffmpeg", ["-version"]).status === 0;
 test("specFromSuggestion: mũi tên không vẽ, ghi vào unresolved", () => {
   const { spec, unresolved } = specFromSuggestion({ title_vi: "Kyiv", elements: ["Kyiv: thủ đô", "Mũi tên hướng UAV phản lực tới"] }, gaz);
   assert.deepEqual(spec.points.map((p) => p.id), ["kyiv"]);
-  assert.deepEqual(unresolved.map((u) => u.reason), ["arrow-not-drawn"]);
+  assert.deepEqual(unresolved.map((u) => u.reason), ["direction-not-drawn"]);
 });
 
 test("specFromSuggestion: mục không có địa danh biết trước → unresolved no-known-place", () => {
@@ -68,5 +68,59 @@ test("renderMap: ghi svg + png 1920×1080", { skip: !hasFfmpeg }, async () => {
     const png = await readFile(r.png);
     assert.equal(png.readUInt32BE(16), 1920);
     assert.equal(png.readUInt32BE(20), 1080);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+const spec1 = (elements, title = "T") => specFromSuggestion({ title_vi: title, elements }, gaz);
+
+test("so khớp giữ dấu: 'ba lần', 'bà Lan', 'bị' không tô Ba Lan/Bỉ", () => {
+  const r = spec1(["Kyiv: bị tấn công ba lần", "Kharkiv: bà Lan nói"], "Kyiv");
+  assert.ok(!r.spec.highlight.includes("POL") && !r.spec.highlight.includes("BEL"));
+  assert.deepEqual(r.spec.points.map((p) => p.id).sort(), ["kharkiv", "kyiv"]);
+  assert.ok(spec1(["Ba Lan"]).spec.highlight.includes("POL"));
+  assert.ok(spec1(["Kiev"]).spec.points.some((p) => p.id === "kyiv"));
+});
+
+test("từng mục xét riêng: mục không vẽ được vào unresolved, không bị điểm mục khác che", () => {
+  const r = spec1(["Kyiv: thủ đô", "Donbas: Lukianivske, Oleksandrivka, vùng DeepState"]);
+  assert.deepEqual(r.spec.points.map((p) => p.id), ["kyiv"]);
+  const u = r.unresolved.find((x) => x.element.startsWith("Donbas"));
+  assert.ok(u && /no-point|no-known-place|partial/.test(u.reason));
+  assert.ok(u.missing.length >= 1);
+});
+
+test("liệt kê thiếu một địa danh → partial ghi phần thiếu", () => {
+  const r = spec1(["Phía Nga: Bryansk, Kursk, Belgorod"]);
+  const ids = r.spec.points.map((p) => p.id);
+  assert.ok(ids.includes("bryansk") && ids.includes("belgorod"));
+  if (!ids.includes("kursk")) {
+    const u = r.unresolved.find((x) => x.reason === "partial");
+    assert.ok(u && u.missing.some((m) => /Kursk/.test(m)));
+  }
+});
+
+test("tuyến chỉ vẽ khi mọi chặng tra được", () => {
+  const r = spec1(["Bình Nhưỡng → Bắc Kinh → Địa danh lạ Xyz"]);
+  assert.equal(r.spec.routes.length, 0);
+  const u = r.unresolved.find((x) => x.reason === "route-incomplete");
+  assert.ok(u && u.missing.some((m) => /Xyz/.test(m)));
+  assert.equal(spec1(["Bình Nhưỡng → Bắc Kinh"]).spec.routes.length, 1);
+});
+
+test("mục hướng/chuyển động không vẽ: direction-not-drawn", () => {
+  for (const el of ["Mũi tên từ Kyiv", "Mũi-tên Kharkiv", "Arrows Kyiv", "Hướng tấn công Kharkiv", "Đường bay UAV tới Kyiv", "Tiền tuyến Kharkiv", "Front line Kyiv", "UAV Belgorod → Kyiv", "Tên lửa Bryansk → Kyiv"]) {
+    const r = spec1([el]);
+    assert.equal(r.unresolved[0]?.reason, "direction-not-drawn", el);
+    assert.equal(r.spec.points.length, 0, el);
+    assert.equal(r.spec.routes.length, 0, el);
+  }
+});
+
+test("renderMap: id phải bắt đầu bằng chữ/số; nhãn MẪU không tắt được", async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "pd-map-"));
+  try {
+    await assert.rejects(() => renderMap({ title_vi: "x", elements: ["Kyiv"] }, "-bad", dir, { geo, gazetteer: gaz }));
+    const { spec } = spec1(["Kyiv: a"], "Kyiv");
+    for (const sampleLabel of [null, "", "  "]) assert.match(renderMapSvg(spec, { geo, sampleLabel }).svg, /MẪU/);
   } finally { await rm(dir, { recursive: true, force: true }); }
 });

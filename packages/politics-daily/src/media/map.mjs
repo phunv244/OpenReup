@@ -30,7 +30,10 @@ export const MAP_STYLE = Object.freeze({
 export const CREDIT_TEXT = "Nền: Natural Earth (giấy phép chưa kiểm) · Vị trí minh họa";
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-const fold = (s) => String(s).normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase();
+/** Chuẩn hóa để so khớp: NFC, giữ dấu (tránh "ba lần"→Ba Lan, "bị"→Bỉ), chỉ hạ chữ thường. Tên Latin gốc (Kyiv) vốn không có dấu. */
+const norm = (s) => String(s).normalize("NFC").toLowerCase();
+/** Mục mô tả hướng/chuyển động: không vẽ được bằng chấm và tuyến, ghi unresolved. */
+const DIRECTION_RE = /mũi[\s-]?tên|\barrows?\b|hướng tấn công|đường bay|tiền tuyến|front ?line|(uav|tên lửa|drone|missile)[^→]*→/iu;
 const r1 = (n) => Math.round(n * 10) / 10;
 
 export async function loadGeo(file = GEO_FILE) { return JSON.parse(await readFile(file, "utf8")); }
@@ -61,42 +64,51 @@ export function fitBBox(points, { pad = 0.35, minSpan = 4 } = {}) {
   return [cx - (dx * (1 + pad * 2)) / 2, Math.max(-80, cy - (dy * (1 + pad * 2)) / 2), cx + (dx * (1 + pad * 2)) / 2, Math.min(80, cy + (dy * (1 + pad * 2)) / 2)];
 }
 
-/**
- * Chuyển một mục `map_suggestions` của brief thành spec vẽ.
- * @param {{title_vi: string, elements: string[], data_source_ids?: string[]}} sug
- * @param {{places: any[], countries: any[]}} gaz  config/geo/places.json
- * @returns {{ spec: {title: string, points: {id,label,lon,lat}[], routes: {points: {lon,lat}[]}[], highlight: string[], context: string[]}, unresolved: {element: string, reason: string}[] }}
- */
 export function specFromSuggestion(sug, gaz) {
   const unresolved = [], points = new Map(), routes = [], highlight = new Set(), context = new Set();
   const finders = [...gaz.places.map((p) => ({ kind: "place", item: p })), ...gaz.countries.map((c) => ({ kind: "country", item: c }))]
-    .flatMap((f) => f.item.names.map((name) => ({ ...f, re: new RegExp(`(^|[^\\p{L}\\p{N}])${fold(name).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])`, "u"), at: name })));
+    .flatMap((f) => f.item.names.map((name) => ({ ...f, name: norm(name), re: new RegExp(`(^|[^\\p{L}\\p{N}])${norm(name).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])`, "u"), at: name })));
   const find = (text) => {
-    const t = fold(text), found = [];
+    const t = norm(text), found = [];
     for (const f of finders) { const m = f.re.exec(t); if (m) found.push({ ...f, index: m.index + m[1].length }); }
     // một mục địa danh thắng tên nước trùng vị trí (vd. "Phía Nga" so với "Nga")
-    const keep = found.filter((a) => !found.some((b) => b !== a && b.index <= a.index && b.index + fold(b.at).length >= a.index + fold(a.at).length && fold(b.at).length > fold(a.at).length));
+    const keep = found.filter((a) => !found.some((b) => b !== a && b.index <= a.index && b.index + b.name.length >= a.index + a.name.length && b.name.length > a.name.length));
     return [...new Map(keep.map((f) => [`${f.kind}:${f.item.iso ?? f.item.id}`, f])).values()].sort((a, b) => a.index - b.index);
   };
-  for (const el of sug.elements ?? []) {
-    if (/mũi tên|mui ten|\barrow\b/i.test(el) || /mui ten/.test(fold(el))) { unresolved.push({ element: el, reason: "arrow-not-drawn" }); continue; }
+  const pt = (h) => ({ id: h.item.id, label: h.item.label, lon: h.item.lon, lat: h.item.lat });
+  const isCandidate = (part) => /^(\p{Lu}|vùng |khu vực |tỉnh |thành phố )/u.test(part.trim().replace(/^(và|and)\s+/i, ""));
+  for (const raw of sug.elements ?? []) {
+    const el = raw.normalize("NFC");
+    if (DIRECTION_RE.test(el)) { unresolved.push({ element: raw, reason: "direction-not-drawn" }); continue; }
     const hits = find(el);
     const places = hits.filter((h) => h.kind === "place"), countries = hits.filter((h) => h.kind === "country");
-    if (/→/.test(el) && places.length >= 2) { routes.push({ points: places.map((h) => ({ lon: h.item.lon, lat: h.item.lat })) }); }
-    // chỉ nhận địa danh đứng ở phần tiêu đề của mục ("Kyiv: …", "Bình Nhưỡng → Bắc Kinh …") hoặc trước dấu hai chấm; phần mô tả sau đó không sinh điểm
-    const head = el.includes(":") ? el.split(":")[0] : el;
-    const headFold = fold(head);
-    const headPlaces = places.filter((h) => headFold.includes(fold(h.at)));
-    const used = headPlaces.length ? headPlaces : el.includes(":") ? [] : places;
-    for (const h of used) points.set(h.item.id, { id: h.item.id, label: h.item.label, lon: h.item.lon, lat: h.item.lat });
-    for (const h of countries) (h.item.context ? context : highlight).add(h.item.iso);
-    // phần liệt kê nhiều địa danh phân cách dấu phẩy/dấu chấm phẩy sau dấu hai chấm ("Phía Nga: Bryansk (…), Belgorod")
-    if (el.includes(":")) {
-      const tail = el.split(":").slice(1).join(":");
-      for (const part of tail.split(/[,;]/)) { const m = find(part).filter((h) => h.kind === "place" && fold(part).trim().startsWith(fold(h.at))); for (const h of m) points.set(h.item.id, { id: h.item.id, label: h.item.label, lon: h.item.lon, lat: h.item.lat }); }
+    const colon = el.indexOf(":");
+    const head = colon >= 0 ? el.slice(0, colon) : el, tail = colon >= 0 ? el.slice(colon + 1) : "";
+    const headNorm = norm(head);
+    const local = new Map(), missing = [];
+    // địa danh đứng ở phần tiêu đề của mục ("Kyiv: …"); không có dấu hai chấm thì cả mục
+    const headPlaces = places.filter((h) => headNorm.includes(h.name));
+    for (const h of colon >= 0 ? headPlaces : places) local.set(h.item.id, pt(h));
+    // các phần đầu mục không tra được (vd. "Donbas: …") ghi lại
+    for (const part of head.split(/[,;→]|\s+và\s+/)) if (isCandidate(part) && !find(part).length) missing.push(part.trim());
+    // liệt kê địa danh sau dấu hai chấm, phân cách , hoặc ;
+    if (colon >= 0) for (const part of tail.split(/[,;]/)) {
+      const m = find(part).filter((h) => h.kind === "place" && norm(part).trim().startsWith(h.name));
+      for (const h of m) local.set(h.item.id, pt(h));
+      if (!m.length && isCandidate(part) && !find(part).some((h) => norm(part).trim().startsWith(h.name))) missing.push(part.trim());
     }
-    if (!used.length && !countries.length && !places.length) unresolved.push({ element: el, reason: "no-known-place" });
-    else if (!used.length && !countries.some((h) => !h.item.context) && !points.size) unresolved.push({ element: el, reason: "no-point" });
+    // tuyến: mọi chặng nối bằng → đều phải tra được, nếu không thì không vẽ tuyến
+    if (/→/.test(el)) {
+      const text = colon >= 0 && !headPlaces.length ? tail : el;
+      const legs = text.split("→").map((leg) => find(leg).filter((h) => h.kind === "place")[0]);
+      if (legs.length >= 2 && legs.every(Boolean)) { routes.push({ points: legs.map((h) => ({ lon: h.item.lon, lat: h.item.lat })) }); for (const h of legs) local.set(h.item.id, pt(h)); }
+      else { unresolved.push({ element: raw, reason: "route-incomplete", missing: text.split("→").filter((_, i) => !legs[i]).map((x) => x.trim()) }); }
+    }
+    for (const [id, p] of local) points.set(id, p);
+    for (const h of countries) (h.item.context ? context : highlight).add(h.item.iso);
+    const drawsCountry = countries.some((h) => !h.item.context);
+    if (!local.size && !drawsCountry) { if (!unresolved.some((u) => u.element === raw)) unresolved.push({ element: raw, reason: !places.length && !countries.length ? "no-known-place" : "no-point", ...(missing.length ? { missing } : {}) }); }
+    else if (missing.length && !unresolved.some((u) => u.element === raw)) unresolved.push({ element: raw, reason: "partial", missing });
   }
   // nước nêu trong tiêu đề bản đồ cũng được tô (vd. "Biên giới Estonia–Nga" → Estonia)
   for (const h of find(sug.title_vi ?? "")) if (h.kind === "country" && !h.item.context) highlight.add(h.item.iso);
@@ -159,6 +171,7 @@ function labelAnchor(feature, bbox) {
  */
 export function renderMapSvg(spec, { geo, countryLabels = {}, sampleLabel = null, style = MAP_STYLE } = {}) {
   if (!spec?.title) throw new Error("map: thiếu title");
+  sampleLabel = typeof sampleLabel === "string" && sampleLabel.trim() ? sampleLabel : "MẪU"; // giấy phép Natural Earth "chưa kiểm": không tắt được
   const pts = spec.points ?? [], hl = new Set(spec.highlight ?? []);
   const anchorPts = [...pts, ...(spec.routes ?? []).flatMap((r) => r.points)];
   if (!anchorPts.length && !spec.bbox && !hl.size) throw new Error("map: không có điểm nào để vẽ");
@@ -236,12 +249,13 @@ export async function rasterizeSvg(svgFile, pngFile, { ffmpeg = "ffmpeg" } = {})
  * @returns {{ id: string, svg: string, png: string, points: number, routes: number, unresolved: any[], warnings: any[], credit: {license: string, text: string} }}
  */
 export async function renderMap(sug, id, outDir, { geo, gazetteer, ffmpeg, sampleLabel = "MẪU" } = {}) {
-  if (!/^[a-z0-9-]+$/.test(id)) throw new Error(`map: id không hợp lệ "${id}"`);
+  if (!/^[a-z0-9][a-z0-9-]*$/.test(id)) throw new Error(`map: id không hợp lệ "${id}"`);
+  outDir = path.resolve(outDir);
   geo ??= await loadGeo(); gazetteer ??= await loadPlaces();
   const { spec, unresolved } = specFromSuggestion(sug, gazetteer);
   if (!spec.points.length && !spec.routes.length) return { id, svg: null, png: null, points: 0, routes: 0, unresolved, warnings: [{ code: "no_points", at: id, message: "không có địa danh nào khớp bảng địa danh; không vẽ bản đồ" }], credit: null };
   const countryLabels = Object.fromEntries(gazetteer.countries.map((c) => [c.iso, c.label]));
-  const { svg, warnings } = renderMapSvg(spec, { geo, countryLabels, sampleLabel });
+  const { svg, warnings } = renderMapSvg(spec, { geo, countryLabels, sampleLabel }); // nhãn MẪU luôn bật (giấy phép "chưa kiểm")
   await mkdir(outDir, { recursive: true });
   const svgFile = path.join(outDir, `${id}.svg`), pngFile = path.join(outDir, `${id}.png`);
   await writeFile(svgFile, svg);

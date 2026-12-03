@@ -43,8 +43,11 @@ export function cuesToSrt(cues) {
   return cues.map((c, i) => `${i + 1}\n${fmtSrt(c.start)} --> ${fmtSrt(c.end)}\n${c.text}\n`).join("\n");
 }
 
+/** Văn bản an toàn cho dòng Dialogue: bỏ {} (khối override); "\\" được tách khỏi ký tự sau bằng U+200B để libass không hiểu "\\N", "\\h", "\\an8"… là lệnh. */
+export const assText = (t) => String(t).replace(/[{}]/g, "").replace(/\\/g, "\\\u200B");
+
 /** ASS: nhãn phụ đề đặt đáy khung; kích thước theo chiều cao khung. */
 export function cuesToAss(cues, { width = 1920, height = 1080, fontSize = Math.round(height / 20), marginV = Math.round(height / 14), font = "Noto Sans" } = {}) {
   const head = `[Script Info]\nScriptType: v4.00+\nPlayResX: ${width}\nPlayResY: ${height}\nWrapStyle: 0\n\n[V4+ Styles]\nFormat: Name,Fontname,Fontsize,PrimaryColour,SecondaryColour,OutlineColour,BackColour,Bold,Italic,Underline,StrikeOut,ScaleX,ScaleY,Spacing,Angle,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV,Encoding\nStyle: Default,${font},${fontSize},&H00FFFFFF,&H00FFFFFF,&H00101010,&HA0000000,-1,0,0,0,100,100,0,0,3,10,0,2,${Math.round(width / 12)},${Math.round(width / 12)},${marginV},1\n\n[Events]\nFormat: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text\n`;
-  return head + cues.map((c) => `Dialogue: 0,${fmtAss(c.start)},${fmtAss(c.end)},Default,,0,0,0,,${c.text.replace(/[{}]/g, "")}`).join("\n") + "\n";
+  return head + cues.map((c) => `Dialogue: 0,${fmtAss(c.start)},${fmtAss(c.end)},Default,,0,0,0,,${assText(c.text)}`).join("\n") + "\n";
 }

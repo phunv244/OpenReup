@@ -12,7 +12,7 @@ export const SCRIM = 0.84, SCRIM_STRONG = 0.90, DIM = 0.55;
 export const MARGIN_X = 96, MARGIN_Y = 64;
 /** Nhãn loại tư liệu ở dòng gộp (A5-01: ảnh tư liệu phải có nhãn "ẢNH TƯ LIỆU"). */
 export const MEDIA_LABEL = Object.freeze({ image: "ẢNH TƯ LIỆU", video: "VIDEO TƯ LIỆU", graphic: "ĐỒ HỌA MINH HỌA", map: "BẢN ĐỒ MINH HỌA" });
-export const LIMITS = Object.freeze({ subtitleChars: 44, introLineChars: 33, introPageTins: 4, outroSourcesFull: 4, quoteLines: 2, titleLines: 3, titleSizes: [72, 70, 68, 66, 64] });
+export const LIMITS = Object.freeze({ subtitleChars: 44, introLineChars: 38, introTinChars: 70, introLines: 2, introPageTins: 4, outroSourcesMax: 3, quoteLines: 2, titleLines: 3, titleSizes: [72, 70, 68, 66, 64] });
 export const SECONDS = Object.freeze({ title: 4, introPage1: 4, introPage2: 4.5, introTwoPages: 9, outro: 5 });
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -46,8 +46,8 @@ export function clearRatio(boxes) {
 // ───────────────────────── thành phần ─────────────────────────
 
 /** Chip trạng thái ổn định: ô số + KHU VỰC. Cao 74, tại (96, 64). */
-function chip(index, region) {
-  const x = MARGIN_X, y = MARGIN_Y, h = 74, tw = textWidth(upper(region), 48, 700);
+function chip(index, region, dy = 0) {
+  const x = MARGIN_X, y = MARGIN_Y + dy, h = 74, tw = textWidth(upper(region), 48, 700);
   const w = 9 + 56 + 16 + tw + 24;
   const p = panel(x, y, w, h, { r: [16, 16, 16, 16] });
   return { w, h, svg: [p.svg, rectSvg(x + 9, y + 9, 56, 56, COLOR.accent, 12), text(x + 37, mid(y + 9, 56, 40), 40, 700, COLOR.onAccent, index, { anchor: "middle" }), text(x + 81, mid(y, h, 48), 48, 700, COLOR.accent, upper(region))], boxes: [p.box], errors: needText(region, "region") };
@@ -74,7 +74,7 @@ function sourceCard(names, { x, y, size, h, maxW, pad = [20, 28] }) {
  * Dòng gộp: `Cập nhật HH:mm | Ảnh: Tác giả · Giấy phép | NHÃN`. Một dòng ở y 952; credit quá dài thì hai dòng (đỉnh 882), không giảm cỡ, không cắt.
  * @returns {{ svg: string[], boxes: object[], errors: object[], top: number, lift: number, twoLine: boolean }}
  */
-function combinedLine({ time, creditText, label }) {
+function combinedLine({ time, creditText, label }, up = 0) {
   const errors = [];
   if (!/^\d{2}:\d{2}$/.test(String(time ?? ""))) errors.push(err("E_TIME", "time", `giờ phải dạng HH:mm, nhận "${time}"`));
   const t = `Cập nhật ${time}`, tw = textWidth(t, 48, 400), cw = textWidth(creditText, 48, 400), pw = textWidth(label, 48, 800) + 40;
@@ -82,20 +82,19 @@ function combinedLine({ time, creditText, label }) {
   const one = 18 + tw + 16 + 4 + 16 + cw + 16 + pw + 8;
   const pill = (px, py) => [rectSvg(px, py, pw, 48, COLOR.accent, 24), text(px + pw / 2, mid(py, 48, 48), 48, 800, COLOR.onAccent, label, { anchor: "middle" })];
   if (one <= maxW) {
-    const y = 952, p = panel(x, y, one, 64);
+    const y = 952 - up, p = panel(x, y, one, 64);
     const cx = x + 18 + tw + 16;
-    return { svg: [p.svg, text(x + 18, mid(y, 64, 48), 48, 400, COLOR.white, t), rectSvg(cx, y + 14, 4, 36, "#FFFFFF59"), text(cx + 4 + 16, mid(y, 64, 48), 48, 400, COLOR.white, creditText), ...pill(cx + 4 + 16 + cw + 16, y + 8)], boxes: [p.box], errors, top: y, lift: 0, twoLine: false };
+    return { svg: [p.svg, text(x + 18, mid(y, 64, 48), 48, 400, COLOR.white, t), rectSvg(cx, y + 14, 4, 36, "#FFFFFF59"), text(cx + 4 + 16, mid(y, 64, 48), 48, 400, COLOR.white, creditText), ...pill(cx + 4 + 16 + cw + 16, y + 8)], boxes: [p.box], errors, top: y, lift: up, twoLine: false };
   }
   const line2 = 18 + tw + 16 + pw + 8, w = Math.max(18 + cw + 18, line2);
   if (w > maxW) errors.push(err("E_CREDIT_LONG", "credit", `credit "${creditText}" rộng ${Math.round(18 + cw + 18)} px, quá ${maxW} px kể cả khi xuống 2 dòng; rút gọn tên tác giả`));
-  const y = 882, p = panel(x, y, w, 134);
-  return { svg: [p.svg, text(x + 18, mid(y, 67, 48), 48, 400, COLOR.white, creditText), text(x + 18, mid(y + 67, 67, 48), 48, 400, COLOR.white, t), ...pill(x + 18 + tw + 16, y + 67 + 9)], boxes: [p.box], errors, top: y, lift: 70, twoLine: true };
+  const y = 882 - up, p = panel(x, y, w, 134);
+  return { svg: [p.svg, text(x + 18, mid(y, 67, 48), 48, 400, COLOR.white, creditText), text(x + 18, mid(y + 67, 67, 48), 48, 400, COLOR.white, t), ...pill(x + 18 + tw + 16, y + 67 + 9)], boxes: [p.box], errors, top: y, lift: 70 + up, twoLine: true };
 }
 
-/** Phụ đề một dòng ≤ 44 ký tự, đáy y 831 (dời lên `lift` px khi dòng gộp hai dòng). */
+/** Phụ đề một dòng ≤ 1556 px, đáy y 831 (dời lên `lift` px khi dòng gộp hai dòng). */
 function subtitle(textIn, lift = 0) {
   const s = String(textIn).trim(), errors = [];
-  if ([...s].length > LIMITS.subtitleChars) errors.push(err("E_SUBTITLE_LONG", "subtitle", `phụ đề ${[...s].length} ký tự, quá ${LIMITS.subtitleChars}`));
   const w = textWidth(s, 64, 600) + 56;
   if (w > 1556) errors.push(err("E_SUBTITLE_LONG", "subtitle", `phụ đề rộng ${Math.round(w)} px, quá 1556 px`));
   const x = (W - w) / 2, y = 831 - lift - 107, p = panel(x, y, w, 107);
@@ -103,8 +102,8 @@ function subtitle(textIn, lift = 0) {
 }
 
 /** Thẻ tiêu đề (4 s đầu mỗi tin): ô số + KHU VỰC + tiêu đề ≤ 3 dòng, 72 → 64 px. Không cắt "…". */
-function titleCard(index, region, title) {
-  const x = MARGIN_X, y = MARGIN_Y, maxW = 1180, padX = 28, innerW = maxW - 2 * padX, errors = [];
+function titleCard(index, region, title, dy = 0) {
+  const x = MARGIN_X, y = MARGIN_Y + dy, maxW = 1180, padX = 28, innerW = maxW - 2 * padX, errors = [];
   let size = LIMITS.titleSizes[0], lines = [];
   for (const sz of LIMITS.titleSizes) { size = sz; const r = wrapLines(title, sz, 800, innerW); lines = r.lines; if (lines.length <= LIMITS.titleLines && !r.overflow) break; }
   const over = lines.length > LIMITS.titleLines || wrapLines(title, size, 800, innerW).overflow;
@@ -120,15 +119,26 @@ function titleCard(index, region, title) {
 // ───────────────────────── lớp phủ cho cảnh có ảnh/video ─────────────────────────
 
 const result = (parts, boxes, errors, warnings = [], bg = "none", extra = "") => ({ svg: wrap(parts.flat(), bg, extra), boxes, clearRatio: clearRatio(boxes), errors, warnings });
-const common = ({ sources = [], time, creditText, label }) => ({ line: combinedLine({ time, creditText, label }), names: sources });
+/** Cảnh bản đồ: ảnh PNG đã có thanh tiêu đề (đáy y 140) và thanh credit (đỉnh y 1008); `inset` dời chip/thẻ nguồn xuống dưới thanh trên và dòng gộp lên trên thanh dưới. */
+export const MAP_INSET = Object.freeze({ top: 140 + 16 - MARGIN_Y, bottom: 16 });
+/**
+ * Cảnh bản đồ: thanh credit nướng sẵn trong PNG đã có "Nền: Natural Earth…" và huy hiệu "BẢN ĐỒ MINH HỌA" ở thanh trên, nên lớp phủ chỉ thêm "Cập nhật HH:mm" ở bên phải thanh credit
+ * (không dựng khung credit 2 dòng/huy hiệu trùng). Phụ đề một dòng nằm y 880–987 (lift âm), phía dưới vùng nhãn bản đồ (y 240–870).
+ */
+function mapUpdateLine(time) {
+  const errors = [];
+  if (!/^\d{2}:\d{2}$/.test(String(time ?? ""))) errors.push(err("E_TIME", "time", `giờ phải dạng HH:mm, nhận "${time}"`));
+  return { svg: [text(W - 48, 1008 + 36 + 32 * 0.35, 32, 400, COLOR.white, `Cập nhật ${time}`, { anchor: "end" })], boxes: [], errors, top: 1008, lift: -156, twoLine: false };
+}
+const common = ({ sources = [], time, creditText, label, inset }) => ({ line: inset ? mapUpdateLine(time) : combinedLine({ time, creditText, label }), names: sources });
 
 /**
  * Trạng thái ổn định: chip + thẻ nguồn (hàng trên, cỡ 56) + phụ đề + dòng gộp.
  * @param {{ index: number|string, region: string, sources: string[], time: string, creditText: string, label: string, subtitle?: string }} o
  */
 export function steadyLayer(o) {
-  const { line } = common(o), c = chip(o.index, o.region);
-  const src = sourceCard(o.sources, { x: MARGIN_X + c.w + 16, y: MARGIN_Y, size: 56, h: 74, maxW: W - 2 * MARGIN_X - c.w - 16 });
+  const { line } = common(o), dy = o.inset?.top ?? 0, c = chip(o.index, o.region, dy);
+  const src = sourceCard(o.sources, { x: MARGIN_X + c.w + 16, y: MARGIN_Y + dy, size: 56, h: 74, maxW: W - 2 * MARGIN_X - c.w - 16 });
   const parts = [c.svg, src.svg, line.svg], boxes = [...c.boxes, ...src.boxes, ...line.boxes], errors = [...line.errors, ...c.errors, ...src.errors];
   if (o.subtitle) { const s = subtitle(o.subtitle, line.lift); parts.push(s.svg); boxes.push(...s.boxes); errors.push(...s.errors); }
   return result(parts, boxes, errors);
@@ -136,8 +146,8 @@ export function steadyLayer(o) {
 
 /** 4 s đầu mỗi tin: thẻ tiêu đề, thẻ nguồn ở y 865 (cỡ 60), dòng gộp; phụ đề tắt. */
 export function titleLayer(o) {
-  const { line } = common(o), t = titleCard(o.index, o.region, String(o.title ?? ""));
-  const src = sourceCard(o.sources, { x: MARGIN_X, y: 865 - line.lift, size: 60, h: 87, maxW: 1200, pad: [24, 28] });
+  const { line } = common(o), t = titleCard(o.index, o.region, String(o.title ?? ""), o.inset?.top ?? 0);
+  const src = sourceCard(o.sources, { x: MARGIN_X, y: 865 - Math.max(0, line.lift), size: 60, h: 87, maxW: 1200, pad: [24, 28] });
   return result([t.svg, src.svg, line.svg], [...t.boxes, ...src.boxes, ...line.boxes], [...needText(o.title, "title"), ...needText(o.region, "region"), ...t.errors, ...src.errors, ...line.errors]);
 }
 
@@ -146,8 +156,8 @@ export function titleLayer(o) {
  * Dài hơn 2 dòng → lỗi E_QUOTE_LONG: chia hai cảnh trích hoặc rút gọn, không cắt "…".
  */
 export function quoteLayer(o) {
-  const { line } = common(o), c = chip(o.index, o.region);
-  const src = sourceCard(o.sources, { x: MARGIN_X + c.w + 16, y: MARGIN_Y, size: 56, h: 74, maxW: W - 2 * MARGIN_X - c.w - 16 });
+  const { line } = common(o), dy = o.inset?.top ?? 0, c = chip(o.index, o.region, dy);
+  const src = sourceCard(o.sources, { x: MARGIN_X + c.w + 16, y: MARGIN_Y + dy, size: 56, h: 74, maxW: W - 2 * MARGIN_X - c.w - 16 });
   const errors = [...needText(o.quote, "quote"), ...needText(o.speaker, "speaker"), ...needText(o.quoteSource, "quoteSource"), ...line.errors, ...c.errors, ...src.errors];
   const q = `“${String(o.quote).trim()}”`, padL = 36, padR = 32, innerW = 1400 - padL - padR;
   const { lines, overflow } = wrapLines(q, 56, 600, innerW);
@@ -190,39 +200,68 @@ export function paginateIntro(n) {
 }
 
 /**
- * Thẻ mở đầu liệt kê. `titles`: tiêu đề rút gọn từng tin (≤ 33 ký tự, một dòng). Ảnh nền làm tối phẳng .55; `credit` (nếu có ảnh nền) giữ dòng gộp.
+ * Thẻ mở đầu liệt kê. `titles`: tiêu đề rút gọn từng tin (≤ ~70 ký tự, ≤ 2 dòng 48/700). Ảnh nền làm tối phẳng .55; `credit` (nếu có ảnh nền) giữ dòng gộp.
  * @param {{ titles: string[], date: string, credit?: { time: string, creditText: string, label: string } }} o   date dạng "03/12/2026"
  * @returns {{ pages: { svg: string, seconds: number, from: number, to: number }[], seconds: number, errors: object[] }}
  */
+/** Ngắt dòng cân bằng: giữ số dòng của cách ngắt tham lam nhưng thu hẹp bề rộng tới mức nhỏ nhất còn giữ được số dòng đó (không để dòng cuối chỉ một từ lẻ). */
+function balancedWrap(text, size, weight, maxW) {
+  const base = wrapLines(text, size, weight, maxW);
+  if (base.overflow || base.lines.length < 2) return base;
+  let best = base, lo = maxW / 2, hi = maxW;
+  for (let i = 0; i < 12; i++) {
+    const mid = (lo + hi) / 2, r = wrapLines(text, size, weight, mid);
+    if (!r.overflow && r.lines.length === base.lines.length) { best = r; hi = mid; } else lo = mid;
+  }
+  return best;
+}
+
 export function introCards({ titles, date, credit }) {
+  if (!Array.isArray(titles) || !titles.length) return { pages: [], seconds: 0, errors: [err("E_FIELD", "titles", "thiếu titles: thẻ mở đầu cần ít nhất một tiêu đề")] };
   const errors = [], pagesSpec = paginateIntro(titles.length), many = pagesSpec.length > 1;
+  // Designer chốt: mỗi tin tối đa 2 dòng, chữ 48/700, ≈38 ký tự/dòng, ≤ ≈70 ký tự/tin; dài hơn thì báo lỗi, không cắt chữ.
+  const textX = 32 + 56 + 16, textW = 1300 - textX - 32, wrapped = titles.map((t) => (String(t ?? "").trim() ? balancedWrap(String(t).trim(), 48, 700, textW) : { lines: [], overflow: false }));
   titles.forEach((t, i) => {
     if (!String(t ?? "").trim()) { errors.push(err("E_FIELD", `titles[${i}]`, `thiếu titles[${i}]: tiêu đề mở đầu không được rỗng`)); return; }
-    const n = [...t].length;
-    if (n > LIMITS.introLineChars) errors.push(err("E_INTRO_LINE_LONG", `titles[${i}]`, `tiêu đề mở đầu ${n} ký tự, quá ${LIMITS.introLineChars}; rút gọn`));
-    else if (textWidth(t, 56, 700) > 1300 - 64 - 56 - 16) errors.push(err("E_INTRO_LINE_LONG", `titles[${i}]`, `tiêu đề mở đầu rộng ${Math.round(textWidth(t, 56, 700))} px, không vừa một dòng`));
+    const n = [...String(t).trim()].length;
+    if (n > LIMITS.introTinChars) errors.push(err("E_INTRO_LINE_LONG", `titles[${i}]`, `tiêu đề mở đầu ${n} ký tự, quá ${LIMITS.introTinChars}; rút gọn`));
+    else if (wrapped[i].overflow) errors.push(err("E_INTRO_LINE_LONG", `titles[${i}]`, `tiêu đề mở đầu có từ rộng hơn một dòng (${textW} px ở 48/700); đổi từ hoặc rút gọn`));
+    else if (wrapped[i].lines.length > LIMITS.introLines) errors.push(err("E_INTRO_LINE_LONG", `titles[${i}]`, `tiêu đề mở đầu xuống ${wrapped[i].lines.length} dòng, quá ${LIMITS.introLines} dòng ở 48/700; rút gọn`));
   });
+  const ROW = 132, HEAD = 116;
   const pages = pagesSpec.map((pg, pi) => {
-    const rows = pg.to - pg.from, h = many ? 434 : 146 + rows * 72, x = MARGIN_X, y = MARGIN_Y, w = 1300;
+    const rows = pg.to - pg.from, h = HEAD + (pg.more ? rows + 1 : many ? 4 : rows) * ROW, x = MARGIN_X, y = MARGIN_Y, w = 1300;
     const p = panel(x, y, w, h, { alpha: SCRIM_STRONG, r: [16, 16, 16, 16] });
     const indic = many ? `${date} · ${pi + 1}/${pagesSpec.length}` : date;
     const parts = [p.svg, text(x + 32, y + 24 + 44, 48, 800, COLOR.accent, "BẢN TIN CHÍNH TRỊ", { tracking: 0.12 }), text(x + w - 32, y + 24 + 44, 48, 400, COLOR.muted, indic, { anchor: "end" }), rectSvg(x + 32, y + 92, w - 64, 4, COLOR.accent)];
     for (let i = pg.from; i < pg.to; i++) {
-      const ry = y + 118 + (i - pg.from) * 72;
-      parts.push(rectSvg(x + 32, ry + 8, 56, 56, COLOR.accent, 12), text(x + 60, mid(ry + 8, 56, 40), 40, 700, COLOR.onAccent, i + 1, { anchor: "middle" }), text(x + 32 + 56 + 16, mid(ry, 72, 56), 56, 700, COLOR.white, titles[i]));
+      const ry = y + HEAD + (i - pg.from) * ROW, lines = wrapped[i].lines.length ? wrapped[i].lines : [String(titles[i] ?? "")], lh = 60;
+      const top = ry + (ROW - lines.length * lh) / 2;
+      parts.push(rectSvg(x + 32, ry + (ROW - 56) / 2, 56, 56, COLOR.accent, 12), text(x + 60, mid(ry + (ROW - 56) / 2, 56, 40), 40, 700, COLOR.onAccent, i + 1, { anchor: "middle" }));
+      lines.forEach((ln, k) => parts.push(text(x + textX, mid(top + k * lh, lh, 48), 48, 700, COLOR.white, ln)));
     }
-    if (pg.more) parts.push(text(x + 32 + 56 + 16, y + 118 + rows * 72 + 44, 48, 400, COLOR.muted, `và ${pg.more} tin khác`));
+    if (pg.more) parts.push(text(x + textX, mid(y + HEAD + rows * ROW, ROW, 48), 48, 400, COLOR.muted, `và ${pg.more} tin khác`));
     const boxes = [p.box];
     if (credit) { const l = combinedLine(credit); parts.push(l.svg); boxes.push(...l.boxes); errors.push(...l.errors); }
-    return { svg: wrap(parts.flat(), "dim"), seconds: many ? SECONDS.introPage2 : SECONDS.introPage1, from: pg.from, to: pg.to, boxes };
+    return { svg: wrap(parts.flat(), "dim"), seconds: many ? SECONDS.introPage2 : SECONDS.introPage1, from: pg.from, to: pg.to, boxes, height: h };
   });
   return { pages, seconds: pages.reduce((a, p) => a + p.seconds, 0), errors };
 }
 
-/** Nguồn ở thẻ kết: ≤ 4 tên đầy đủ; từ nguồn thứ 5 giữ 3 tên đầu + " +N". */
-export function outroSources(names) {
-  const list = names.filter(Boolean);
-  return list.length <= LIMITS.outroSourcesFull ? list.join(" · ") : `${list.slice(0, 3).join(" · ")} +${list.length - 3}`;
+/** Xếp nguồn cho thẻ kết: theo số tin của mỗi nguồn trong bản tin (nhiều trước), bằng nhau thì theo thứ tự chữ cái. `perTopic`: mảng danh sách nguồn của từng tin. */
+export function rankOutlets(perTopic) {
+  const count = new Map();
+  for (const outlets of perTopic) for (const o of new Set((outlets ?? []).map((x) => String(x ?? "").trim()).filter(Boolean))) count.set(o, (count.get(o) ?? 0) + 1);
+  return [...count].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "vi")).map(([name]) => name);
+}
+
+/** Nguồn ở thẻ kết (danh sách đã xếp hạng): tối đa 3 tên, còn nguồn khác thì thêm " +N"; dòng rộng hơn `maxW` px thì bỏ bớt tên từ cuối và tăng N. */
+export function outroSources(names, { maxW = 1320, prefix = "Tổng hợp từ: " } = {}) {
+  const all = [...new Set(names.map((n) => String(n ?? "").trim()).filter(Boolean))];
+  let k = Math.min(all.length, LIMITS.outroSourcesMax);
+  const make = (n) => all.slice(0, n).join(" · ") + (all.length > n ? ` +${all.length - n}` : "");
+  while (k > 1 && textWidth(prefix + make(k), 48, 400) > maxW) k--;
+  return make(k);
 }
 
 /** Thẻ kết 5 s: ≤ 4 nguồn đầy đủ (hoặc 3 + "+N"), chữ nhỏ nhất 48 px, nền làm tối .55, dòng gộp credit nếu có ảnh nền. */

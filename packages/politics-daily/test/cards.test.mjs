@@ -11,6 +11,16 @@ import { rebalanceBlock } from "../src/news/to-scenes.mjs";
 const base = { index: 1, region: "Ukraine", sources: ["Reuters", "BBC News", "Al Jazeera", "VnExpress"], time: "14:05", creditText: "Ảnh: Sergey Galyonkin · CC BY-SA 2.0", label: C.MEDIA_LABEL.image };
 const codes = (r) => r.errors.map((e) => e.code);
 
+test("thẻ kết: xếp nguồn theo số tin rồi chữ cái; dòng > 1320 px thì bỏ bớt tên và tăng +N", () => {
+  assert.deepEqual(C.rankOutlets([["BBC", "AP"], ["AP", "TASS"], ["Reuters", "BBC"], ["AP", "AP"]]), ["AP", "BBC", "Reuters", "TASS"]);
+  const long = ["Báo Điện Tử Quốc Gia Một", "Báo Điện Tử Quốc Gia Hai", "Báo Điện Tử Quốc Gia Ba", "X"];
+  const out = C.outroSources(long);
+  assert.match(out, / \+\d$/);
+  assert.ok(textWidth(`Tổng hợp từ: ${out}`, 48, 400) <= 1320);
+  assert.ok(out.split(" · ").length < 3);
+  assert.equal(C.outroCard({ sources: C.rankOutlets([["A", "B"], ["B"]]) }).errors.length, 0);
+});
+
 test("text-metrics: đo theo bảng Noto Sans, NFD = NFC, từ quá dài báo overflow", () => {
   assert.ok(textWidth("Hết bản tin", 96, 800) > textWidth("Hết bản tin", 48, 800));
   assert.equal(textWidth("Việt".normalize("NFD"), 48), textWidth("Việt".normalize("NFC"), 48));
@@ -47,7 +57,7 @@ test("tiêu đề quá dài → E_TITLE_LONG, không cắt '…'", () => {
   assert.ok(!/…/.test(r.svg));
 });
 
-test("phụ đề > 44 ký tự → E_SUBTITLE_LONG", () => {
+test("phụ đề rộng hơn 1556 px → E_SUBTITLE_LONG", () => {
   assert.ok(codes(C.steadyLayer({ ...base, subtitle: "Câu phụ đề này dài quá bốn mươi bốn ký tự chắc chắn luôn" })).includes("E_SUBTITLE_LONG"));
 });
 
@@ -90,22 +100,40 @@ test("mở đầu: chia trang 5→3+2, 8→4+4, 10→4+3(+3 tin khác); thời l
   assert.equal(C.introCards({ titles: titles.slice(0, 4), date: "03/12/2026" }).seconds, 4);
 });
 
-test("mở đầu: dòng tin > 33 ký tự → E_INTRO_LINE_LONG; có ảnh nền thì giữ dòng gộp credit", () => {
-  const r = C.introCards({ titles: ["Tiêu đề này dài hơn ba mươi ba ký tự rồi đó"], date: "03/12/2026", credit: { time: "14:05", creditText: "Ảnh: A · CC0", label: C.MEDIA_LABEL.image } });
-  assert.ok(codes(r).includes("E_INTRO_LINE_LONG"));
-  assert.match(r.pages[0].svg, /ẢNH TƯ LIỆU/);
-  assert.match(r.pages[0].svg, /fill-opacity="0.55"/);
+test("mở đầu (Designer chốt): mỗi tin ≤ 2 dòng 48/700, ≤ 70 ký tự; 4 tin/trang, hàng 132 px, thẻ 644 px", () => {
+  const titles = ["Nga tấn công Ukraine bằng UAV và tên lửa, hạ tầng năng lượng bị đánh", "Triều Tiên: ông Kim Jong Un thăm Trung Quốc", "Ba Lan báo động an ninh biên giới Baltic", "NATO họp bàn nguy cơ lan rộng", "Iran dọa đánh hạ tầng năng lượng", "Hòa đàm Nga–Ukraine", "Israel: liên minh mới", "Ngắn"];
+  assert.ok(titles.every((t) => [...t].length <= 70));
+  const r = C.introCards({ titles, date: "03/12/2026" });
+  assert.deepEqual(r.errors, [], JSON.stringify(r.errors));
+  assert.equal(r.pages.length, 2);
+  assert.ok(r.pages.every((p) => p.height === 644 && p.seconds === 4.5) && r.seconds === 9);
+  const lines = (svg) => [...svg.matchAll(/font-size="48" font-weight="700" fill="#FFFFFF"[^>]*>([^<]+)</g)].map((m) => m[1]);
+  for (const pg of r.pages) for (const ln of lines(pg.svg)) assert.ok(textWidth(ln, 48, 700) <= 1164, ln);
+  assert.ok(lines(r.pages[0].svg).length > 4, "tin dài xuống 2 dòng");
+  // một trang ≤ 4 tin: thẻ co theo số hàng 132
+  assert.equal(C.introCards({ titles: titles.slice(0, 3), date: "03/12/2026" }).pages[0].height, 116 + 3 * 132);
+});
+
+test("mở đầu: > 70 ký tự hoặc > 2 dòng → E_INTRO_LINE_LONG (không cắt chữ); có ảnh nền thì giữ dòng gộp credit", () => {
+  const credit = { time: "14:05", creditText: "Ảnh: A · CC0", label: C.MEDIA_LABEL.image };
+  const long = C.introCards({ titles: ["Tiêu đề này dài hơn bảy mươi ký tự nên bị từ chối vì quá giới hạn của Designer chốt"], date: "03/12/2026", credit });
+  assert.ok(codes(long).includes("E_INTRO_LINE_LONG"));
+  assert.match(long.pages[0].svg, /ẢNH TƯ LIỆU/);
+  assert.match(long.pages[0].svg, /fill-opacity="0.55"/);
+  const wide = C.introCards({ titles: ["WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW"], date: "03/12/2026" });
+  assert.ok(codes(wide).includes("E_INTRO_LINE_LONG"), "69 ký tự nhưng xuống 3 dòng ở 48/700");
 });
 
 test("thẻ kết: ≤ 4 nguồn đủ tên, từ 5 nguồn thì 3 tên + +N; chữ nhỏ nhất 48 px; 5 s", () => {
-  assert.equal(C.outroSources(["A", "B", "C", "D"]), "A · B · C · D");
+  assert.equal(C.outroSources(["A", "B", "C"]), "A · B · C");
+  assert.equal(C.outroSources(["A", "B", "C", "D"]), "A · B · C +1");
   assert.equal(C.outroSources(["BBC News", "Al Jazeera", "VnExpress", "Reuters", "AP", "TASS", "Kyodo"]), "BBC News · Al Jazeera · VnExpress +4");
   const r = C.outroCard({ sources: ["BBC News", "Al Jazeera", "VnExpress", "Reuters"] });
   assert.deepEqual(r.errors, []);
   assert.equal(r.seconds, 5);
   const sizes = [...r.svg.matchAll(/font-size="(\d+)"/g)].map((m) => +m[1]);
   assert.ok(Math.min(...sizes) >= 48, sizes.join());
-  const bad = C.outroCard({ sources: ["Một tên nguồn rất dài dòng văn tự", "Một tên nguồn khác cũng rất dài dòng", "Nguồn thứ ba cũng dài"] });
+  const bad = C.outroCard({ sources: ["Một tên nguồn rất dài dòng văn tự không thể vừa một dòng chữ bốn mươi tám pixel được đâu"] });
   assert.ok(codes(bad).includes("E_OUTRO_LONG"));
 });
 
@@ -167,4 +195,15 @@ test("trường thiếu trả mã lỗi, không ném TypeError: sources undefine
   assert.ok(codes(C.outroCard({ sources: [] })).includes("E_SOURCE_MISSING"));
   assert.ok(codes(C.outroCard({ sources: undefined })).includes("E_SOURCE_MISSING"));
   assert.ok(codes(C.introCards({ titles: ["Tin một", "  "], date: "03/12/2026" })).includes("E_FIELD"));
+});
+
+test("thẻ mở đầu: ngắt dòng cân bằng (không dòng cuối một từ), titles rỗng báo lỗi, thông báo đúng", () => {
+  const t = "Mỹ và Ukraine họp khẩn về kế hoạch hòa bình mới tại Geneva";
+  const r = C.introCards({ titles: [t], date: "03/12/2026" });
+  assert.deepEqual(r.errors, []);
+  const lines = [...r.pages[0].svg.matchAll(/>([^<>]+)<\/text>/g)].map((m) => m[1]).filter((x) => t.includes(x.trim()) && x.trim().length > 3);
+  if (lines.length >= 2) assert.ok(lines.at(-1).trim().split(/\s+/).length >= 2, `dòng cuối: ${lines.at(-1)}`);
+  assert.equal(C.introCards({ titles: [], date: "03/12/2026" }).errors[0].code, "E_FIELD");
+  const w = C.introCards({ titles: ["Siêu" + "a".repeat(80)], date: "03/12/2026" }).errors[0];
+  assert.equal(w.code, "E_INTRO_LINE_LONG");
 });

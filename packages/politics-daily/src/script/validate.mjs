@@ -31,14 +31,39 @@ export function findCopied(text, corpusSet, n = NGRAM) {
 
 export const QUOTE_MAX_WORDS = 15;
 
+/** Từ thông dụng/địa danh không đủ để nhận ra người nói (vd. "Bộ Quốc phòng Nga" → "nga", "Tập Cận Bình" → "bình" ≈ "Bình Nhưỡng"). */
+const COMMON_NAME_WORDS = new Set(["nga", "mỹ", "anh", "pháp", "đức", "ý", "úc", "bình", "tập", "trung", "quốc", "nam", "bắc", "đông", "tây",
+  "lê", "hoàng", "hà", "an", "minh", "long", "thanh", "hải", "hòa", "hợp", "ukraine", "iran", "israel", "nato", "kyiv", "moskva", "liên"]);
+const ORG_NAME = /^(bộ|trụ sở|cơ quan|ủy ban|hội đồng|chính phủ|quốc hội|phủ|tòa|đảng|quân đội|lực lượng|ngân hàng|liên|tổ chức|nato|kapo|cụm|bộ tư lệnh)(\s|$)/iu;
+/** Tên có dấu tiếng Việt (vd. "Tập Cận Bình"): chỉ nhận họ tên đầy đủ hoặc cặp từ liền nhau, không nhận một từ lẻ. */
+const VN_SCRIPT = /[ạảãàáâậầấẩẫăắằặẳẵéèẻẽẹêếềểễệíìỉĩịóòỏõọôốồổỗộơớờởỡợúùủũụưứừửữựýỳỷỹỵđ]/iu;
+
+/** Các cách gọi người nói: họ tên đầy đủ; tên Latin thì thêm từng từ ≥2 ký tự không thông dụng; tên tiếng Việt thì thêm cặp từ liền. Tổ chức → rỗng. */
+function speakerAliases(q) {
+  const name = String(q.speaker ?? ""), role = String(q.role ?? "");
+  if (!name.trim() || ORG_NAME.test(name.trim()) || /^cơ quan/iu.test(role.trim())) return [];
+  const t = tokenize(name);
+  if (t.length === 0) return [];
+  const out = [t];
+  if (VN_SCRIPT.test(name)) { if (t.length > 2) for (let i = 0; i + 2 <= t.length; i++) out.push(t.slice(i, i + 2)); }
+  else for (const w of t) if (w.length >= 2 && !COMMON_NAME_WORDS.has(w)) out.push([w]);
+  return out;
+}
+
+const hasSeq = (hay, needle) => { for (let i = 0; i + needle.length <= hay.length; i++) if (needle.every((w, k) => hay[i + k] === w)) return true; return false; };
+
 /**
  * Quét lời đọc NỐI LIỀN của một nhóm câu (cả tin) tìm chuỗi n từ trùng `corpusSet`; không xét riêng từng câu nên chuỗi
- * bị ngắt giữa hai câu vẫn bị bắt. Trích dẫn trực tiếp được miễn khi: nằm trong ngoặc kép, ≤ QUOTE_MAX_WORDS từ, và có tên
- * người nói (họ cuối của một `speakers`) trong 12 từ liền trước/sau, và phần lớn chuỗi (≥ n−3 từ) nằm trong ngoặc.
+ * bị ngắt giữa hai câu vẫn bị bắt. Trích dẫn trực tiếp chỉ được miễn khi cả ba điều kiện cùng đúng:
+ *  1. đoạn trong ngoặc kép ≤ QUOTE_MAX_WORDS từ và nằm NGUYÊN VĂN (sau chuẩn hóa, liền mạch) trong `text_vi` của một mục `quotes`;
+ *  2. người nói của chính mục đó (họ tên đầy đủ, hoặc tên riêng không thông dụng; tổ chức không tính) xuất hiện trong 12 từ liền trước/sau;
+ *  3. phần lớn chuỗi trùng (≥ n−3 từ) nằm trong ngoặc.
  * @param {string[]} texts  lời đọc từng câu theo thứ tự
+ * @param {Set<string>} corpusSet
+ * @param {{ quotes?: {speaker: string, role?: string, text_vi: string}[], n?: number }} [opts]
  * @returns {{ hits: {gram: string, segs: number[]}[], exempt: {quote: string, words: number, speaker: string, segs: number[]}[] }}
  */
-export function scanCopied(texts, corpusSet, { speakers = [], n = NGRAM } = {}) {
+export function scanCopied(texts, corpusSet, { quotes: briefQuotes = [], n = NGRAM } = {}) {
   const tok = [], quotes = [];
   let open = null;
   texts.forEach((text, seg) => {
@@ -49,13 +74,15 @@ export function scanCopied(texts, corpusSet, { speakers = [], n = NGRAM } = {}) 
       else tok.push({ w: t, seg, q: -1 });
     }
   });
-  const lastNames = speakers.map((sp) => ({ sp, last: tokenize(sp).at(-1) })).filter((x) => x.last && x.last.length >= 3);
+  const known = briefQuotes.map((bq) => ({ speaker: bq.speaker, words: tokenize(bq.text_vi ?? ""), aliases: speakerAliases(bq) })).filter((k) => k.aliases.length);
   quotes.forEach((q, qi) => {
     for (let i = q.from; i < q.to; i++) tok[i].q = qi;
     q.words = q.to - q.from;
-    const near = new Set([...tok.slice(Math.max(0, q.from - 12), q.from), ...tok.slice(q.to, q.to + 12)].map((x) => x.w));
-    q.speaker = lastNames.find((x) => near.has(x.last))?.sp ?? "";
-    q.ok = q.words > 0 && q.words <= QUOTE_MAX_WORDS && !!q.speaker;
+    const inside = tok.slice(q.from, q.to).map((x) => x.w);
+    const near = [...tok.slice(Math.max(0, q.from - 12), q.from), ...tok.slice(q.to, q.to + 12)].map((x) => x.w);
+    const owner = q.words > 0 && q.words <= QUOTE_MAX_WORDS ? known.find((k) => hasSeq(k.words, inside) && k.aliases.some((a) => hasSeq(near, a))) : null;
+    q.speaker = owner?.speaker ?? "";
+    q.ok = !!owner;
   });
   const hits = [], exemptQ = new Map();
   for (let i = 0; i + n <= tok.length; i++) {
@@ -71,8 +98,8 @@ export function scanCopied(texts, corpusSet, { speakers = [], n = NGRAM } = {}) 
   return { hits, exempt };
 }
 
-/** Tên người nói của các trích dẫn trong brief (dùng cho scanCopied). */
-export const speakersOf = (topic) => (topic?.quotes ?? []).map((q) => q.speaker).filter(Boolean);
+/** Các trích dẫn của tin trong brief (speaker, role, text_vi), dùng cho scanCopied. */
+export const quotesOf = (topic) => (topic?.quotes ?? []).filter((q) => q?.speaker && q?.text_vi);
 
 /** Văn bản nguồn để so trùng: tiêu đề mọi nguồn trong brief (+ văn bản thô nếu có). */
 export const briefCorpus = (brief, extra = []) => [...brief.topics.flatMap((t) => t.sources.map((s) => s.title)), ...extra];
@@ -214,8 +241,13 @@ export function validateScript(script, opts = {}) {
   if (corpus) {
     const groups = new Map();
     for (const s of script.segments) if (isObj(s) && typeof s.text === "string") { const k = s.topic_id ?? s.section; (groups.get(k) ?? groups.set(k, []).get(k)).push(s); }
+    // chữ trên lớp phủ (overlay.lines) cũng là chữ người xem đọc: kiểm riêng từng dòng
+    script.segments.forEach((sg, i) => (isObj(sg) && Array.isArray(sg.overlay?.lines) ? sg.overlay.lines : []).forEach((line, j) => {
+      const { hits } = scanCopied([String(line)], corpus);
+      if (hits.length) err("dup8", `$.segments[${i}].overlay.lines[${j}]`, `dòng chữ trên hình trùng chuỗi ${NGRAM} từ với tiêu đề nguồn: "${hits[0].gram}"`);
+    }));
     for (const [key, segs] of groups) {
-      const { hits, exempt } = scanCopied(segs.map((s) => s.text), corpus, { speakers: speakersOf(briefTopics.get(key)) });
+      const { hits, exempt } = scanCopied(segs.map((s) => s.text), corpus, { quotes: quotesOf(briefTopics.get(key)) });
       hits.forEach((h) => err("dup8", `${segs[h.segs[0]].id}`, `trùng chuỗi ${NGRAM} từ với tiêu đề nguồn: "${h.gram}"`));
       exempt.forEach((x) => quoteExempt.push({ topic: key, segs: x.segs.map((i) => segs[i].id), quote: x.quote, words: x.words, speaker: x.speaker }));
     }

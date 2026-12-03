@@ -4,7 +4,7 @@
  */
 import { MAX_SCENES_PER_VISUAL, SCENE_MAX_S, SCENE_MIN_S, estimateSeconds, graphicVisual, words } from "./format.mjs";
 import { splitClauses, splitSentences } from "./subtitle.mjs";
-import { scanCopied, speakersOf } from "./validate.mjs";
+import { scanCopied, quotesOf } from "./validate.mjs";
 
 const MOTION_CYCLE = ["zoom_in", "pan_l", "zoom_out", "pan_r"];
 const STOP = new Set(["của", "và", "các", "những", "một", "trong", "với", "cho", "được", "bị", "tại", "từ", "này", "đó", "khi", "đã", "sẽ", "như", "cũng", "nhiều", "hình", "ảnh", "cảnh"]);
@@ -17,23 +17,43 @@ const ensureStop = (t) => (/[.!?…]["”')]?$/.test(t) ? t : `${t}.`);
 const BREAK_BEFORE = new Set(["và", "của", "ở", "tại", "với", "để", "cho", "trong", "từ", "khi", "nhưng", "nên", "sau", "trước", "giữa", "về", "theo", "bởi", "do", "nếu", "mà", "đã", "sẽ", "đang", "bị", "được", "cùng", "hoặc", "trên", "dưới", "sang", "vào", "ra"]);
 const MIN_PIECE = 4;
 
-/** Chia một mệnh đề quá dài thành các đoạn đều nhau ≤ maxWords, ưu tiên cắt trước từ nối (lệch tối đa 5 từ so với điểm chia đều). */
+// Không cắt ngay SAU những từ này (loại từ, định ngữ, chức danh đi liền danh từ sau): "chuyến | thăm", "ông | Kim".
+const NO_BREAK_AFTER = new Set(["chuyến", "cuộc", "vụ", "việc", "sự", "các", "những", "một", "mỗi", "từng", "hai", "ba", "bốn", "năm", "ông", "bà", "ngài", "thủ", "tổng", "bộ", "chủ", "phó", "đặc", "phát", "cựu", "tân", "nhà", "đảng", "nước", "quân", "lực", "cơ", "hội", "ủy", "ban", "tòa", "phía", "theo", "như", "là", "không", "chưa", "rất", "hơn", "nhất", "cả", "đầu", "thứ", "số"]);
+const isCap = (x) => /^[\p{Lu}]/u.test(x);
+const isOk = (w, x, open) => !NO_BREAK_AFTER.has(w[x - 1].toLowerCase()) && !(isCap(w[x - 1]) && isCap(w[x])) && !open[x];
+
+/** Chia một mệnh đề quá dài thành các đoạn đều nhau ≤ maxWords. Ưu tiên cắt sau dấu câu hoặc trước từ nối; không cắt giữa ngoặc/ngoặc kép, giữa tên riêng liền nhau hay sau loại từ. */
 export function splitWords(w, maxWords) {
   const n = w.length, k = Math.ceil(n / maxWords);
+  // open[x]: vị trí x nằm giữa ngoặc đơn hoặc ngoặc kép đang mở
+  const open = new Array(n + 1).fill(false);
+  let par = 0, quo = false;
+  w.forEach((x, i) => { open[i] = par > 0 || quo; for (const ch of x) { if (ch === "(") par++; else if (ch === ")") par = Math.max(0, par - 1); else if (ch === "“" || (ch === '"' && !quo)) quo = true; else if (ch === "”" || ch === '"') quo = false; } });
   const cuts = [0];
   for (let j = 1; j < k; j++) {
     const prev = cuts.at(-1);
     const lo = Math.max(prev + MIN_PIECE, n - (k - j) * maxWords), hi = Math.min(prev + maxWords, n - (k - j) * MIN_PIECE);
     const target = Math.min(hi, Math.max(lo, Math.round((n * j) / k)));
-    let best = target;
-    for (let d = 0; d <= 5; d++) {
-      const c = [target - d, target + d].find((x) => x >= lo && x <= hi && BREAK_BEFORE.has(w[x].toLowerCase()) && !BREAK_BEFORE.has(w[x - 1].toLowerCase()));
-      if (c !== undefined) { best = c; break; }
-    }
-    cuts.push(best);
+    const near = [];
+    for (let d = 0; d <= 6; d++) for (const x of d ? [target - d, target + d] : [target]) if (x >= lo && x <= hi && isOk(w, x, open)) near.push(x);
+    const good = (x) => (BREAK_BEFORE.has(w[x].toLowerCase()) && !BREAK_BEFORE.has(w[x - 1].toLowerCase())) || /[,;:–—]$/.test(w[x - 1]);
+    cuts.push(near.find(good) ?? near[0] ?? target);
   }
   cuts.push(n);
   return cuts.slice(0, -1).map((a, i) => w.slice(a, cuts[i + 1]).join(" "));
+}
+
+/** Gộp các mệnh đề liền nhau cho tới khi ngoặc đơn/ngoặc kép cân bằng, để không cắt giữa phần đang mở ngoặc. */
+function balanceClauses(clauses) {
+  const out = [];
+  let acc = null;
+  const depth = (t) => { let d = 0, q = false; for (const ch of t) { if (ch === "(") d++; else if (ch === ")") d--; else if (ch === "“" || (ch === '"' && !q)) q = true; else if (ch === "”" || ch === '"') q = false; } return d > 0 || q; };
+  for (const c of clauses) {
+    acc = acc === null ? c : `${acc} ${c}`;
+    if (!depth(acc)) { out.push(acc); acc = null; }
+  }
+  if (acc !== null) out.push(acc);
+  return out;
 }
 
 /** Tách văn bản thành các câu, mỗi câu là danh sách đoạn nói ≤ maxWords từ (câu dài thì gộp các mệnh đề; mệnh đề quá dài thì chia theo từ). */
@@ -43,9 +63,14 @@ export function speechUnits(text, maxWords = 18) {
     const out = [];
     let cur = "";
     const push = (c) => { if (c) out.push(c); };
-    for (const clause of splitClauses(sentence)) {
+    for (const clause of balanceClauses(splitClauses(sentence))) {
       const joined = cur ? `${cur} ${clause}` : clause;
       if (words(joined).length <= maxWords) { cur = joined; continue; }
+      if (words(cur).length < MIN_PIECE) {
+        // mệnh đề đứng trước quá ngắn (vd. "Ngày 2/12,"): ghép với mệnh đề sau rồi chia đều, không để đoạn 2 từ
+        const parts = splitWords(words(joined), maxWords); parts.slice(0, -1).forEach((x) => push(x)); cur = parts.at(-1);
+        continue;
+      }
       push(cur);
       if (words(clause).length <= maxWords) cur = clause;
       else { const parts = splitWords(words(clause), maxWords); parts.slice(0, -1).forEach((x) => push(x)); cur = parts.at(-1); }
@@ -93,7 +118,7 @@ export function topicItems(topic, rank, format) {
   const items = [mk("title", ensureStop(`Tin số ${rank}: ${topic.shortTitle}`), [], { type: "lower_third", lines: [topic.title] })];
   if (format === "short") {
     const body = speechUnits(topic.summary).flatMap((chunks) => { const u = `u${unitNo++}`; return chunks.map((t) => mk("body", t, factIds, undefined, u)); });
-    return [...items, ...body.slice(0, 2)];
+    return [...items, ...body]; // bản short: toàn bộ các câu body; dropCopiedShort() chọn nguyên câu cho tới khi đủ 2 đoạn
   }
   items.push(...add("body", topic.summary, factIds));
   items.push(...add("background", topic.background, baseIds));
@@ -170,7 +195,7 @@ export function dropCopied(items, corpusSet, topic) {
   let cur = items;
   const dropped = [];
   for (;;) {
-    const { hits } = scanCopied(cur.map((x) => x.text), corpusSet, { speakers: speakersOf(topic) });
+    const { hits } = scanCopied(cur.map((x) => x.text), corpusSet, { quotes: quotesOf(topic) });
     const hit = hits.find((h) => cur[h.segs[0]].section !== "title");
     if (!hit) break;
     const units = new Set(hit.segs.map((i) => cur[i].unit));
@@ -179,4 +204,25 @@ export function dropCopied(items, corpusSet, topic) {
     cur = cur.filter((x) => !units.has(x.unit));
   }
   return { items: cur.map(({ unit, ...rest }) => rest), dropped };
+}
+
+/**
+ * Bản short: như dropCopied nhưng thêm dần từng câu body (theo thứ tự) cho tới khi còn ≥ `minChunks` đoạn nói sau khi bỏ câu trùng,
+ * rồi giữ đúng `minChunks` đoạn đầu; câu bị bỏ vì trùng nguồn không làm thiếu đoạn. `thin` = true nếu hết câu mà vẫn thiếu.
+ * @param {any[]} items  câu của topicItems(..., "short")
+ */
+export function dropCopiedShort(items, corpusSet, topic, minChunks = 2) {
+  const head = items.filter((x) => x.section !== "body");
+  const units = [];
+  for (const x of items) if (x.section === "body") { if (units.at(-1)?.[0].unit === x.unit) units.at(-1).push(x); else units.push([x]); }
+  let take = Math.min(1, units.length), res;
+  for (;;) {
+    res = dropCopied([...head, ...units.slice(0, take).flat()], corpusSet, topic);
+    const bodyChunks = res.items.filter((x) => x.section === "body").length;
+    if (bodyChunks >= minChunks || take >= units.length) {
+      let seen = 0; // validator bản short: body 1–2 đoạn, nên giữ đúng `minChunks` đoạn đầu (như trước khi có dropCopied)
+      return { ...res, items: res.items.filter((x) => x.section !== "body" || ++seen <= minChunks), thin: bodyChunks < minChunks };
+    }
+    take++;
+  }
 }

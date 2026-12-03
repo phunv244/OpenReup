@@ -11,7 +11,7 @@ import { FORMATS, MOTIONS, OVERLAY_TYPES, TOPIC_SECTION_ORDER, buildSourcesLine,
 import { splitSubtitle } from "./subtitle.mjs";
 import { assignVisuals, dropCopied, topicItems } from "./template.mjs";
 import { findBannedTerm } from "../adapter/research-brief.mjs";
-import { briefCorpus, ngramSet, scanCopied, speakersOf, validateScript } from "./validate.mjs";
+import { briefCorpus, ngramSet, scanCopied, quotesOf, validateScript } from "./validate.mjs";
 
 export const PROMPT_VERSION = "v1";
 /** Id model của agy đã gồm mức suy luận (…-low|medium|high|xhigh); `--effort` đi kèm sẽ bị agy từ chối. */
@@ -208,7 +208,7 @@ export function checkAgyTopic(segments, topic, scriptVisuals, format, corpusSet,
     const hit = findBannedTerm([s.text, ...(s.overlay?.lines ?? []), s.overlay?.party ?? ""].join(" "), bannedTerms);
     if (hit) return { reason: "banned", message: `chứa chuỗi bị loại trừ "${hit}"` };
   }
-  const { hits } = scanCopied(segments.map((s) => s.text), corpusSet, { speakers: speakersOf(topic) });
+  const { hits } = scanCopied(segments.map((s) => s.text), corpusSet, { quotes: quotesOf(topic) });
   if (hits.length) return { reason: "dup8", message: `trùng 8 từ: "${hits[0].gram}"` };
   const withIds = segments.map((s, i) => ({ ...s, id: `x-s${String(i + 1).padStart(2, "0")}`, subtitle_chunks: [s.text] }));
   const fmt = FORMATS[format];

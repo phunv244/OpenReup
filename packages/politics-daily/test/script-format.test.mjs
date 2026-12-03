@@ -4,7 +4,7 @@ import test from "node:test";
 import { loadApprovedBrief } from "../src/adapter/research-brief.mjs";
 import { buildCreditText, buildSourcesLine, formatUpdatedVN, graphicVisual, toScriptVisual } from "../src/script/format.mjs";
 import { buildScript } from "../src/script/build.mjs";
-import { dropCopied, splitForSpeech, topicItems } from "../src/script/template.mjs";
+import { dropCopied, dropCopiedShort, speechUnits, splitForSpeech, splitWords, topicItems } from "../src/script/template.mjs";
 import { splitSentences, splitSubtitle, validateChunks, wrapLines } from "../src/script/subtitle.mjs";
 import { findCopied, ngramSet, scanCopied, validateScript } from "../src/script/validate.mjs";
 
@@ -67,18 +67,49 @@ test("dup8 chạy trên lời đọc nối liền: chuỗi bị ngắt giữa ha
   assert.equal(scanCopied(["một hai ba bốn năm sáu bảy"], set).hits.length, 0);
 });
 
-test("dup8: trích dẫn trực tiếp trong ngoặc kép, ≤15 từ, có tên người nói thì được miễn và được ghi lại; thiếu một trong ba thì vẫn lỗi", () => {
+const REZAEI = { speaker: "Mohsen Rezaei", role: "Quan chức an ninh Iran", text_vi: "Nếu Mỹ nối lại tấn công, cuộc khủng hoảng kinh tế tồi tệ nhất thế kỷ sẽ bắt đầu từ Mỹ." };
+test("dup8: trích dẫn trực tiếp chỉ được miễn khi nằm nguyên văn trong text_vi của mục quotes, có người nói của mục đó gần đó, ≤15 từ", () => {
   const set = ngramSet(SRC);
-  const ok = scanCopied(["Ông Mohsen Rezaei cảnh báo gây “khủng hoảng kinh tế tồi tệ nhất” cho Mỹ."], set, { speakers: ["Mohsen Rezaei"] });
+  const ok = scanCopied(["Ông Mohsen Rezaei cảnh báo gây “khủng hoảng kinh tế tồi tệ nhất” cho Mỹ."], set, { quotes: [REZAEI] });
   assert.equal(ok.hits.length, 0);
   assert.deepEqual(ok.exempt.map((x) => [x.speaker, x.words]), [["Mohsen Rezaei", 7]]);
-  const noSpeaker = scanCopied(["Một quan chức cảnh báo gây “khủng hoảng kinh tế tồi tệ nhất” cho Mỹ."], set, { speakers: ["Mohsen Rezaei"] });
+  assert.equal(scanCopied(["Ông Rezaei cảnh báo gây “khủng hoảng kinh tế tồi tệ nhất” cho Mỹ."], set, { quotes: [REZAEI] }).hits.length, 0, "chỉ họ cũng nhận");
+  const noSpeaker = scanCopied(["Một quan chức cảnh báo gây “khủng hoảng kinh tế tồi tệ nhất” cho Mỹ."], set, { quotes: [REZAEI] });
   assert.ok(noSpeaker.hits.length > 0);
-  const noQuote = scanCopied(["Ông Rezaei cảnh báo gây khủng hoảng kinh tế tồi tệ nhất cho Mỹ."], set, { speakers: ["Mohsen Rezaei"] });
+  const noQuote = scanCopied(["Ông Rezaei cảnh báo gây khủng hoảng kinh tế tồi tệ nhất cho Mỹ."], set, { quotes: [REZAEI] });
   assert.ok(noQuote.hits.length > 0);
-  const longQuote = ngramSet([`${"a b c d e f g h i j k l m n o p".split(" ").join(" ")}`]);
-  const q = scanCopied(["Rezaei nói “a b c d e f g h i j k l m n o p” hôm qua."], longQuote, { speakers: ["Mohsen Rezaei"] });
+  const longText = "a b c d e f g h i j k l m n o p";
+  const q = scanCopied([`Rezaei nói “${longText}” hôm qua.`], ngramSet([longText]), { quotes: [{ ...REZAEI, text_vi: longText }] });
   assert.ok(q.hits.length > 0, "trích dẫn dài hơn 15 từ không được miễn");
+});
+
+test("dup8: trích dẫn BỊA (không có trong text_vi) không được miễn dù có tên người nói", () => {
+  const TAP = { speaker: "Marco Rubio", role: "Ngoại trưởng Mỹ", text_vi: "Ông Trump không nóng lòng sắp xếp một cuộc gặp với ông Kim." };
+  const set = ngramSet(["Tập Cận Bình cam kết kiên định ủng hộ Triều Tiên trên mọi mặt trận"]);
+  const fake = scanCopied(['Ông Marco Rubio nói Bắc Kinh "cam kết kiên định ủng hộ Triều Tiên trên mọi mặt trận".'], set, { quotes: [TAP] });
+  assert.ok(fake.hits.length > 0 && fake.exempt.length === 0);
+  // đúng người nói + đoạn có thật trong text_vi nhưng ghép thêm chữ ngoài text_vi vẫn không được miễn
+  const q2 = { ...TAP, text_vi: "Bắc Kinh cam kết kiên định ủng hộ Triều Tiên" };
+  assert.ok(scanCopied(['Rubio nói "cam kết kiên định ủng hộ Triều Tiên trên mọi mặt trận".'], set, { quotes: [q2] }).hits.length > 0, "đoạn trong ngoặc phải nằm trọn trong text_vi");
+  assert.equal(scanCopied(['Rubio nói "cam kết kiên định ủng hộ Triều Tiên".'], set, { quotes: [q2] }).hits.length, 0, "đoạn có thật thì miễn");
+  // text_vi của người khác không cứu được
+  const other = { speaker: "Mark Rutte", role: "Tổng thư ký NATO", text_vi: "cam kết kiên định ủng hộ Triều Tiên trên mọi mặt trận" };
+  assert.ok(scanCopied(['Rubio nói "cam kết kiên định ủng hộ Triều Tiên trên mọi mặt trận".'], set, { quotes: [other] }).hits.length > 0, "người nói gần đó không phải chủ của đoạn trích");
+});
+
+test("dup8: nhận người nói bằng họ tên đầy đủ/tên riêng; từ thông dụng, địa danh, tổ chức không đủ", () => {
+  const qt = "cam kết kiên định ủng hộ triều tiên trên mọi mặt trận";
+  const set = ngramSet([qt]);
+  const run = (speaker, role, lead) => scanCopied([`${lead} nói “${qt}”.`], set, { quotes: [{ speaker, role, text_vi: qt }] }).hits.length > 0 ? 1 : 0;
+  assert.equal(run("Bộ Quốc phòng Nga", "Cơ quan quân sự", "Nga"), 1, "tổ chức: từ 'Nga' không đủ");
+  assert.equal(run("Bộ Quốc phòng Nga", "Cơ quan quân sự", "Bộ Quốc phòng Nga"), 1, "tổ chức không được miễn dù gọi đủ tên");
+  assert.equal(run("Tập Cận Bình", "Chủ tịch Trung Quốc", "Bình Nhưỡng"), 1, "'Bình Nhưỡng' không phải Tập Cận Bình");
+  assert.equal(run("Tập Cận Bình", "Chủ tịch Trung Quốc", "Chủ tịch Tập Cận Bình"), 0, "họ tên đầy đủ");
+  assert.equal(run("Tập Cận Bình", "Chủ tịch Trung Quốc", "Ông Cận Bình"), 0, "cặp từ liền của tên tiếng Việt");
+  assert.equal(run("Trụ sở Điều phối đối xử với tù binh chiến tranh", "Cơ quan nhà nước Ukraine", "Cuộc chiến tranh"), 1, "từ cuối 'tranh' không đủ");
+  assert.equal(run("Kim Jong Un", "Chủ tịch Triều Tiên", "Ông Kim"), 0, "trích dẫn thật của Kim được miễn");
+  assert.equal(run("Kim Jong Un", "Chủ tịch Triều Tiên", "Ông Un"), 0);
+  assert.equal(run("Kim Jong Un", "Chủ tịch Triều Tiên", "Thủ tướng Nga"), 1);
 });
 
 test("dropCopied: bỏ NGUYÊN câu trùng nguồn (cả các đoạn nói của câu), giữ nguyên chữ các câu còn lại, ghi lại câu đã bỏ", () => {
@@ -105,7 +136,7 @@ const mkSeg = (id, section, text, ref, extra = {}) => ({
   id, topic_id: ["intro", "headlines", "outro"].includes(section) ? null : "t", section, text, source_ids: ["s1"], visual: { ref, motion: "zoom_in", focus: [0.5, 0.5] },
   overlay: { type: "none" }, subtitle_chunks: splitSubtitle(text, { maxChars: 42 }), ...extra,
 });
-const miniBrief = { topics: [{ id: "t", quotes: [{ speaker: "Văn Nam" }], sources: [{ id: "s1", outlet: "BBC", title: "Một tiêu đề nguồn khá là dài để thử nghiệm kiểm tra trùng chuỗi tám từ" }, { id: "s2", outlet: "AP", title: "x" }], parties: [{ name: "Bên A (ghi chú)" }, { name: "Bên B" }], updatedAt: "2026-12-03T11:15:00+07:00" }] };
+const miniBrief = { topics: [{ id: "t", quotes: [{ speaker: "Văn Nam", role: "Nhà phân tích", text_vi: "Một tiêu đề nguồn khá là dài để thử nghiệm kiểm tra" }], sources: [{ id: "s1", outlet: "BBC", title: "Một tiêu đề nguồn khá là dài để thử nghiệm kiểm tra trùng chuỗi tám từ" }, { id: "s2", outlet: "AP", title: "x" }], parties: [{ name: "Bên A (ghi chú)" }, { name: "Bên B" }], updatedAt: "2026-12-03T11:15:00+07:00" }] };
 const vis = (id, over = {}) => ({ id, kind: "image", file: null, match: "event", author: "An", license: "CC BY 4.0", credit_text: "Ảnh: An · CC BY 4.0", source_page: "https://commons.wikimedia.org/wiki/File:x.jpg", illustration: false, ...over });
 const goodScript = () => ({
   schema: "openreup.politics-script/2", date: "2026-12-03", format: "short", script_mode: "template", script_mode_reason: "thử nghiệm",
@@ -260,4 +291,45 @@ test("validateScript: tổng thời lượng theo format (số đo thật): long
   const long = { ...goodScript(), format: "long" };
   long.segments.forEach((x) => { x.duration = 100; });
   assert.ok(codes(validateScript(long, { brief: miniBrief, format: "long", actualDurations: true })).includes("duration"), "300 s < 480 s");
+});
+
+test("splitWords/speechUnits: không cắt giữa từ ghép, tên riêng, ngoặc; không để đoạn 2 từ", () => {
+  const cut = (text) => splitForSpeech(text);
+  // "chuyến | thăm" (loại từ + danh từ)
+  const a = cut("Lãnh đạo Triều Tiên Kim Jong Un thăm cấp nhà nước Trung Quốc từ 1/12 – chuyến thăm cấp nhà nước đầu tiên của một lãnh đạo Triều Tiên kể từ năm 1982.");
+  assert.ok(a.length >= 2 && a.every((p) => !/\s(chuyến|cuộc|vụ|việc)$/i.test(p)), JSON.stringify(a));
+  // "Tuổi | Trẻ" (hai từ viết hoa liền nhau là một tên riêng)
+  const b = splitWords("Việc truyền thông nhà nước hai nước không nhắc hạt nhân theo Tuổi Trẻ là chi tiết đáng chú ý với Mỹ và Hàn Quốc nhất là trong bối cảnh hiện nay".split(" "), 12);
+  assert.ok(b.every((p) => !/Tuổi$/.test(p)), JSON.stringify(b));
+  // không cắt giữa ngoặc đơn / ngoặc kép
+  const c = cut("Cần theo dõi: Có xác nhận độc lập (chủ tàu, UKMTO, CENTCOM) về các tàu trúng thủy lôi không và có ai chịu trách nhiệm hay không.");
+  for (const p of c) assert.equal((p.match(/\(/g) ?? []).length, (p.match(/\)/g) ?? []).length, JSON.stringify(c));
+  const d = cut('Ông Nam nói "chúng tôi không chấp nhận điều này, vì lợi ích đất nước" và sẽ đáp trả mạnh mẽ ngay trong tuần tới tại thủ đô.');
+  for (const p of d) assert.equal((p.match(/"/g) ?? []).length % 2, 0, JSON.stringify(d));
+  // mệnh đề đầu quá ngắn ("Ngày 2/12,") ghép với mệnh đề sau, không đứng riêng
+  const e = cut("Ngày 2/12, Tổng tham mưu trưởng lực lượng vũ trang Iran tuyên bố sẽ tấn công hạ tầng năng lượng toàn khu vực, kể cả cảng xuất khẩu dầu.");
+  assert.ok(e.every((p) => p.split(" ").length >= 4), JSON.stringify(e));
+  assert.equal(e.join(" "), "Ngày 2/12, Tổng tham mưu trưởng lực lượng vũ trang Iran tuyên bố sẽ tấn công hạ tầng năng lượng toàn khu vực, kể cả cảng xuất khẩu dầu.");
+  assert.ok(speechUnits("Ngắn thôi.").length === 1);
+});
+
+test("dropCopiedShort: bỏ câu trùng vẫn đủ 2 đoạn body (lấy thêm câu sau), không cắt dở rồi thiếu; hết câu thì thin", () => {
+  const topic = { id: "t", shortTitle: "Tin T", title: "Tin T", summary: "Hai bên cam kết kiên định ủng hộ Triều Tiên trên mọi mặt trận. Câu hai an toàn, nêu sự kiện thứ nhất. Câu ba cũng an toàn, nêu sự kiện thứ hai.", background: "", parties: [], facts: [], sources: [], quotes: [] };
+  const set = ngramSet(["Ông Tập cam kết kiên định ủng hộ Triều Tiên trên mọi mặt trận"]);
+  const items = topicItems(topic, 1, "short");
+  const r = dropCopiedShort(items, set, topic);
+  assert.equal(r.dropped.length, 1);
+  assert.equal(r.items.filter((x) => x.section === "body").length, 2);
+  assert.ok(r.items.every((x) => !("unit" in x)) && !r.thin);
+  const one = { ...topic, summary: "Hai bên cam kết kiên định ủng hộ Triều Tiên trên mọi mặt trận." };
+  const thin = dropCopiedShort(topicItems(one, 1, "short"), set, one);
+  assert.ok(thin.thin && thin.items.filter((x) => x.section === "body").length === 0);
+});
+
+test("validateScript: dòng chữ trên hình (overlay.lines) trùng 8 từ với nguồn bị chặn", () => {
+  const corpus = [miniBrief.topics[0].sources[0].title];
+  const s = goodScript();
+  s.segments[0].overlay = { type: "lower_third", lines: ["Một tiêu đề nguồn khá là dài để thử nghiệm kiểm tra"] };
+  const r = check(s, { corpus });
+  assert.ok(r.errors.some((e) => e.code === "dup8" && /overlay\.lines/.test(e.at)), JSON.stringify(r.errors));
 });

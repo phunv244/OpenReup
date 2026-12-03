@@ -112,7 +112,8 @@
     "Dobropillia"
    ],
    "lon": 37.08,
-   "lat": 48.46
+   "lat": 48.46,
+   "labelDir": "w"
   },
   {
    "id": "pokrovsk",
@@ -224,7 +225,8 @@
    ],
    "lon": 20.51,
    "lat": 54.71,
-   "labelSize": 28
+   "labelSize": 28,
+   "labelDir": "w"
   },
   {
    "id": "hormuz",
@@ -243,7 +245,8 @@
     "Qeshm"
    ],
    "lon": 55.9,
-   "lat": 26.95
+   "lat": 26.95,
+   "labelDir": "w"
   },
   {
    "id": "musandam",
@@ -353,7 +356,11 @@
    "names": [
     "Albania"
    ],
-   "context": false
+   "context": false,
+   "labelShift": [
+    0,
+    0.75
+   ]
   },
   {
    "iso": "EST",
@@ -369,7 +376,11 @@
    "names": [
     "Latvia"
    ],
-   "context": false
+   "context": false,
+   "labelShift": [
+    0,
+    0.41
+   ]
   },
   {
    "iso": "LTU",
@@ -377,7 +388,11 @@
    "names": [
     "Lithuania"
    ],
-   "context": false
+   "context": false,
+   "labelShift": [
+    0,
+    -0.28
+   ]
   },
   {
    "iso": "FIN",

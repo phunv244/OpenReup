@@ -327,3 +327,63 @@ test("renderMap: bản đồ Biển Đông mà geoVnmDir hỏng → ném lỗi (
     assert.ok((await stat(r.svg)).size > 0);
   } finally { await rm(out, { recursive: true, force: true }); }
 });
+
+// ───────────── Designer minor (bản đồ 03/12): bộ phần tử lấy nguyên từ brief 03/12, nhúng sẵn để chạy cả chế độ CI ─────────────
+const BRIEF_MAPS = {
+  front: { title_vi: "Mặt trận Zaporizhzhia và Donbas", elements: ["Zaporizhzhia (thành phố), Stepnohirsk, Lukianivske, Orikhiv, Huliaipole, hướng Oleksandrivka", "Donbas: Sloviansk, Kramatorsk, Kostiantynivka, Dobropillia, Pokrovsk"] },
+  baltic: { title_vi: "Biên giới Estonia–Nga và các nước Baltic", elements: ["Ba cửa khẩu chính: Narva–Ivangorod, Koidula, Luhamaa (cả 5 cửa khẩu đường bộ đóng từ 1/12)", "Viimsi (gần Tallinn): Threod Systems", "Biên giới Latvia–Nga (còn mở, siết kiểm soát)", "Lithuania–Kaliningrad: điểm điều quân"] },
+  hormuz: { title_vi: "Eo biển Hormuz và các sự cố tàu", elements: ["Eo Hormuz, đảo Qeshm, bán đảo Musandam", "Riyadh: nơi rơi mảnh vỡ tên lửa"] },
+  nato: { title_vi: "Chiến sự lan ra ngoài Ukraine", elements: ["Ba Lan: điểm tên lửa Nga đi vào không phận ngày 20/11", "Libya (Benghazi): tàu Nga bị tấn công 22/11", "Albania: nơi Nga cáo buộc phóng xuồng", "Vịnh Phần Lan: các vụ tấn công tàu Nga", "Brussels: trụ sở NATO"] },
+};
+const countryLabels = Object.fromEntries(gaz.countries.map((c) => [c.iso, c.label]));
+const countryShift = Object.fromEntries(gaz.countries.filter((c) => c.labelShift).map((c) => [c.iso, c.labelShift]));
+const svgOf = (k, extra = {}) => renderMapSvg({ ...specFromSuggestion(BRIEF_MAPS[k], gaz).spec, ...extra }, { geo, countryLabels, countryShift });
+/** Mọi <text> của SVG: { text, x, y, anchor, size, left, right } theo toạ độ ảnh (cộng thanh trên 140). */
+function texts(svg) {
+  return [...svg.matchAll(/<text x="([\d.]+)" y="([\d.]+)" text-anchor="(\w+)" font-size="(\d+)"[^>]*>([^<]*)<\/text>/g)].map(([, x, y, anchor, size, text]) => {
+    const w = [...text.replace(/&amp;/g, "&")].length * 0 + (text.length * Number(size) * 0.58);
+    return { text, x: +x, y: +y, anchor, size: +size, w };
+  });
+}
+const rightEdge = (t) => (t.anchor === "end" ? t.x : t.anchor === "middle" ? t.x + t.w / 2 : t.x + t.w);
+
+test("bản đồ 03/12: mọi nhãn, chú giải lộ trình và huy hiệu có mép phải ≤ 1824 (đo bằng bảng số đo thật)", async () => {
+  const { textWidth } = await import("../src/media/text-metrics.mjs");
+  for (const k of Object.keys(BRIEF_MAPS)) {
+    const { svg } = svgOf(k, k === "hormuz" ? { routes: [{ points: [{ lon: 56, lat: 26 }, { lon: 57, lat: 27 }] }] } : {});
+    for (const t of texts(svg)) {
+      const w = textWidth(t.text.replace(/&amp;/g, "&"), t.size, 800), edge = t.anchor === "end" ? t.x : t.anchor === "middle" ? t.x + w / 2 : t.x + w;
+      assert.ok(edge <= 1824 + 1, `${k}: "${t.text}" mép phải ${Math.round(edge)} > 1824`);
+    }
+  }
+  const qeshm = texts(svgOf("hormuz").svg).find((t) => /Qeshm/.test(t.text));
+  assert.equal(qeshm.anchor, "end", "Qeshm: nhãn sang trái chấm");
+});
+
+test("bản đồ 03/12: Dobropillia nhãn bên trái, đường dẫn ngang; Pokrovsk bên phải; không cảnh báo leader_cross", () => {
+  const { svg, warnings } = svgOf("front");
+  const dob = texts(svg).find((t) => t.text === "Dobropillia"), pok = texts(svg).find((t) => t.text === "Pokrovsk");
+  assert.equal(dob.anchor, "end");
+  assert.equal(pok.anchor, "start");
+  const lines = [...svg.matchAll(/<line x1="([\d.]+)" y1="([\d.]+)" x2="([\d.]+)" y2="([\d.]+)"/g)].map((m) => m.slice(1).map(Number));
+  assert.ok(lines.some(([, y1, x2, y2]) => y1 === y2 && Math.abs(y2 - (dob.y - dob.size * 0.35)) < 1 && x2 > dob.x - 1), "có đường dẫn ngang tới Dobropillia");
+  assert.deepEqual(warnings.filter((w) => w.code === "leader_cross" || w.code === "label_overlap"), []);
+});
+
+test("bản đồ 03/12 (Baltic): LITHUANIA ≈ (930,780), LATVIA ≈ y540, Kaliningrad nhãn bên trái và nhỏ hơn nhãn tin", () => {
+  const { svg } = svgOf("baltic"), T = texts(svg), top = MAP_STYLE.topBar;
+  const lt = T.find((t) => t.text === "LITHUANIA"), lv = T.find((t) => t.text === "LATVIA"), kal = T.find((t) => t.text === "Kaliningrad");
+  assert.ok(Math.abs(lt.x - 930) <= 25 && Math.abs(lt.y + top - 12 - 780) <= 25, `LITHUANIA ở (${lt.x}, ${lt.y + top})`);
+  assert.ok(Math.abs(lv.y + top - 12 - 540) <= 25, `LATVIA ở y ${lv.y + top}`);
+  assert.equal(kal.anchor, "end");
+  assert.ok(kal.size < MAP_STYLE.labelSize);
+});
+
+test("bản đồ 03/12 (NATO): ALBANIA nâng ≈12 px so với không dịch", () => {
+  const y = (shift) => {
+    const { svg } = renderMapSvg(specFromSuggestion(BRIEF_MAPS.nato, gaz).spec, { geo, countryLabels, countryShift: shift });
+    return texts(svg).find((t) => t.text === "ALBANIA").y;
+  };
+  const d = y({}) - y(countryShift);
+  assert.ok(d >= 8 && d <= 16, `nâng ${d.toFixed(1)} px`);
+});

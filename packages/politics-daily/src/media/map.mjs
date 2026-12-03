@@ -14,6 +14,7 @@ import { createHash } from "node:crypto";
 import path from "node:path";
 import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
+import { MAP_SAFE } from "./cards.mjs";
 import { textWidth as measure } from "./text-metrics.mjs";
 import { loadRenderConfig } from "../config.mjs";
 
@@ -32,7 +33,7 @@ export const MAP_STYLE = Object.freeze({
   tints: [{ fill: "#8a5a2b", border: "#e0a458" }, { fill: "#2b6b6e", border: "#5ec8c2" }],
   ring: "#ff8a5c",
   /** Vùng an toàn của điểm/nhãn (toạ độ ảnh 1080): dưới chip/thẻ nguồn của lớp phủ (đáy ~230), trên phụ đề (y 880). */
-  safe: { y0: 240, y1: 870 },
+  safe: MAP_SAFE,
 });
 export const TITLE_MAX_CHARS = 56, TITLE_GAP = 64;
 
@@ -177,7 +178,9 @@ export function specFromSuggestion(sug, gaz) {
 const textWidth = (s, size, weight = 700) => measure(String(s), size, weight);
 
 const DIRS = { e: [1, 0], w: [-1, 0], n: [0, -1], s: [0, 1] };
-const LABEL_PAD = 10;
+const LABEL_PAD = 5;
+/** Mép phải tối đa của nhãn, chú giải và huy hiệu: x ≤ 1824 (Designer), chừa lề an toàn phải 96 px. */
+const RIGHT_PAD = 96;
 
 /**
  * Đặt nhãn địa điểm trong khung bản đồ (tọa độ cục bộ 0..width × 0..height). Nhãn không được chạm nhãn khác (đệm 10 px), chấm khác hay tuyến nét đứt.
@@ -188,7 +191,7 @@ function placeLabels(points, project, { width, y0 = 12, y1, height, labelSize, r
   y1 ??= height - 12;
   const boxes = [...extraBoxes], warnings = [];
   const margin = 12, r = 11;
-  const inFrame = (b) => b.x >= 24 && b.y >= y0 && b.x + b.w <= width - 24 && b.y + b.h <= y1;
+  const inFrame = (b) => b.x >= 24 && b.y >= y0 && b.x + b.w <= width - RIGHT_PAD && b.y + b.h <= y1;
   const hit = (a, b, pad = 0) => a.x < b.x + b.w + pad && b.x < a.x + a.w + pad && a.y < b.y + b.h + pad && b.y < a.y + a.h + pad;
   const proj = points.map((p) => ({ p, xy: project(p.lon, p.lat) }));
   const dots = proj.map(({ xy: [x, y] }) => ({ x: x - r - 2, y: y - r - 2, w: 2 * r + 4, h: 2 * r + 4 }));
@@ -275,15 +278,15 @@ function islandBoxes(geo) {
  * Bản đồ có Biển Đông (khung nhìn chứa quần đảo): nếu `geo` có phần VNM của quần đảo thì vẽ vòng cam và nhãn "Hoàng Sa (Việt Nam)", "Trường Sa (Việt Nam)";
  * không có dữ liệu (`geoVnm`, từ `loadGeoVnm`) thì ném lỗi `E_GEO_VNM` (hoặc mã lỗi nạp bộ dữ liệu), không vẽ bản đồ thiếu chủ quyền.
  * @param {{title: string, points: {id,label,lon,lat,labelDir?,leader?}[], routes?: {points: {lon,lat}[]}[], highlight?: string[], tints?: Record<string,number>, context?: string[], bbox?: number[]}} spec
- * @param {{geo: {features: any[]}, countryLabels?: Record<string,string>, style?: typeof MAP_STYLE}} opts
+ * @param {{geo: {features: any[]}, countryLabels?: Record<string,string>, countryShift?: Record<string,[number,number]> (dịch tâm nhãn nước theo độ [kinh, vĩ]), style?: typeof MAP_STYLE}} opts
  * @returns {{ svg: string, bbox: number[], warnings: {code: string, at: string, message: string}[] }}
  */
-export function renderMapSvg(spec, { geo, geoVnm, vnmError, countryLabels = {}, style = MAP_STYLE } = {}) {
+export function renderMapSvg(spec, { geo, geoVnm, vnmError, countryLabels = {}, countryShift = {}, style = MAP_STYLE } = {}) {
   if (!spec?.title) throw new Error("map: thiếu title");
   const { width, height } = style, top = style.topBar, mapH = style.creditBox.y - top;
   const nChars = [...spec.title].length;
   if (nChars > TITLE_MAX_CHARS) throw Object.assign(new Error(`map: tiêu đề ${nChars} ký tự, quá ${TITLE_MAX_CHARS}; rút gọn title_vi`), { code: "E_MAP_TITLE_LONG" });
-  const titleW = textWidth(spec.title, style.titleSize, 800), labelW = textWidth(MAP_LABEL, 32, 800), gap = width - 48 - labelW - (48 + titleW);
+  const titleW = textWidth(spec.title, style.titleSize, 800), labelW = textWidth(MAP_LABEL, 32, 800), gap = width - RIGHT_PAD - labelW - (48 + titleW);
   if (gap < TITLE_GAP) throw Object.assign(new Error(`map: tiêu đề cách nhãn "${MAP_LABEL}" ${Math.round(gap)} px, cần ≥ ${TITLE_GAP}; rút gọn title_vi`), { code: "E_MAP_TITLE_GAP" });
   const pts = spec.points ?? [], hl = new Set(spec.highlight ?? []), ctx = new Set(spec.context ?? []);
   const anchorPts = [...pts, ...(spec.routes ?? []).flatMap((r) => r.points)];
@@ -318,7 +321,7 @@ export function renderMapSvg(spec, { geo, geoVnm, vnmError, countryLabels = {}, 
       const [x0, y1] = project(g.bbox[0], g.bbox[1]), [x1, y0] = project(g.bbox[2], g.bbox[3]);
       const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, rx = Math.max((x1 - x0) / 2 + 22, 30), ry = Math.max((y1 - y0) / 2 + 22, 30);
       land.push(`<ellipse cx="${r1(cx)}" cy="${r1(cy)}" rx="${r1(rx)}" ry="${r1(ry)}" fill="none" stroke="${style.ring}" stroke-width="5" stroke-dasharray="14 8"/>`);
-      const w = textWidth(g.label, 36, 700), h = 36 * 1.2, right = cx + rx + 12 + w <= width - 24;
+      const w = textWidth(g.label, 36, 700), h = 36 * 1.2, right = cx + rx + 12 + w <= width - RIGHT_PAD;
       const box = { x: right ? cx + rx + 12 : cx - rx - 12 - w, y: cy - h / 2, w, h };
       ringTexts.push(`<text x="${r1(right ? box.x : box.x + w)}" y="${r1(cy + 36 * 0.35)}" text-anchor="${right ? "start" : "end"}" font-size="36" font-weight="700" fill="${style.ring}" stroke="${style.halo}" stroke-width="7" paint-order="stroke" stroke-linejoin="round">${esc(g.label)}</text>`);
       ringBoxes.push(box);
@@ -330,7 +333,7 @@ export function renderMapSvg(spec, { geo, geoVnm, vnmError, countryLabels = {}, 
   const labelOf = (iso) => countryLabels[iso];
   const countryTexts = [];
   // nhãn nước tránh nhãn/chấm địa điểm, nhãn quần đảo và chú thích "lộ trình"
-  const legend = (spec.routes ?? []).length ? [{ x: width - 48 - 560, y: sy1 - 24 - 40, w: 560, h: 50 }] : [];
+  const legend = (spec.routes ?? []).length ? [{ x: width - RIGHT_PAD - 560, y: sy1 - 24 - 40, w: 560, h: 50 }] : [];
   const taken = [...labelBoxes, ...ringBoxes, ...legend];
   // chỉ nhãn nước liên quan (được tô hoặc làm nền ngữ cảnh), nước được tô đặt trước; nhãn cách nhãn/chấm địa điểm ≥ 48 px, thử vài vị trí lệch quanh tâm nước
   const related = geo.features.filter((f) => labelOf(f.iso) && (hl.has(f.iso) || ctx.has(f.iso))).sort((x, y) => (hl.has(y.iso) ? 1 : 0) - (hl.has(x.iso) ? 1 : 0));
@@ -338,12 +341,12 @@ export function renderMapSvg(spec, { geo, geoVnm, vnmError, countryLabels = {}, 
   const offsets = [[0, 0], [0, -70], [0, 70], [-110, 0], [110, 0], [-110, -70], [110, -70], [-110, 70], [110, 70], [0, -140], [0, 140], [-220, 0], [220, 0], [-330, 0], [-330, 70], [-220, -70], [-220, 70], [-440, 0], [-440, 70]];
   for (const f of related) {
     const name = labelOf(f.iso), a = labelAnchor(f, view); if (!a) continue;
-    const [x0, y0] = project(a.lon, a.lat);
+    const [dLon, dLat] = countryShift[f.iso] ?? [0, 0], [x0, y0] = project(a.lon + dLon, a.lat + dLat);
     const w = textWidth(name.toUpperCase(), style.countrySize, 600) + [...name].length * 2 + 8;
     let done = false;
     for (const [ox, oy] of offsets) {
       const x = x0 + ox, y = y0 + oy, box = { x: x - w / 2, y: y - style.countrySize, w, h: style.countrySize * 1.3 };
-      if (box.x < 24 || box.x + box.w > width - 24 || box.y < sy0 || box.y + box.h > sy1) continue;
+      if (box.x < 24 || box.x + box.w > width - RIGHT_PAD || box.y < sy0 || box.y + box.h > sy1) continue;
       if (pointBoxes.some((b) => hitBox(box, b)) || taken.some((b) => hitBox(box, b))) continue;
       taken.push(box);
       countryTexts.push(`<text x="${r1(x)}" y="${r1(y)}" text-anchor="middle" font-size="${style.countrySize}" font-weight="600" fill="#c9d6ea" stroke="${style.halo}" stroke-width="6" paint-order="stroke" stroke-linejoin="round" letter-spacing="2">${esc(name.toUpperCase())}</text>`);
@@ -356,9 +359,9 @@ export function renderMapSvg(spec, { geo, geoVnm, vnmError, countryLabels = {}, 
   const leaders = placed.filter((p) => p.leader).map((p) => `<line x1="${r1(p.px)}" y1="${r1(p.py)}" x2="${r1(p.tx)}" y2="${r1(p.ty)}" stroke="${style.point}" stroke-width="3" opacity="0.8"/>`);
   const dots = placed.map((p) => `<circle cx="${r1(p.px)}" cy="${r1(p.py)}" r="11" fill="${style.point}" stroke="${style.halo}" stroke-width="4"/>`);
   const labels = placed.map((p) => `<text x="${r1(p.tx)}" y="${r1(p.ty + (p.labelSize ?? style.labelSize) * 0.35)}" text-anchor="${p.anchor}" font-size="${p.labelSize ?? style.labelSize}" font-weight="700" fill="${style.text}" stroke="${style.halo}" stroke-width="8" paint-order="stroke" stroke-linejoin="round">${esc(p.label)}</text>`);
-  if ((spec.routes ?? []).length) labels.push(`<text x="${width - 48}" y="${sy1 - 24}" text-anchor="end" font-size="34" font-weight="600" fill="${style.route}" stroke="${style.halo}" stroke-width="7" paint-order="stroke">- - -  lộ trình (minh họa)</text>`);
+  if ((spec.routes ?? []).length) labels.push(`<text x="${width - RIGHT_PAD}" y="${sy1 - 24}" text-anchor="end" font-size="34" font-weight="600" fill="${style.route}" stroke="${style.halo}" stroke-width="7" paint-order="stroke">- - -  lộ trình (minh họa)</text>`);
 
-  const sample = `<text x="${width - 48}" y="96" text-anchor="end" font-size="32" font-weight="800" fill="#ffd166">${MAP_LABEL}</text>`; // nhãn cố định, không tắt/đổi được
+  const sample = `<text x="${width - RIGHT_PAD}" y="96" text-anchor="end" font-size="32" font-weight="800" fill="#ffd166">${MAP_LABEL}</text>`; // nhãn cố định, không tắt/đổi được
   const { y: cy, h: ch } = style.creditBox;
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" font-family="Noto Sans, DejaVu Sans, Liberation Sans, sans-serif">
 <defs><clipPath id="mapclip"><rect x="0" y="0" width="${width}" height="${mapH}"/></clipPath></defs>
@@ -406,7 +409,8 @@ export async function renderMap(sug, id, outDir, { geo, gazetteer, ffmpeg, geoVn
   if (!geoVnm) {
     try { geoVnm = await loadGeoVnm(geoVnmDir ?? (await loadRenderConfig()).geoVnmDir); } catch (e) { vnmError = e; }
   }
-  const { svg, warnings } = renderMapSvg(spec, { geo, geoVnm, vnmError, countryLabels });
+  const countryShift = Object.fromEntries(gazetteer.countries.filter((c) => c.labelShift).map((c) => [c.iso, c.labelShift]));
+  const { svg, warnings } = renderMapSvg(spec, { geo, geoVnm, vnmError, countryLabels, countryShift });
   await mkdir(outDir, { recursive: true });
   const svgFile = path.join(outDir, `${id}.svg`), pngFile = path.join(outDir, `${id}.png`);
   await writeFile(svgFile, svg);

@@ -565,3 +565,27 @@ test("assignVisuals: phạt đổi hình giữa câu không làm bỏ sót hình
   const refs = out.items.map((x) => x.visual.ref);
   assert.equal(used(refs.filter((r) => r.startsWith("v"))), 8, "dùng đủ 8 hình");
 });
+
+test("validateScript: cờ disputed do segment tự gắn không được miễn giới hạn body short; chỉ miễn khi lời nằm trong fact disputed của brief", () => {
+  const body = (id, text, extra = {}) => mkSeg(id, "body", text, "v1", { duration: 4, ...extra });
+  const mk = () => {
+    const s = goodScript();
+    s.segments.push(body("t-s4", "Câu thân bài thứ ba nói thêm."), body("t-s5", "Các nguồn đưa số khác nhau và chưa kiểm chứng độc lập.", { disputed: true }));
+    return s;
+  };
+  const orderErr = (r) => r.errors.filter((e) => e.code === "order");
+  assert.ok(orderErr(validateScript(mk(), { brief: miniBrief, format: "short" })).length, "không có fact disputed trong brief: cờ tự gắn không được tin");
+  const brief = { topics: [{ ...miniBrief.topics[0], facts: [{ status: "disputed", text: "Các nguồn đưa số khác nhau và chưa kiểm chứng độc lập.", figures: "" }] }] };
+  const s = mk(); s.segments.splice(2, 1); // còn 2 body thường + 1 disputed
+  assert.deepEqual(orderErr(validateScript(s, { brief, format: "short" })), []);
+});
+
+test("dropRaw (qua dropCopied): câu thường chung vùng trùng 8 từ với câu disputed vẫn bị bỏ, câu disputed được giữ", () => {
+  const topic = { id: "t", facts: [], quotes: [], sources: [] };
+  const item = (section, text, extra = {}) => ({ section, topic_id: "t", text, source_ids: ["s1"], overlay: { type: "none" }, unit: `u${text.length}`, ...extra });
+  const items = [item("title", "Tin số một."), item("body", "Câu mở đầu alpha beta gamma delta."), item("body", "epsilon zeta eta theta iota.", { disputed: true })];
+  const corpus = ngramSet(["alpha beta gamma delta epsilon zeta eta theta iota"]);
+  const r = dropCopied(items, corpus, topic);
+  assert.deepEqual(r.items.map((x) => x.text), ["Tin số một.", "epsilon zeta eta theta iota."]);
+  assert.equal(r.dropped.length, 1);
+});

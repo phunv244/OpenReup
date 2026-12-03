@@ -237,13 +237,15 @@ function dropRaw(items, corpusSet, topic) {
   const dropped = [];
   for (;;) {
     const { hits } = scanCopied(cur.map((x) => x.text), corpusSet, { quotes: quotesOf(topic) });
-    // title không bị bỏ; câu disputed không bao giờ tự bỏ (nếu trùng nguồn thì validator báo dup8 để Research sửa)
-    const hit = hits.find((h) => cur[h.segs[0]].section !== "title" && !h.segs.some((i) => cur[i].disputed));
+    // title không bị bỏ; câu disputed không bao giờ tự bỏ (nếu trùng nguồn thì validator báo dup8 để Research sửa).
+    // Câu thường chung vùng trùng với câu disputed vẫn bị bỏ như bình thường (chỉ bỏ phần không phải disputed).
+    const droppable = (h) => h.segs.filter((i) => cur[i].section !== "title" && !cur[i].disputed);
+    const hit = hits.find((h) => cur[h.segs[0]].section !== "title" && droppable(h).length);
     if (!hit) break;
-    const units = new Set(hit.segs.map((i) => cur[i].unit));
-    const gone = cur.filter((x) => units.has(x.unit));
+    const units = new Set(droppable(hit).map((i) => cur[i].unit));
+    const gone = cur.filter((x) => units.has(x.unit) && !x.disputed);
     dropped.push({ topic_id: topic.id, section: gone[0].section, text: gone.map((x) => x.text).join(" "), gram: hit.gram });
-    cur = cur.filter((x) => !units.has(x.unit));
+    cur = cur.filter((x) => !(units.has(x.unit) && !x.disputed));
   }
   return { items: cur, dropped };
 }

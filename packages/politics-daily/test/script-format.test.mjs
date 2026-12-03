@@ -4,7 +4,7 @@ import test from "node:test";
 import { loadApprovedBrief } from "../src/adapter/research-brief.mjs";
 import { buildCreditText, buildSourcesLine, formatUpdatedVN, graphicVisual, toScriptVisual } from "../src/script/format.mjs";
 import { buildScript } from "../src/script/build.mjs";
-import { dropCopied, dropCopiedShort, speechUnits, splitForSpeech, splitWords, topicItems } from "../src/script/template.mjs";
+import { pickShortCut, dropCopied, dropCopiedShort, speechUnits, splitForSpeech, splitWords, topicItems } from "../src/script/template.mjs";
 import { splitSentences, splitSubtitle, validateChunks, wrapLines } from "../src/script/subtitle.mjs";
 import { findCopied, ngramSet, scanCopied, validateScript } from "../src/script/validate.mjs";
 
@@ -381,4 +381,40 @@ test("validateScript: nhiều chuỗi dup8 trong một lớp phủ chỉ báo 1 
   s.segments[0].overlay = { type: "lower_third", lines: ["Tổng tham mưu trưởng Iran tuyên bố sẽ tấn công hạ tầng năng lượng khu vực", "ngay sau đó Mỹ đã triển khai thêm tàu chiến tới vùng Vịnh"] };
   const r = validateScript(s, { corpus: [src], brief: miniBrief });
   assert.equal(r.errors.filter((e) => e.code === "dup8" && /overlay/.test(e.at)).length, 1, JSON.stringify(r.errors));
+});
+
+const mkTopic = (summary) => ({ id: "t", shortTitle: "Tin T", title: "Tin T", summary, background: "", parties: [], facts: [], sources: [], quotes: [] });
+const bodyOf = (r) => r.items.filter((x) => x.section === "body").map((x) => x.text);
+const NOCOPY = ngramSet(["không liên quan gì cả ở đây hết"]);
+
+test("dropCopiedShort: câu Iran thật — không bỏ mệnh đề điều kiện 'nếu…' (nới 3 đoạn)", () => {
+  const t = mkTopic("Ngày 2/12, Tổng tham mưu trưởng lực lượng vũ trang Iran tuyên bố sẽ tấn công hạ tầng năng lượng toàn khu vực, kể cả cảng xuất khẩu dầu, nếu cơ sở năng lượng của Iran bị đánh. Lực lượng Vệ binh Cách mạng (IRGC) tuyên bố ba tàu chở dầu trúng thủy lôi ở eo Hormuz ngày 1/12.");
+  const r = dropCopiedShort(topicItems(t, 1, "short"), NOCOPY, t);
+  const body = bodyOf(r).join(" ");
+  assert.match(body, /nếu cơ sở năng lượng của Iran bị đánh\.$/);
+  assert.equal(bodyOf(r).length, 3);
+  assert.ok(r.extended && !r.unsafe && !r.cut);
+});
+
+test("dropCopiedShort: câu Israel thật — giữ ý Eisenkot công bố liên minh, không chỉ 'Sau bầu cử 27/10.'", () => {
+  const t = mkTopic("Sau bầu cử 27/10, lãnh đạo đảng Yashar Gadi Eisenkot công bố thỏa thuận liên minh ngày 1/12 và chuẩn bị lập chính phủ thay ông Netanyahu. Ngày 2/12, đồng minh then chốt Naftali Bennett tuyên bố không ủng hộ.");
+  const r = dropCopiedShort(topicItems(t, 1, "short"), NOCOPY, t);
+  const body = bodyOf(r).join(" ");
+  assert.match(body, /Eisenkot công bố thỏa thuận liên minh/);
+  assert.ok(body.split(/\s+/).length >= 8 && /[.!?]$/.test(body) && r.cut && !r.unsafe);
+});
+
+test("dropCopiedShort: phần bị bỏ mở bằng từ điều kiện mà 3 đoạn vẫn không đủ → short_unsafe_cut, không tự cắt", () => {
+  const lead = ["a", "b", "c", "d"].map((x, i) => ({ text: ["Bộ trưởng Quốc phòng tuyên bố sẽ triển khai quân đội tới vùng biên giới phía bắc,", "kể cả các đơn vị tên lửa phòng không tầm xa của quân khu,", "nếu đối phương không rút quân khỏi khu vực,", "trừ khi hai bên đạt được thỏa thuận."][i] }));
+  const k = pickShortCut(lead, 2);
+  assert.ok(k.unsafe && k.n === lead.length);
+  const cond = pickShortCut(lead.slice(0, 3).concat({ text: "trừ khi hai bên đạt thỏa thuận." }), 2);
+  assert.ok(cond.unsafe || cond.extended);
+});
+
+test("pickShortCut: phần giữ lại phải ≥ 8 từ; ngắn quá thì lấy đủ 2 đoạn", () => {
+  const lead = [{ text: "Sau bầu cử 27/10," }, { text: "lãnh đạo đảng Eisenkot công bố thỏa thuận liên minh ngày 1/12" }, { text: "và chuẩn bị lập chính phủ." }];
+  assert.equal(pickShortCut(lead, 2).n, 2);
+  const ok = [{ text: "Tổng thống Mỹ tuyên bố sẽ áp thuế mới lên hàng nhập khẩu," }, { text: "bắt đầu từ tuần sau," }, { text: "theo văn phòng báo chí." }];
+  assert.equal(pickShortCut(ok, 2).n, 2);
 });

@@ -218,6 +218,38 @@ export function dropCopied(items, corpusSet, topic) {
   return { items: stripUnit(r.items), dropped: r.dropped };
 }
 
+/** Từ mở đầu phần BỊ BỎ khiến việc cắt đổi nghĩa (điều kiện/giới hạn/đối lập): không được cắt ngay trước chúng. */
+const LIMITING_START = /^(nếu|trừ khi|với điều kiện|chỉ khi|miễn là|nhưng|tuy nhiên|song|dù|mặc dù|ngoại trừ|chừng nào|hễ|giả sử|trong khi)(?![\p{L}\p{N}])/iu;
+/** Mở đầu trạng ngữ (thời gian/nơi chốn/căn cứ): phần này đứng một mình thì chưa có vị ngữ chính. */
+const ADVERBIAL_START = /^(ngày|sau|trước|tại|khi|từ|theo|vào|trong|hôm|đầu|cuối|sáng|chiều|tối|tuần|tháng|năm|ở)(?![\p{L}\p{N}])/iu;
+const hasMainPredicate = (text) => {
+  const t = text.trim();
+  if (!ADVERBIAL_START.test(t)) return true;
+  // bỏ trạng ngữ dẫn đầu (tới dấu phẩy đầu tiên): phần còn lại phải đủ dài để có chủ ngữ + vị ngữ
+  const i = t.indexOf(",");
+  return i >= 0 && words(t.slice(i + 1)).length >= 4;
+};
+
+/**
+ * Chọn số đoạn giữ lại của câu dẫn dài hơn `maxChunks`.
+ * - Ưu tiên cắt ở ranh giới mệnh đề kết dấu phẩy/chấm, nhưng phần giữ lại phải ≥ 8 từ và có vị ngữ chính; không thì lấy đủ `maxChunks`.
+ * - Phần bị bỏ bắt đầu bằng từ điều kiện/giới hạn: nới tới maxChunks+1 đoạn; vẫn còn đoạn bị bỏ như vậy thì `unsafe` (không tự cắt, báo biên tập).
+ */
+export function pickShortCut(lead, maxChunks = 2) {
+  const clauseEnd = (x) => /[,;:–—.]$/.test(x.text.trim());
+  const kept = (n) => lead.slice(0, n).map((x) => x.text).join(" ");
+  const good = (n) => words(kept(n)).length >= 8 && hasMainPredicate(kept(n));
+  let n = maxChunks;
+  while (n > 1 && !(clauseEnd(lead[n - 1]) && good(n))) n--;
+  if (!(clauseEnd(lead[n - 1]) && good(n))) n = maxChunks;
+  let extended = false;
+  while (n < lead.length && LIMITING_START.test(lead[n].text.trim())) {
+    if (n >= maxChunks + 1) return { n: lead.length, unsafe: true, extended: true };
+    n++; extended = true;
+  }
+  return { n, unsafe: false, extended };
+}
+
 /**
  * Bản short (validator: body 1–2 đoạn): sau khi bỏ câu trùng, chọn TRỌN câu theo thứ tự, câu nào còn vừa chỗ trống (≤ `maxChunks` đoạn) cho tới khi đủ đoạn.
  * Nếu mọi câu đều dài hơn `maxChunks` đoạn thì lấy câu đầu, cắt còn `maxChunks` đoạn và kết bằng dấu chấm (`cut` = true, build ghi cảnh báo).
@@ -232,22 +264,21 @@ export function dropCopiedShort(items, corpusSet, topic, maxChunks = 2) {
   // ưu tiên câu dẫn (câu đầu còn sót sau khi bỏ câu chép): vừa thì giữ trọn, quá dài thì cắt ở ranh giới mệnh đề rồi kết dấu chấm;
   // các câu sau chỉ thêm khi còn chỗ. Câu dẫn chỉ mất khi chính nó bị dropRaw loại (chép nguyên văn).
   const body = [];
-  let cut = false;
+  let cut = false, unsafe = false, extended = false;
   if (units.length) {
     const [lead, ...rest] = units;
     if (lead.length <= maxChunks) {
       body.push(...lead);
       for (const u of rest) if (body.length + u.length <= maxChunks) body.push(...u);
     } else {
-      cut = true;
-      const clauseEnd = (x) => /[,;:–—.]$/.test(x.text.trim());
-      let k = maxChunks;
-      while (k > 1 && !clauseEnd(lead[k - 1])) k--;
-      if (!clauseEnd(lead[k - 1])) k = maxChunks;
-      body.push(...lead.slice(0, k));
-      body[k - 1] = { ...body[k - 1], text: ensureStop(body[k - 1].text.replace(/[,;:–—\s]+$/, "")) };
+      const k = pickShortCut(lead, maxChunks);
+      if (k.unsafe) unsafe = true;
+      else if (k.n < lead.length) cut = true;
+      if (k.extended) extended = true;
+      body.push(...lead.slice(0, k.n));
+      if (!k.unsafe && k.n < lead.length) body[k.n - 1] = { ...body[k.n - 1], text: ensureStop(body[k.n - 1].text.replace(/[,;:–—\s]+$/, "")) };
     }
   }
   // giữ nguyên vị trí tương đối: phần đầu (title) trước, body sau
-  return { items: stripUnit([...head, ...body]), dropped: r.dropped, thin: !body.length, cut };
+  return { items: stripUnit([...head, ...body]), dropped: r.dropped, thin: !body.length, cut, unsafe, extended };
 }

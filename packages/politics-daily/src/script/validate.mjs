@@ -313,7 +313,7 @@ function checkOrder(segments, format, err, partial) {
   if (format === "short") {
     const perTopic = new Map();
     for (const s of segments) if (s.section === "body") perTopic.set(s.topic_id, (perTopic.get(s.topic_id) ?? 0) + 1);
-    for (const [t, n] of perTopic) if (n > 2) err("order", `topic:${t}`, "bản short mỗi tin chỉ 1–2 câu body");
+    for (const [t, n] of perTopic) if (n > 3) err("order", `topic:${t}`, "bản short mỗi tin tối đa 3 đoạn body (2, hoặc 3 khi phải giữ mệnh đề điều kiện/giới hạn của câu dẫn)");
   }
   const reopened = new Set();
   let prev = null;

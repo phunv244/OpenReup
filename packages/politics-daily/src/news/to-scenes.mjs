@@ -5,7 +5,10 @@
  */
 import { PACING, PACING_EXEMPT_CARDS, SCENES_SCHEMA, applyTts } from "../video/scene-schema.mjs";
 import { validateScenes } from "../video/validate.mjs";
-import { MAX_SCENES_PER_VISUAL } from "../script/format.mjs";
+import { MAX_SCENES_PER_VISUAL, graphicVisual } from "../script/format.mjs";
+
+/** Khoảng lặng cuối cảnh tối đa (s); cảnh có lời ngắn hơn (5 − PAD_MAX_SEC) s thì gộp vào cảnh liền kề cùng phần. */
+export const PAD_MAX_SEC = 2.5;
 
 const KIND_TYPE = { image: "image", video: "video", graphic: "card" };
 /** Mục kịch bản có thẻ riêng; mục còn lại dùng thẻ đồ họa thay hình. */
@@ -16,16 +19,18 @@ function groupSegments(segments) {
   const groups = [];
   for (const s of segments) {
     const last = groups.at(-1);
-    const same = last && last.topic_id === s.topic_id && last.ref === s.visual?.ref && (s.topic_id !== null || last.section === s.section);
+    // không gộp qua ranh giới section (title/body/…) để scene.meta.section đúng và kiểm source_ids theo đúng phần
+    const same = last && last.topic_id === s.topic_id && last.ref === s.visual?.ref && last.section === s.section;
     if (same) last.segs.push(s); else groups.push({ topic_id: s.topic_id, section: s.section, ref: s.visual?.ref, segs: [s] });
   }
   return groups;
 }
 
 /**
- * Chia lại các câu của một tin theo thời lượng TTS thật để mỗi cảnh nằm trong 5–8 s (quy hoạch động): gộp câu ngắn liền nhau, tách câu dài ở ranh giới câu.
- * Phạt nhẹ khi một cảnh gộp nhiều hình khác nhau (cảnh dùng hình của câu đầu). Một câu đơn dài hơn 8 s không tách được ở đây: validateScenes vẫn báo E_PACING.
- * @param {any[]} segs  các câu liền nhau cùng tin, đều có `duration` > 0
+ * Chia lại các câu CÙNG tin + CÙNG phần + CÙNG hình theo thời lượng TTS thật (quy hoạch động): chỉ TÁCH run quá 8 s ở ranh giới câu.
+ * KHÔNG gộp câu khác hình (gộp làm mất hình và lệch lời–hình). Run ngắn hơn 5 s đứng riêng; `toScenes` kéo thời lượng cảnh tới mức tối thiểu bằng khoảng lặng (meta.pad_sec).
+ * Một câu đơn dài hơn 8 s không tách được ở đây: validateScenes vẫn báo E_PACING.
+ * @param {any[]} segs  các câu liền nhau cùng tin/phần/hình, đều có `duration` > 0
  * @returns {{ topic_id: any, section: string, ref: string, segs: any[] }[]}
  */
 export function rebalanceBlock(segs, { minSec = PACING.minSec, maxSec = PACING.maxSec } = {}) {
@@ -33,11 +38,10 @@ export function rebalanceBlock(segs, { minSec = PACING.minSec, maxSec = PACING.m
   dp[0] = 0;
   for (let i = 1; i <= n; i++) {
     let sum = 0;
-    const refs = new Set();
     for (let j = i; j >= 1; j--) {
-      sum += segs[j - 1].duration; refs.add(segs[j - 1].visual?.ref);
+      sum += segs[j - 1].duration;
       if (sum > maxSec * 2 && j < i) break;
-      const c = dp[j - 1] + (sum < minSec ? (minSec - sum) * 2 : sum > maxSec ? (sum - maxSec) * 3 : 0) + (refs.size - 1) * 0.5 + 0.01;
+      const c = dp[j - 1] + (sum < minSec ? (minSec - sum) * 1 : sum > maxSec ? (sum - maxSec) * 10 : 0) + 0.01;
       if (c < dp[i]) { dp[i] = c; cut[i] = j - 1; }
     }
   }
@@ -46,7 +50,7 @@ export function rebalanceBlock(segs, { minSec = PACING.minSec, maxSec = PACING.m
   return groups;
 }
 
-/** Nhóm cảnh theo TTS thật: thẻ mở đầu/liệt kê/kết giữ nguyên, các phần còn lại chia lại 5–8 s theo từng tin. */
+/** Nhóm cảnh theo TTS thật: thẻ mở đầu/liệt kê/kết giữ nguyên; các phần còn lại tách run quá dài thành cảnh 5–8 s (không gộp khác hình, không qua ranh giới phần). */
 function groupWithDurations(segments) {
   const groups = [];
   for (let i = 0; i < segments.length;) {
@@ -54,10 +58,72 @@ function groupWithDurations(segments) {
     let j = i + 1;
     while (j < segments.length && segments[j].topic_id === s.topic_id && (s.topic_id !== null || segments[j].section === s.section) && PACING_EXEMPT_CARDS.includes(segments[j].section) === exempt) j++;
     const block = segments.slice(i, j);
-    if (exempt) groups.push(...groupSegments(block)); else groups.push(...rebalanceBlock(block));
+    if (exempt) groups.push(...groupSegments(block)); else for (const run of groupSegments(block)) groups.push(...rebalanceBlock(run.segs));
     i = j;
   }
   return groups;
+}
+
+const sumDur = (g) => g.segs.reduce((a, s) => a + s.duration, 0);
+const tokens = (t) => new Set(String(t).normalize("NFC").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length >= 3));
+
+/**
+ * Sau khi đã chia/gộp cảnh theo TTS thật: (1) gộp cảnh có lời < 5 − PAD_MAX_SEC s vào cảnh liền kề cùng tin + cùng phần nếu tổng ≤ 8 s
+ * và không làm mất hình nào khỏi video; (2) gán lại hình THEO CẢNH sao cho mỗi hình ≤ MAX_SCENES_PER_VISUAL cảnh/tin: giữ hình cũ ở 2 lần dùng đầu,
+ * các cảnh dư lấy hình khác của cùng tin (ưu tiên hình chưa dùng, rồi hợp nội dung); hết hình thì dùng thẻ đồ họa riêng.
+ * Không đổi thứ tự câu; tập hình ảnh/video của mỗi tin giữ nguyên.
+ * @returns {{ groups: any[], graphics: any[], fallbackTopics: Record<string, number>, merged: number }}
+ */
+export function allocateSceneVisuals(groups, visuals) {
+  const exempt = (g) => g.topic_id === null || PACING_EXEMPT_CARDS.includes(g.section);
+  const out = [...groups];
+  const refCount = (tid, ref, skip) => out.filter((g) => g !== skip && g.topic_id === tid && g.ref === ref).length;
+  let merged = 0;
+  for (let changed = true; changed;) {
+    changed = false;
+    for (let i = 0; i < out.length && !changed; i++) {
+      const g = out[i];
+      if (exempt(g) || sumDur(g) >= PACING.minSec - PAD_MAX_SEC) continue;
+      const cands = [i - 1, i + 1].map((k) => out[k]).filter((n) => n && !exempt(n) && n.topic_id === g.topic_id && n.section === g.section && sumDur(n) + sumDur(g) <= PACING.maxSec
+        && (visuals.get(g.ref)?.kind === "graphic" || g.ref === n.ref || refCount(g.topic_id, g.ref, g) >= 1));
+      if (!cands.length) continue;
+      cands.sort((a, b) => Math.abs(sumDur(a) + sumDur(g) - 6.5) - Math.abs(sumDur(b) + sumDur(g) - 6.5));
+      const n = cands[0], at = out.indexOf(n);
+      n.segs = at < i ? [...n.segs, ...g.segs] : [...g.segs, ...n.segs];
+      out.splice(i, 1); merged++; changed = true;
+    }
+  }
+  const graphics = [], fallbackTopics = {};
+  const byTopic = new Map();
+  for (const g of out) if (!exempt(g)) byTopic.set(g.topic_id, [...(byTopic.get(g.topic_id) ?? []), g]);
+  for (const [tid, gs] of byTopic) {
+    const pool = [...new Set(gs.map((g) => g.ref).filter((r) => visuals.get(r)?.kind !== "graphic"))];
+    const use = new Map(), todo = [];
+    for (const g of gs) {
+      const real = visuals.get(g.ref)?.kind !== "graphic";
+      if (real && (use.get(g.ref) ?? 0) < MAX_SCENES_PER_VISUAL) use.set(g.ref, (use.get(g.ref) ?? 0) + 1); else todo.push(g);
+    }
+    let gi = 0;
+    for (const g of todo) {
+      const text = tokens(g.segs.map((s) => s.text).join(" "));
+      const idx = gs.indexOf(g), near = [gs[idx - 1]?.ref, gs[idx + 1]?.ref];
+      let best = null, bestScore = -Infinity;
+      for (const r of pool) {
+        const u = use.get(r) ?? 0;
+        if (u >= MAX_SCENES_PER_VISUAL) continue;
+        const score = [...tokens(visuals.get(r).depicts ?? "")].filter((w) => text.has(w)).length - u * 2 - (near.includes(r) ? 1 : 0);
+        if (score > bestScore) { best = r; bestScore = score; }
+      }
+      if (best) { g.ref = best; use.set(best, (use.get(best) ?? 0) + 1); continue; }
+      const id = `g-${tid}-${++gi}`;
+      let gid = id;
+      while (visuals.has(gid)) gid = `${id}x`;
+      const v = graphicVisual(gid, `Đồ họa nền cảnh ${gi} của tin ${tid}`);
+      visuals.set(gid, v); graphics.push(v); g.ref = gid;
+      fallbackTopics[tid] = (fallbackTopics[tid] ?? 0) + 1;
+    }
+  }
+  return { groups: out, graphics, fallbackTopics, merged };
 }
 
 /**
@@ -68,11 +134,20 @@ export function toScenes(script, { voice, kind = "news", sampleLabel = null, asp
   const visuals = new Map(script.visuals.map((v) => [v.id, v]));
   const topicOf = new Map(script.topics.map((t) => [t.id, t]));
   const real = script.segments.every((s) => typeof s.duration === "number" && s.duration > 0);
-  const scenes = (rebalance && real ? groupWithDurations(script.segments) : groupSegments(script.segments)).map((g, i) => {
+  let groups, extra = {};
+  if (rebalance && real) {
+    const r = allocateSceneVisuals(groupWithDurations(script.segments), visuals);
+    groups = r.groups; extra = { graphics: r.graphics, graphic_fallback: r.fallbackTopics, merged_short_scenes: r.merged };
+  } else groups = groupSegments(script.segments);
+  const scenes = groups.map((g, i) => {
     const v = visuals.get(g.ref);
     if (!v) throw new Error(`hình "${g.ref}" không có trong visuals[]`);
     const first = g.segs[0];
-    const tts = g.segs.every((s) => typeof s.duration === "number" && s.duration > 0) ? Math.round(g.segs.reduce((a, s) => a + s.duration, 0) * 1000) / 1000 : null;
+    const voiced = g.segs.every((s) => typeof s.duration === "number" && s.duration > 0) ? Math.round(g.segs.reduce((a, s) => a + s.duration, 0) * 1000) / 1000 : null;
+    // cảnh ngắn hơn 5 s (câu ngắn khác hình đứng riêng): kéo tới mức tối thiểu bằng khoảng lặng cuối cảnh; D7 phải chèn đúng pad_sec
+    const exempt = PACING_EXEMPT_CARDS.includes(g.section);
+    const pad = voiced !== null && real && rebalance && !exempt && voiced < PACING.minSec ? Math.round((PACING.minSec - voiced) * 1000) / 1000 : 0;
+    const tts = voiced === null ? null : Math.round((voiced + pad) * 1000) / 1000;
     const overlay = g.segs.map((s) => s.overlay).find((o) => o && o.type !== "none") ?? { type: "none" };
     const type = KIND_TYPE[v.kind];
     const scene = {
@@ -87,6 +162,7 @@ export function toScenes(script, { voice, kind = "news", sampleLabel = null, asp
         source_ids: [...new Set(g.segs.flatMap((s) => s.source_ids ?? []))],
         segments: g.segs.map((s) => ({ id: s.id, text: s.text, subtitle_chunks: s.subtitle_chunks, duration: s.duration ?? null, overlay: s.overlay })),
         illustration: !!v.illustration,
+        ...(pad > 0 ? { pad_sec: pad, voice_sec: voiced } : {}),
       },
     };
     if (type === "card") scene.card = { kind: CARD_KIND_BY_SECTION[g.section] ?? "graphic", ref: v.id };
@@ -100,7 +176,7 @@ export function toScenes(script, { voice, kind = "news", sampleLabel = null, asp
   return {
     schema: SCENES_SCHEMA, aspect: aspect ?? (script.format === "short" ? "9:16" : "16:9"), voice, sample_label: sampleLabel, kind,
     // trường riêng của tin (lõi bỏ qua)
-    format: script.format, date: script.date, topics: script.topics, scenes,
+    format: script.format, date: script.date, topics: script.topics, ...extra, scenes,
   };
 }
 

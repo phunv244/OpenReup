@@ -35,3 +35,20 @@ test("template trên bản tin thật 03/12: 0 lỗi validate (long và short)",
   const brief = await load();
   for (const format of ["long", "short"]) assert.deepEqual((await buildScript({ brief, format })).errors, [], format);
 });
+
+test("cảnh trên bản tin thật 03/12: 0 E_VISUAL_REUSE (long/short) ở 0,36 s/từ và 1,5/2,3/3,7 s/câu; tập ảnh giữ nguyên; pad ≤ 2,5 s trừ cảnh không gộp được", { skip }, async () => {
+  const { toScenes, validateNewsScenes, withSegmentDurations } = await import("../src/news/to-scenes.mjs");
+  const brief = await load();
+  for (const format of ["long", "short"]) {
+    const { script } = await buildScript({ brief, format });
+    const kind = new Map(script.visuals.map((v) => [v.id, v.kind]));
+    const photos = (refs) => [...new Set(refs)].filter((r) => kind.get(r) && kind.get(r) !== "graphic");
+    const want = photos(script.segments.map((s) => s.visual.ref)).sort();
+    for (const mode of ["word", 1.5, 2.3, 3.7]) {
+      const dur = Object.fromEntries(script.segments.map((s) => [s.id, mode === "word" ? Math.round(s.text.split(/\s+/).length * 36) / 100 : mode]));
+      const d = toScenes(withSegmentDurations(script, dur), { voice: "v" });
+      assert.deepEqual(validateNewsScenes(d, { allowedDirs: ["/"], actualDurations: true }).errors, [], `${format} ${mode}`);
+      assert.deepEqual(photos(d.scenes.filter((s) => s.type !== "card").map((s) => s.meta.visual_ref)).sort(), want, `${format} ${mode}: tập ảnh đổi`);
+    }
+  }
+});

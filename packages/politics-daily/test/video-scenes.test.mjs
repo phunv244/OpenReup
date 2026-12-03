@@ -6,7 +6,7 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { loadApprovedBrief } from "../src/adapter/research-brief.mjs";
 import { buildScript } from "../src/script/build.mjs";
-import { toScenes, validateNewsScenes, withSegmentDurations } from "../src/news/to-scenes.mjs";
+import { allocateSceneVisuals, toScenes, validateNewsScenes, withSegmentDurations } from "../src/news/to-scenes.mjs";
 import { SCENES_SCHEMA, applyTts, needsAuthor, sceneSeconds } from "../src/video/scene-schema.mjs";
 import { validateScenes } from "../src/video/validate.mjs";
 
@@ -161,7 +161,10 @@ test("adapter: script v2 → scenes; lõi bỏ qua trường tin; hợp lệ the
   assert.equal(d.scenes.flatMap((s) => s.meta.segments).length, script.segments.length, "không mất câu nào");
   for (const s of d.scenes) {
     assert.equal(s.duration_sec, null);
-    assert.equal(s.tts_sec, Math.round(s.meta.segments.length * 2.3 * 1000) / 1000);
+    const voiced = Math.round(s.meta.segments.length * 2.3 * 1000) / 1000;
+    const exempt = ["intro", "headlines", "outro"].includes(s.meta.section);
+    assert.equal(s.tts_sec, exempt ? voiced : Math.max(voiced, 5), "cảnh ngắn hơn 5 s được kéo bằng khoảng lặng");
+    if (!exempt && voiced < 5) assert.equal(s.meta.pad_sec, Math.round((5 - voiced) * 1000) / 1000);
     assert.ok(s.narration.length > 0 && s.meta.topic_id !== undefined);
   }
   const r = validateNewsScenes(d, { allowedDirs: ["/"], actualDurations: false });
@@ -206,4 +209,56 @@ test("adapter: kind thẻ theo meta.section; exemptCardKinds chỉ nhận kind �
   const long = scene({ id: "c1", type: "card", tts_sec: 12, card: { kind: "graphic" } });
   const r = validateScenes(doc(long), { ...OPTS, actualDurations: true, exemptCardKinds: ["graphic"] });
   assert.ok(codes(r).includes("E_PACING"), JSON.stringify(r.errors));
+});
+
+test("toScenes: gán hình theo cảnh; tập ảnh/video giữ nguyên; 0 E_VISUAL_REUSE; không gộp qua phần; cảnh ngắn kéo bằng pad_sec", async () => {
+  const brief = await loadApprovedBrief({ file: `${FX}brief-approved.json`, schemaPath: `${FX}brief.schema.json` });
+  for (const format of ["long", "short"]) {
+    const { script } = await buildScript({ brief, format, templateReason: "thử nghiệm" });
+    const kind = new Map(script.visuals.map((v) => [v.id, v.kind]));
+    const photos = (refs) => [...new Set(refs)].filter((r) => kind.get(r) && kind.get(r) !== "graphic").sort();
+    for (const secs of [1.5, 2.3, 3.7]) {
+      const d = toScenes(withSegmentDurations(script, Object.fromEntries(script.segments.map((s) => [s.id, secs]))), { voice: "v" });
+      assert.deepEqual(photos(d.scenes.map((s) => s.meta.visual_ref)), photos(script.segments.map((s) => s.visual.ref)), `${format} ${secs}: mất/thêm hình`);
+      assert.deepEqual(validateNewsScenes(d, { allowedDirs: ["/"], actualDurations: true }).errors.filter((e) => e.code === "E_VISUAL_REUSE"), [], `${format} ${secs}`);
+      const order = d.scenes.flatMap((sc) => sc.meta.segments.map((m) => m.id));
+      assert.deepEqual(order, script.segments.map((x) => x.id), "đổi thứ tự câu");
+      for (const sc of d.scenes) {
+        const segs = sc.meta.segments.map((m) => script.segments.find((x) => x.id === m.id));
+        assert.equal(new Set(segs.map((x) => x.section)).size, 1, `${sc.id}: gộp qua ranh giới phần`);
+        assert.equal(sc.meta.section, segs[0].section);
+      }
+    }
+  }
+});
+
+test("allocateSceneVisuals: mỗi hình ≤ 2 cảnh/tin, hết hình thì thẻ đồ họa riêng, hình ảnh không mất, gộp cảnh ngắn", () => {
+  const vis = (id, kind = "image") => ({ id, kind, depicts: id, author: "A", license: "CC0", source_page: "https://x", credit_text: "c" });
+  const visuals = new Map([vis("a"), vis("b")].map((v) => [v.id, v]));
+  const seg = (i, ref, dur, section = "body") => ({ id: `x${i}`, topic_id: "t", section, text: `câu ${i}`, duration: dur, visual: { ref } });
+  const g = (...segs) => ({ topic_id: "t", section: segs[0].section, ref: segs[0].visual.ref, segs });
+  const groups = [g(seg(1, "a", 6)), g(seg(2, "a", 6)), g(seg(3, "a", 6)), g(seg(4, "b", 6)), g(seg(5, "b", 6)), g(seg(6, "b", 6)), g(seg(7, "b", 6))];
+  const r = allocateSceneVisuals(groups, visuals);
+  const count = new Map();
+  for (const x of r.groups) count.set(x.ref, (count.get(x.ref) ?? 0) + 1);
+  assert.equal(count.get("a"), 2); assert.equal(count.get("b"), 2);
+  assert.equal(r.graphics.length, 3); assert.equal(new Set(r.graphics.map((v) => v.id)).size, 3);
+  assert.deepEqual(r.fallbackTopics, { t: 3 });
+  assert.deepEqual(r.groups.flatMap((x) => x.segs.map((s) => s.id)), groups.flatMap((x) => x.segs.map((s) => s.id)));
+  // cảnh có lời 2 s (pad 3 s > 2,5) được gộp vào cảnh cùng phần nếu tổng ≤ 8 s
+  const m = allocateSceneVisuals([g(seg(1, "a", 5.5)), g(seg(2, "b", 2))], new Map([vis("a"), vis("b")].map((v) => [v.id, v])));
+  assert.equal(m.merged, 0, "b chỉ có 1 cảnh: gộp sẽ làm mất hình b");
+  const m2 = allocateSceneVisuals([g(seg(1, "a", 5.5)), g(seg(2, "b", 5.5)), g(seg(3, "b", 2))], new Map([vis("a"), vis("b")].map((v) => [v.id, v])));
+  assert.equal(m2.merged, 1); assert.equal(m2.groups.length, 2);
+});
+
+test("toScenes: câu title và body cùng hình không gộp, nên E_SOURCE_IDS vẫn bắt body thiếu nguồn", () => {
+  const vis = { id: "v1", kind: "image", file: "/x/a.jpg", source_page: "https://x/a", author: "A", license: "CC0", credit_text: "A", depicts: "d" };
+  const seg = (id, section, source_ids) => ({ id, topic_id: "t1", section, text: id, source_ids, duration: 3, visual: { ref: "v1", motion: "none" }, overlay: { type: "none" }, subtitle_chunks: [id] });
+  const script = { format: "long", date: "2026-12-03", topics: [{ id: "t1" }], visuals: [vis], segments: [seg("a", "title", []), seg("b", "body", []), seg("c", "body", ["s1"])] };
+  const d = toScenes(script, { voice: "v" });
+  assert.deepEqual(d.scenes.map((s) => s.meta.section), ["title", "body"]);
+  assert.ok(validateNewsScenes(d, { allowedDirs: ["/"], actualDurations: false }).errors.some((e) => e.code === "E_SOURCE_IDS" && e.scene_id === d.scenes[0].id) === false, "title không cần source_ids");
+  const d2 = toScenes({ ...script, segments: [seg("b", "body", [])] }, { voice: "v" });
+  assert.ok(validateNewsScenes(d2, { allowedDirs: ["/"], actualDurations: false }).errors.some((e) => e.code === "E_SOURCE_IDS"));
 });

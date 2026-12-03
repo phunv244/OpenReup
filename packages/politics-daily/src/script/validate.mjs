@@ -29,6 +29,51 @@ export function findCopied(text, corpusSet, n = NGRAM) {
   return hits;
 }
 
+export const QUOTE_MAX_WORDS = 15;
+
+/**
+ * Quét lời đọc NỐI LIỀN của một nhóm câu (cả tin) tìm chuỗi n từ trùng `corpusSet`; không xét riêng từng câu nên chuỗi
+ * bị ngắt giữa hai câu vẫn bị bắt. Trích dẫn trực tiếp được miễn khi: nằm trong ngoặc kép, ≤ QUOTE_MAX_WORDS từ, và có tên
+ * người nói (họ cuối của một `speakers`) trong 12 từ liền trước/sau, và phần lớn chuỗi (≥ n−3 từ) nằm trong ngoặc.
+ * @param {string[]} texts  lời đọc từng câu theo thứ tự
+ * @returns {{ hits: {gram: string, segs: number[]}[], exempt: {quote: string, words: number, speaker: string, segs: number[]}[] }}
+ */
+export function scanCopied(texts, corpusSet, { speakers = [], n = NGRAM } = {}) {
+  const tok = [], quotes = [];
+  let open = null;
+  texts.forEach((text, seg) => {
+    for (const m of String(text).normalize("NFC").toLowerCase().matchAll(/[\p{L}\p{N}]+|[“”"]/gu)) {
+      const t = m[0];
+      if (t === "“" || (t === '"' && !open)) open = { from: tok.length };
+      else if (t === "”" || t === '"') { if (open) { quotes.push({ ...open, to: tok.length }); open = null; } }
+      else tok.push({ w: t, seg, q: -1 });
+    }
+  });
+  const lastNames = speakers.map((sp) => ({ sp, last: tokenize(sp).at(-1) })).filter((x) => x.last && x.last.length >= 3);
+  quotes.forEach((q, qi) => {
+    for (let i = q.from; i < q.to; i++) tok[i].q = qi;
+    q.words = q.to - q.from;
+    const near = new Set([...tok.slice(Math.max(0, q.from - 12), q.from), ...tok.slice(q.to, q.to + 12)].map((x) => x.w));
+    q.speaker = lastNames.find((x) => near.has(x.last))?.sp ?? "";
+    q.ok = q.words > 0 && q.words <= QUOTE_MAX_WORDS && !!q.speaker;
+  });
+  const hits = [], exemptQ = new Map();
+  for (let i = 0; i + n <= tok.length; i++) {
+    const gram = tok.slice(i, i + n).map((x) => x.w).join(" ");
+    if (!corpusSet.has(gram)) continue;
+    const span = tok.slice(i, i + n);
+    const inQuote = span.filter((x) => x.q >= 0 && quotes[x.q].ok);
+    const segs = [...new Set(span.map((x) => x.seg))];
+    if (inQuote.length >= n - 3) { const qi = inQuote[0].q; exemptQ.set(qi, [...new Set([...(exemptQ.get(qi) ?? []), ...segs])]); }
+    else hits.push({ gram, segs });
+  }
+  const exempt = [...exemptQ].map(([qi, segs]) => ({ quote: tok.slice(quotes[qi].from, quotes[qi].to).map((x) => x.w).join(" "), words: quotes[qi].words, speaker: quotes[qi].speaker, segs }));
+  return { hits, exempt };
+}
+
+/** Tên người nói của các trích dẫn trong brief (dùng cho scanCopied). */
+export const speakersOf = (topic) => (topic?.quotes ?? []).map((q) => q.speaker).filter(Boolean);
+
 /** Văn bản nguồn để so trùng: tiêu đề mọi nguồn trong brief (+ văn bản thô nếu có). */
 export const briefCorpus = (brief, extra = []) => [...brief.topics.flatMap((t) => t.sources.map((s) => s.title)), ...extra];
 
@@ -162,9 +207,19 @@ export function validateScript(script, opts = {}) {
     }
     // phụ đề
     if (typeof s.text === "string") validateChunks(s.text, s.subtitle_chunks, { maxChars: fmt.subtitleMaxChars, maxLines: fmt.subtitleMaxLines }).forEach((m) => err("subtitle", `${at}.subtitle_chunks`, m));
-    // trùng chuỗi 8 từ với nguồn (trừ trích dẫn được đánh dấu)
-    if (corpus && !s.quote && typeof s.text === "string") { const hits = findCopied(s.text, corpus); if (hits.length) err("dup8", `${at}.text`, `trùng chuỗi ${NGRAM} từ với tiêu đề nguồn: "${hits[0]}"`); }
   });
+
+  // trùng chuỗi 8 từ với tiêu đề nguồn: kiểm trên lời đọc nối liền của cả tin (hoặc cả phần intro/headlines/outro)
+  const quoteExempt = [];
+  if (corpus) {
+    const groups = new Map();
+    for (const s of script.segments) if (isObj(s) && typeof s.text === "string") { const k = s.topic_id ?? s.section; (groups.get(k) ?? groups.set(k, []).get(k)).push(s); }
+    for (const [key, segs] of groups) {
+      const { hits, exempt } = scanCopied(segs.map((s) => s.text), corpus, { speakers: speakersOf(briefTopics.get(key)) });
+      hits.forEach((h) => err("dup8", `${segs[h.segs[0]].id}`, `trùng chuỗi ${NGRAM} từ với tiêu đề nguồn: "${h.gram}"`));
+      exempt.forEach((x) => quoteExempt.push({ topic: key, segs: x.segs.map((i) => segs[i].id), quote: x.quote, words: x.words, speaker: x.speaker }));
+    }
+  }
 
   // thứ tự phần + parties
   checkOrder(script.segments, format, err, !!opts.partial);
@@ -198,7 +253,7 @@ export function validateScript(script, opts = {}) {
   const total = totalSeconds(script.segments);
   if (!opts.partial && (total < fmt.minSec || total > fmt.maxSec)) timing("duration", "$", `tổng ${total.toFixed(0)} s ngoài khoảng ${fmt.minSec}–${fmt.maxSec} s của format ${format}`);
 
-  return { errors, warnings };
+  return { errors, warnings, quoteExempt };
 }
 
 function checkOrder(segments, format, err, partial) {

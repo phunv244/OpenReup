@@ -7,7 +7,7 @@ import {
 } from "./format.mjs";
 import { writeTopic, DEFAULT_MODEL } from "./agy.mjs";
 import { splitSubtitle } from "./subtitle.mjs";
-import { assignVisuals, breakCopied, headlineItems, introItems, outroItems, topicItems } from "./template.mjs";
+import { assignVisuals, dropCopied, headlineItems, introItems, outroItems, topicItems } from "./template.mjs";
 import { briefCorpus, ngramSet, validateScript } from "./validate.mjs";
 
 const pad = (n) => String(n).padStart(2, "0");
@@ -46,16 +46,19 @@ export async function buildScript({ brief, format = "long", visualsByTopic = {},
   const results = await mapLimit(brief.topics, agy?.concurrency ?? 2, async (topic, i) => {
     const pool = (visualsByTopic[topic.id] ?? topic.visuals ?? []).map(toScriptVisual);
     if (agy) return { topic, pool, ...(await writeTopic(topic, { ...agy, visuals: pool, format, rank: i + 1, corpus, briefSha: brief.sha256, date: brief.date, bannedTerms: brief.exclude?.bannedTerms ?? [] })) };
-    const fb = assignVisuals(breakCopied(topicItems(topic, i + 1, format), corpusSet), pool, { graphicId: `g-${topic.id}` });
-    return { topic, pool, segments: fb.items, graphics: fb.graphics, mode: "template", reason: templateReason, call: null };
+    const kept = dropCopied(topicItems(topic, i + 1, format), corpusSet, topic);
+    const fb = assignVisuals(kept.items, pool, { graphicId: `g-${topic.id}` });
+    return { topic, pool, segments: fb.items, graphics: fb.graphics, mode: "template", reason: templateReason, call: null, dropped: kept.dropped };
   });
 
   const topicSegs = [];
+  const dup8Dropped = [];
   results.forEach((r, i) => {
     const { topic } = r;
     r.pool.forEach(addVisual);
     r.graphics.forEach(addVisual);
     if (r.call) calls.push(r.call);
+    dup8Dropped.push(...(r.dropped ?? []));
     topicsOut.push({ id: topic.id, script_mode: r.mode, reason: r.reason, card: { title: topic.shortTitle, sources_line: buildSourcesLine(topic) } });
     r.segments.forEach((s, j) => topicSegs.push({ ...s, id: `t${i + 1}-s${pad(j + 1)}` }));
   });
@@ -78,8 +81,9 @@ export async function buildScript({ brief, format = "long", visualsByTopic = {},
     agy: agy ? { model: agy.model ?? DEFAULT_MODEL, calls } : null,
     topics: topicsOut, segments, visuals: [...visuals.values()].filter((v) => used.has(v.id)),
   };
-  const { errors, warnings } = validateScript(script, { brief, format, corpus });
-  return { script, errors, warnings };
+  const { errors, warnings, quoteExempt } = validateScript(script, { brief, format, corpus });
+  for (const d of dup8Dropped) warnings.push({ code: "dup8_dropped", at: d.topic_id, message: `bỏ câu [${d.section}] trùng tiêu đề nguồn ("${d.gram}"): ${d.text}` });
+  return { script, errors, warnings, report: { dup8_dropped: dup8Dropped, quote_exempt: quoteExempt } };
 }
 
 /** script.md: bản đọc nhanh cho người duyệt. */

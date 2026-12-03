@@ -4,7 +4,7 @@
  */
 import { MAX_SCENES_PER_VISUAL, SCENE_MAX_S, SCENE_MIN_S, estimateSeconds, graphicVisual, words } from "./format.mjs";
 import { splitClauses, splitSentences } from "./subtitle.mjs";
-import { findCopied } from "./validate.mjs";
+import { scanCopied, speakersOf } from "./validate.mjs";
 
 const MOTION_CYCLE = ["zoom_in", "pan_l", "zoom_out", "pan_r"];
 const STOP = new Set(["của", "và", "các", "những", "một", "trong", "với", "cho", "được", "bị", "tại", "từ", "này", "đó", "khi", "đã", "sẽ", "như", "cũng", "nhiều", "hình", "ảnh", "cảnh"]);
@@ -13,11 +13,34 @@ const toks = (s) => new Set(String(s).normalize("NFC").toLowerCase().split(/[^\p
 export const partyShortName = (name) => String(name).replace(/\s*\(.*?\)\s*/g, " ").replace(/\s+/g, " ").trim();
 const ensureStop = (t) => (/[.!?…]["”')]?$/.test(t) ? t : `${t}.`);
 
-/** Tách văn bản thành các đoạn nói ≤ maxWords từ: theo câu, câu dài thì gộp các mệnh đề; mệnh đề quá dài thì chia theo từ. */
-export function splitForSpeech(text, maxWords = 18) {
-  const out = [];
-  for (const sentence of splitSentences(text)) {
-    if (words(sentence).length <= maxWords) { out.push(sentence); continue; }
+// Từ nối/giới từ: cắt ngay TRƯỚC những từ này thì không chẻ đôi từ ghép (tiếng Việt tính theo âm tiết: "hư | hại", "kinh | tế").
+const BREAK_BEFORE = new Set(["và", "của", "ở", "tại", "với", "để", "cho", "trong", "từ", "khi", "nhưng", "nên", "sau", "trước", "giữa", "về", "theo", "bởi", "do", "nếu", "mà", "đã", "sẽ", "đang", "bị", "được", "cùng", "hoặc", "trên", "dưới", "sang", "vào", "ra"]);
+const MIN_PIECE = 4;
+
+/** Chia một mệnh đề quá dài thành các đoạn đều nhau ≤ maxWords, ưu tiên cắt trước từ nối (lệch tối đa 5 từ so với điểm chia đều). */
+export function splitWords(w, maxWords) {
+  const n = w.length, k = Math.ceil(n / maxWords);
+  const cuts = [0];
+  for (let j = 1; j < k; j++) {
+    const prev = cuts.at(-1);
+    const lo = Math.max(prev + MIN_PIECE, n - (k - j) * maxWords), hi = Math.min(prev + maxWords, n - (k - j) * MIN_PIECE);
+    const target = Math.min(hi, Math.max(lo, Math.round((n * j) / k)));
+    let best = target;
+    for (let d = 0; d <= 5; d++) {
+      const c = [target - d, target + d].find((x) => x >= lo && x <= hi && BREAK_BEFORE.has(w[x].toLowerCase()) && !BREAK_BEFORE.has(w[x - 1].toLowerCase()));
+      if (c !== undefined) { best = c; break; }
+    }
+    cuts.push(best);
+  }
+  cuts.push(n);
+  return cuts.slice(0, -1).map((a, i) => w.slice(a, cuts[i + 1]).join(" "));
+}
+
+/** Tách văn bản thành các câu, mỗi câu là danh sách đoạn nói ≤ maxWords từ (câu dài thì gộp các mệnh đề; mệnh đề quá dài thì chia theo từ). */
+export function speechUnits(text, maxWords = 18) {
+  return splitSentences(text).map((sentence) => {
+    if (words(sentence).length <= maxWords) return [sentence];
+    const out = [];
     let cur = "";
     const push = (c) => { if (c) out.push(c); };
     for (const clause of splitClauses(sentence)) {
@@ -25,12 +48,15 @@ export function splitForSpeech(text, maxWords = 18) {
       if (words(joined).length <= maxWords) { cur = joined; continue; }
       push(cur);
       if (words(clause).length <= maxWords) cur = clause;
-      else { const w = words(clause); let i = 0; for (; i + maxWords < w.length; i += maxWords) push(w.slice(i, i + maxWords).join(" ")); cur = w.slice(i).join(" "); }
+      else { const parts = splitWords(words(clause), maxWords); parts.slice(0, -1).forEach((x) => push(x)); cur = parts.at(-1); }
     }
     push(cur);
-  }
-  return out;
+    return out;
+  });
 }
+
+/** Như speechUnits nhưng trả phẳng các đoạn nói. */
+export const splitForSpeech = (text, maxWords = 18) => speechUnits(text, maxWords).flat();
 
 const dateWords = (iso) => { const [y, m, d] = iso.split("-").map(Number); return `ngày ${d} tháng ${m} năm ${y}`; };
 
@@ -60,18 +86,23 @@ export function topicItems(topic, rank, format) {
   const tid = topic.id;
   const factIds = uniq(topic.facts.flatMap((f) => f.source_ids)).slice(0, 3);
   const baseIds = topic.sources.slice(0, 2).map((s) => s.id);
-  const mk = (section, text, source_ids, overlay = { type: "none" }) => ({ section, topic_id: tid, text, source_ids, overlay });
+  // `unit`: mã câu gốc; các đoạn nói của cùng một câu cùng `unit` để dropCopied bỏ nguyên câu.
+  let unitNo = 0;
+  const mk = (section, text, source_ids, overlay = { type: "none" }, unit = `u${unitNo++}`) => ({ section, topic_id: tid, text, source_ids, overlay, unit });
+  const add = (section, text, ids, overlay, max) => speechUnits(text, max).flatMap((chunks) => { const u = `u${unitNo++}`; return chunks.map((t) => mk(section, t, ids, overlay, u)); });
   const items = [mk("title", ensureStop(`Tin số ${rank}: ${topic.shortTitle}`), [], { type: "lower_third", lines: [topic.title] })];
-  const body = splitForSpeech(topic.summary);
-  if (format === "short") return [...items, ...body.slice(0, 2).map((t) => mk("body", t, factIds))];
-  items.push(...body.map((t) => mk("body", t, factIds)));
-  items.push(...splitForSpeech(topic.background).map((t) => mk("background", t, baseIds)));
+  if (format === "short") {
+    const body = speechUnits(topic.summary).flatMap((chunks) => { const u = `u${unitNo++}`; return chunks.map((t) => mk("body", t, factIds, undefined, u)); });
+    return [...items, ...body.slice(0, 2)];
+  }
+  items.push(...add("body", topic.summary, factIds));
+  items.push(...add("background", topic.background, baseIds));
   for (const p of topic.parties) {
     const name = partyShortName(p.name);
-    splitForSpeech(`Phía ${name}: ${p.position}`).forEach((t) => items.push(mk("parties", t, p.source_ids, { type: "lower_third", party: name, lines: [name] })));
+    items.push(...add("parties", `Phía ${name}: ${p.position}`, p.source_ids, { type: "lower_third", party: name, lines: [name] }));
   }
-  if (topic.significance) items.push(...splitForSpeech(topic.significance).map((t) => mk("analysis", t, baseIds)));
-  for (const w of topic.watchNext ?? []) splitForSpeech(`Cần theo dõi: ${w}`).forEach((t) => items.push(mk("watch_next", t, [])));
+  if (topic.significance) items.push(...add("analysis", topic.significance, baseIds));
+  for (const w of topic.watchNext ?? []) items.push(...add("watch_next", `Cần theo dõi: ${w}`, []));
   return items;
 }
 
@@ -127,25 +158,25 @@ export function assignVisuals(items, visuals, { graphicId = "g-topic", durations
   return { items, graphics };
 }
 
-
-
 /**
- * Câu template trích gần nguyên văn từ brief có thể trùng chuỗi 8 từ với tiêu đề nguồn (luật dup8). Tách câu đó tại một từ ở giữa
- * chuỗi trùng thành hai đoạn nói liền nhau (cùng cảnh, không ngắt giọng): mỗi đoạn không còn chứa trọn chuỗi 8 từ.
- * @param {any[]} items  câu của topicItems()
+ * Luật dup8 cho template: lời đọc nối liền của cả tin không được chứa chuỗi 8 từ trùng tiêu đề nguồn (trừ trích dẫn trực tiếp
+ * hợp lệ, xem scanCopied). Câu nào chứa chuỗi trùng thì BỎ NGUYÊN câu (không cắt, không đổi chữ) và ghi vào `dropped`.
+ * @param {any[]} items  câu của topicItems() (có `unit`)
  * @param {Set<string>} corpusSet  ngramSet(corpus)
+ * @param {any} topic
+ * @returns {{ items: any[], dropped: {topic_id: string, section: string, text: string, gram: string}[] }}
  */
-export function breakCopied(items, corpusSet) {
-  const hits = (t) => findCopied(t, corpusSet).length;
-  const split = (text) => {
-    if (!hits(text)) return [text];
-    const w = text.split(/\s+/);
-    const order = Array.from({ length: w.length - 1 }, (_, i) => i + 1).sort((a, b) => Math.abs(a - w.length / 2) - Math.abs(b - w.length / 2));
-    for (const c of order) {
-      const l = w.slice(0, c).join(" "), r = w.slice(c).join(" ");
-      if (hits(l) + hits(r) < hits(text)) return [...split(l), ...split(r)];
-    }
-    return [text];
-  };
-  return items.flatMap((it) => split(it.text).map((text) => ({ ...it, text })));
+export function dropCopied(items, corpusSet, topic) {
+  let cur = items;
+  const dropped = [];
+  for (;;) {
+    const { hits } = scanCopied(cur.map((x) => x.text), corpusSet, { speakers: speakersOf(topic) });
+    const hit = hits.find((h) => cur[h.segs[0]].section !== "title");
+    if (!hit) break;
+    const units = new Set(hit.segs.map((i) => cur[i].unit));
+    const gone = cur.filter((x) => units.has(x.unit));
+    dropped.push({ topic_id: topic.id, section: gone[0].section, text: gone.map((x) => x.text).join(" "), gram: hit.gram });
+    cur = cur.filter((x) => !units.has(x.unit));
+  }
+  return { items: cur.map(({ unit, ...rest }) => rest), dropped };
 }

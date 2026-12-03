@@ -9,9 +9,9 @@ import os from "node:os";
 import path from "node:path";
 import { FORMATS, MOTIONS, OVERLAY_TYPES, TOPIC_SECTION_ORDER, buildSourcesLine, toScriptVisual } from "./format.mjs";
 import { splitSubtitle } from "./subtitle.mjs";
-import { assignVisuals, breakCopied, topicItems } from "./template.mjs";
+import { assignVisuals, dropCopied, topicItems } from "./template.mjs";
 import { findBannedTerm } from "../adapter/research-brief.mjs";
-import { briefCorpus, ngramSet, findCopied, validateScript } from "./validate.mjs";
+import { briefCorpus, ngramSet, scanCopied, speakersOf, validateScript } from "./validate.mjs";
 
 export const PROMPT_VERSION = "v1";
 /** Id model của agy đã gồm mức suy luận (…-low|medium|high|xhigh); `--effort` đi kèm sẽ bị agy từ chối. */
@@ -188,10 +188,11 @@ export async function writeTopic(topic, o) {
       return { segments, graphics, mode: "llm", reason: "", call };
     }
     // dự phòng template cho riêng tin này
-    const fb = assignVisuals(breakCopied(topicItems(topic, rank, format), corpus), scriptVisuals, { graphicId: `g-${topic.id}` });
+    const kept = dropCopied(topicItems(topic, rank, format), corpus, topic);
+    const fb = assignVisuals(kept.items, scriptVisuals, { graphicId: `g-${topic.id}` });
     call.status = "fallback";
     call.fallback_reason = lastReason || "error";
-    return { segments: fb.items, graphics: fb.graphics, mode: "template", reason: lastReason || "error", call };
+    return { segments: fb.items, graphics: fb.graphics, mode: "template", reason: lastReason || "error", call, dropped: kept.dropped };
   } finally { await rm(workDir, { recursive: true, force: true }); }
 }
 
@@ -207,10 +208,8 @@ export function checkAgyTopic(segments, topic, scriptVisuals, format, corpusSet,
     const hit = findBannedTerm([s.text, ...(s.overlay?.lines ?? []), s.overlay?.party ?? ""].join(" "), bannedTerms);
     if (hit) return { reason: "banned", message: `chứa chuỗi bị loại trừ "${hit}"` };
   }
-  for (const s of segments) {
-    const hits = findCopied(s.text, corpusSet);
-    if (hits.length) return { reason: "dup8", message: `trùng 8 từ: "${hits[0]}"` };
-  }
+  const { hits } = scanCopied(segments.map((s) => s.text), corpusSet, { speakers: speakersOf(topic) });
+  if (hits.length) return { reason: "dup8", message: `trùng 8 từ: "${hits[0].gram}"` };
   const withIds = segments.map((s, i) => ({ ...s, id: `x-s${String(i + 1).padStart(2, "0")}`, subtitle_chunks: [s.text] }));
   const fmt = FORMATS[format];
   // subtitle_chunks không do agy quyết định: dựng lại đúng quy tắc trước khi kiểm cấu trúc.

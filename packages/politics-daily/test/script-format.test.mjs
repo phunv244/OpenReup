@@ -4,8 +4,9 @@ import test from "node:test";
 import { loadApprovedBrief } from "../src/adapter/research-brief.mjs";
 import { buildCreditText, buildSourcesLine, formatUpdatedVN, graphicVisual, toScriptVisual } from "../src/script/format.mjs";
 import { buildScript } from "../src/script/build.mjs";
+import { dropCopied, splitForSpeech, topicItems } from "../src/script/template.mjs";
 import { splitSentences, splitSubtitle, validateChunks, wrapLines } from "../src/script/subtitle.mjs";
-import { findCopied, ngramSet, validateScript } from "../src/script/validate.mjs";
+import { findCopied, ngramSet, scanCopied, validateScript } from "../src/script/validate.mjs";
 
 const FX = new URL("./fixtures/", import.meta.url).pathname;
 const brief = await loadApprovedBrief({ file: `${FX}brief-approved.json`, schemaPath: `${FX}brief.schema.json` });
@@ -59,12 +60,52 @@ test("dup8: bắt chuỗi 8 từ liên tiếp trùng tiêu đề nguồn, bỏ q
   assert.equal(findCopied("rubio claims trump not desperate to schedule", set).length, 0);
 });
 
+const SRC = ["Iran cảnh báo gây khủng hoảng kinh tế tồi tệ nhất nếu Mỹ tái chiến"];
+test("dup8 chạy trên lời đọc nối liền: chuỗi bị ngắt giữa hai câu vẫn bị bắt", () => {
+  const set = ngramSet(["một hai ba bốn năm sáu bảy tám chín"]);
+  assert.equal(scanCopied(["Câu đầu một hai ba bốn", "năm sáu bảy tám chín xong"], set).hits.length, 2);
+  assert.equal(scanCopied(["một hai ba bốn năm sáu bảy"], set).hits.length, 0);
+});
+
+test("dup8: trích dẫn trực tiếp trong ngoặc kép, ≤15 từ, có tên người nói thì được miễn và được ghi lại; thiếu một trong ba thì vẫn lỗi", () => {
+  const set = ngramSet(SRC);
+  const ok = scanCopied(["Ông Mohsen Rezaei cảnh báo gây “khủng hoảng kinh tế tồi tệ nhất” cho Mỹ."], set, { speakers: ["Mohsen Rezaei"] });
+  assert.equal(ok.hits.length, 0);
+  assert.deepEqual(ok.exempt.map((x) => [x.speaker, x.words]), [["Mohsen Rezaei", 7]]);
+  const noSpeaker = scanCopied(["Một quan chức cảnh báo gây “khủng hoảng kinh tế tồi tệ nhất” cho Mỹ."], set, { speakers: ["Mohsen Rezaei"] });
+  assert.ok(noSpeaker.hits.length > 0);
+  const noQuote = scanCopied(["Ông Rezaei cảnh báo gây khủng hoảng kinh tế tồi tệ nhất cho Mỹ."], set, { speakers: ["Mohsen Rezaei"] });
+  assert.ok(noQuote.hits.length > 0);
+  const longQuote = ngramSet([`${"a b c d e f g h i j k l m n o p".split(" ").join(" ")}`]);
+  const q = scanCopied(["Rezaei nói “a b c d e f g h i j k l m n o p” hôm qua."], longQuote, { speakers: ["Mohsen Rezaei"] });
+  assert.ok(q.hits.length > 0, "trích dẫn dài hơn 15 từ không được miễn");
+});
+
+test("dropCopied: bỏ NGUYÊN câu trùng nguồn (cả các đoạn nói của câu), giữ nguyên chữ các câu còn lại, ghi lại câu đã bỏ", () => {
+  const topic = { id: "t", shortTitle: "Tin T", title: "Tin T", summary: "Câu một an toàn. Hai bên cam kết kiên định ủng hộ Triều Tiên trên mọi mặt trận và còn thúc đẩy hợp tác hạ tầng xuyên biên giới. Câu ba cũng an toàn.", background: "", parties: [], facts: [], sources: [], quotes: [] };
+  const set = ngramSet(["Ông Tập cam kết kiên định ủng hộ Triều Tiên"]);
+  const before = topicItems(topic, 1, "long");
+  const { items, dropped } = dropCopied(before, set, topic);
+  assert.equal(dropped.length, 1);
+  assert.match(dropped[0].text, /cam kết kiên định ủng hộ Triều Tiên.*xuyên biên giới\.$/);
+  assert.deepEqual(items.map((x) => x.text), before.filter((x) => !dropped[0].text.includes(x.text)).map((x) => x.text));
+  assert.ok(items.every((x) => !("unit" in x)));
+});
+
+test("splitForSpeech: mệnh đề quá dài chia đều, ≤18 từ, ưu tiên cắt trước từ nối (không chẻ từ ghép), không mất chữ", () => {
+  const text = "Hai quả tên lửa đã làm mặt tiền Đại sứ quán Đức và Nhà hát Opera Quốc gia ở trung tâm Kyiv bị hư hại nặng trong đêm qua khi lực lượng phòng không không kịp đánh chặn";
+  const parts = splitForSpeech(text);
+  assert.equal(parts.join(" "), text);
+  assert.ok(parts.length >= 2 && parts.every((p) => p.split(" ").length <= 18 && p.split(" ").length >= 4), JSON.stringify(parts));
+  for (const p of parts.slice(1)) assert.match(p, /^(và|của|ở|tại|với|để|cho|trong|từ|khi|bị|được|đã|sẽ|đang|nhưng|sau|giữa|về|theo|do|nếu|mà|cùng|hoặc|trên|dưới|sang|vào|ra)\s/);
+});
+
 // ---- validateScript ----
 const mkSeg = (id, section, text, ref, extra = {}) => ({
   id, topic_id: ["intro", "headlines", "outro"].includes(section) ? null : "t", section, text, source_ids: ["s1"], visual: { ref, motion: "zoom_in", focus: [0.5, 0.5] },
   overlay: { type: "none" }, subtitle_chunks: splitSubtitle(text, { maxChars: 42 }), ...extra,
 });
-const miniBrief = { topics: [{ id: "t", sources: [{ id: "s1", outlet: "BBC", title: "Một tiêu đề nguồn khá là dài để thử nghiệm kiểm tra trùng chuỗi tám từ" }, { id: "s2", outlet: "AP", title: "x" }], parties: [{ name: "Bên A (ghi chú)" }, { name: "Bên B" }], updatedAt: "2026-12-03T11:15:00+07:00" }] };
+const miniBrief = { topics: [{ id: "t", quotes: [{ speaker: "Văn Nam" }], sources: [{ id: "s1", outlet: "BBC", title: "Một tiêu đề nguồn khá là dài để thử nghiệm kiểm tra trùng chuỗi tám từ" }, { id: "s2", outlet: "AP", title: "x" }], parties: [{ name: "Bên A (ghi chú)" }, { name: "Bên B" }], updatedAt: "2026-12-03T11:15:00+07:00" }] };
 const vis = (id, over = {}) => ({ id, kind: "image", file: null, match: "event", author: "An", license: "CC BY 4.0", credit_text: "Ảnh: An · CC BY 4.0", source_page: "https://commons.wikimedia.org/wiki/File:x.jpg", illustration: false, ...over });
 const goodScript = () => ({
   schema: "openreup.politics-script/2", date: "2026-12-03", format: "short", script_mode: "template", script_mode_reason: "thử nghiệm",
@@ -123,8 +164,13 @@ test("validateScript: trùng chuỗi 8 từ với nguồn bị chặn, trích d�
   const corpus = [miniBrief.topics[0].sources[0].title];
   const s = goodScript(); s.segments[1].text = "Một tiêu đề nguồn khá là dài để thử nghiệm kiểm tra"; s.segments[1].subtitle_chunks = splitSubtitle(s.segments[1].text, { maxChars: 42 });
   assert.ok(codes(check(s, { corpus })).includes("dup8"));
-  s.segments[1].quote = true;
-  assert.ok(!codes(check(s, { corpus })).includes("dup8"));
+  // trích dẫn trực tiếp trong ngoặc kép có tên người nói (quotes của brief) thì được miễn; cờ `quote` tự gắn trên câu không còn tác dụng
+  s.segments[1].text = "Ông Văn Nam nói “một tiêu đề nguồn khá là dài để thử nghiệm” hôm qua."; s.segments[1].subtitle_chunks = splitSubtitle(s.segments[1].text, { maxChars: 42 });
+  const ok = check(s, { corpus });
+  assert.ok(!codes(ok).includes("dup8"));
+  assert.equal(ok.quoteExempt.length, 1);
+  s.segments[1].quote = true; s.segments[1].text = "Một tiêu đề nguồn khá là dài để thử nghiệm kiểm tra";
+  assert.ok(codes(check(s, { corpus })).includes("dup8"), "cờ quote không còn miễn dup8");
 });
 
 test("validateScript: thứ tự phần và parties", () => {
@@ -174,7 +220,7 @@ test("validateScript: mỗi hình tối đa 2 cảnh/tin (đồ họa tự tạo
 });
 
 // ---- ghép cả bản tin từ brief thật (template) ----
-test("buildScript template từ bản tin approved thật: short và long đều hợp lệ (câu trùng nguồn được tách)", async () => {
+test("buildScript template từ bản tin approved thật: short hợp lệ; long bỏ nguyên câu trùng nguồn (dup8_dropped), không cắt câu", async () => {
   const short = await buildScript({ brief, format: "short", templateReason: "thử nghiệm" });
   assert.deepEqual(short.errors, []);
   assert.equal(short.script.script_mode, "template");
@@ -184,7 +230,10 @@ test("buildScript template từ bản tin approved thật: short và long đều
   assert.deepEqual([...new Set(short.script.segments.map((s) => s.section))].sort(), ["body", "intro", "outro", "title"]);
 
   const long = await buildScript({ brief, format: "long", visualsByTopic: visualsFx, templateReason: "thử nghiệm" });
-  assert.deepEqual(long.errors, [], JSON.stringify(long.errors));
+  assert.ok(!long.errors.some((e) => e.code === "dup8"), JSON.stringify(long.errors));
+  // Câu trùng tiêu đề nguồn bị bỏ NGUYÊN câu và ghi lại; nếu câu đó là toàn bộ lập trường của một bên thì chỉ còn lỗi `parties` (Research phải viết lại).
+  assert.ok(long.report.dup8_dropped.length > 0 && long.warnings.some((w) => w.code === "dup8_dropped"));
+  assert.ok(long.errors.every((e) => e.code === "parties"), JSON.stringify(long.errors));
   const sections = long.script.segments.map((s) => s.section);
   assert.equal(sections[0], "intro"); assert.equal(sections.at(-1), "outro");
   assert.ok(sections.includes("headlines"));

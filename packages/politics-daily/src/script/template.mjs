@@ -26,9 +26,27 @@ export const DISPUTED_MAX_WORDS = 10;
  * với đoạn sau nếu tổng vẫn ≤ DISPUTED_MAX_WORDS. Đoạn nào vẫn dài hơn thì speechUnits chia như câu thường (phẩy, tối đa 18 từ).
  * @returns {string[]}
  */
+/** Tách sau `;`/`:` + khoảng trắng, nhưng không tách khi dấu nằm trong ngoặc đơn (chỉ ngoặc đang mở mới chặn). */
+function splitOutsideParens(text) {
+  const parts = [];
+  let depth = 0, start = 0;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (ch === "(") depth++;
+    else if (ch === ")") depth = Math.max(0, depth - 1);
+    else if (depth === 0 && (ch === ";" || ch === ":") && /\s/.test(text[i + 1] ?? "")) {
+      parts.push(text.slice(start, i + 1));
+      while (/\s/.test(text[i + 1] ?? "")) i++;
+      start = i + 1;
+    }
+  }
+  parts.push(text.slice(start));
+  return parts.filter(Boolean);
+}
+
 export function disputedChunks(text) {
   if (words(text).length <= DISPUTED_MAX_WORDS) return [text];
-  const parts = text.trim().split(/(?<=[;:])\s+/);
+  const parts = splitOutsideParens(text.trim());
   if (parts.length < 2) return speechUnits(text).flat(); // không có ranh giới `;`/`:` → chia như câu thường (theo phẩy, ≤ 18 từ)
   const out = [];
   let cur = "";

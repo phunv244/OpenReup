@@ -602,3 +602,12 @@ test("disputedChunks: câu số liệu dài tách ở ';' và ':' (không đổi
   assert.equal(disputedChunks(noPunct).join(" "), noPunct);
   assert.ok(disputedChunks(noPunct).every((p) => w(p) <= 18), "không có ; : thì chia như câu thường");
 });
+
+test("disputedChunks không tách ; hoặc : nằm trong ngoặc đơn, không đổi chữ", () => {
+  const t = "Reuters: ≥21 (cập nhật: 15:39 giờ VN; chỉ tiêu đề) theo hãng tin quốc tế; France 24 dẫn Bộ trưởng Nội vụ cho biết con số này còn thay đổi";
+  const parts = disputedChunks(t);
+  assert.equal(parts.join(" "), t);
+  for (const p of parts) assert.equal((p.match(/\(/g) ?? []).length, (p.match(/\)/g) ?? []).length, `ngoặc lệch: ${p}`);
+  assert.ok(parts.length >= 2);
+  assert.ok(parts.some((p) => p.includes("15:39 giờ VN; chỉ tiêu đề)")), "dấu ; trong ngoặc bị tách");
+});

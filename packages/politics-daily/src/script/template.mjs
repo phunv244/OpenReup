@@ -213,9 +213,54 @@ const stripUnit = (items) => items.map(({ unit, ...rest }) => rest);
  * @param {any} topic
  * @returns {{ items: any[], dropped: {topic_id: string, section: string, text: string, gram: string}[] }}
  */
-export function dropCopied(items, corpusSet, topic) {
+export function dropCopied(items, corpusSet, topic, { budget } = {}) {
   const r = dropRaw(items, corpusSet, topic);
-  return { items: stripUnit(r.items), dropped: r.dropped };
+  if (budget == null) return { items: stripUnit(r.items), dropped: r.dropped };
+  const b = applyWordBudget(r.items, budget);
+  return { items: stripUnit(b.items), dropped: r.dropped, budgetDropped: b.budgetDropped, wordsBefore: r.items.reduce((n, x) => n + words(x.text).length, 0), wordsAfter: b.words };
+}
+
+/** Thứ tự bỏ khi vượt ngân sách từ của một tin (bỏ trước → sau). title và body không bao giờ bị bỏ. */
+export const BUDGET_DROP_ORDER = ["background", "watch_next", "analysis", "parties"];
+/** Phần có thể bỏ TRỌN (không giữ câu đầu) khi vượt ngân sách; các phần còn lại luôn giữ ≥ 1 câu (parties: mỗi bên ≥ 1 câu). */
+const DROPPABLE_WHOLE = new Set(["background", "watch_next"]);
+/** Câu rào đón/tranh chấp (chưa xác nhận, cáo buộc, phủ nhận, chưa phải…): không bỏ để khỏi biến lời cáo buộc thành sự thật. */
+const CAVEAT = /(?<![\p{L}\p{N}])(chưa|không xác nhận|cáo buộc|phủ nhận|bác bỏ|tranh cãi|khẳng định không|theo tuyên bố)(?![\p{L}\p{N}])/iu;
+
+/**
+ * Ngân sách từ theo tin (bản long): bỏ NGUYÊN câu (unit), từ cuối lên đầu, theo `BUDGET_DROP_ORDER`, dừng ngay khi tổng ≤ `budget`.
+ * Mỗi phần giữ lại ≥ 1 câu đầu (parties: mỗi bên ≥ 1 câu) nên không mất bên nào trong tranh chấp; không cắt giữa câu, không viết lại chữ.
+ * Câu chứa từ điều kiện/giới hạn chỉ bị bỏ cả câu, không bao giờ bị cắt dở.
+ * @param {any[]} items  câu của topicItems() (đã dropCopied nhưng còn `unit`) — dropCopied() trả về đã bỏ `unit`, nên gọi hàm này TRƯỚC stripUnit hoặc truyền items có unit
+ * @returns {{ items: any[], budgetDropped: {topic_id: string, section: string, text: string, words: number}[], words: number }}
+ */
+export function applyWordBudget(items, budget) {
+  const wc = (x) => words(x.text).length;
+  const total = () => cur.reduce((n, x) => n + wc(x), 0);
+  let cur = items;
+  const budgetDropped = [];
+  const unitsOf = (section) => [...new Set(cur.filter((x) => x.section === section).map((x) => x.unit))];
+  const dropUnit = (u) => {
+    const gone = cur.filter((x) => x.unit === u);
+    budgetDropped.push({ topic_id: gone[0].topic_id, section: gone[0].section, text: gone.map((x) => x.text).join(" "), words: gone.reduce((n, x) => n + wc(x), 0) });
+    cur = cur.filter((x) => x.unit !== u);
+  };
+  for (const section of BUDGET_DROP_ORDER) {
+    // parties: câu đầu của mỗi bên (overlay.party) được giữ; các phần khác giữ câu đầu tiên của phần
+    const protectedUnits = new Set();
+    const seenParty = new Set();
+    for (const u of unitsOf(section)) {
+      const first = cur.find((x) => x.unit === u);
+      const key = section === "parties" ? (first.overlay?.party ?? u) : section;
+      if (!DROPPABLE_WHOLE.has(section) && !seenParty.has(key)) { seenParty.add(key); protectedUnits.add(u); }
+    }
+    for (const u of unitsOf(section).reverse()) {
+      if (total() <= budget) break;
+      if (!protectedUnits.has(u) && !CAVEAT.test(cur.filter((x) => x.unit === u).map((x) => x.text).join(" "))) dropUnit(u);
+    }
+    if (total() <= budget) break;
+  }
+  return { items: cur, budgetDropped, words: total() };
 }
 
 /** Từ/cụm điều kiện, giới hạn, đối lập: xuất hiện ở BẤT KỲ chỗ nào trong phần bị bỏ thì việc cắt có thể đổi nghĩa. */

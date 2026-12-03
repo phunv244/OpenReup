@@ -438,6 +438,33 @@ test("pickShortCut: kiểm toàn bộ phần bị bỏ và động từ tường
   assert.ok(evenIf.unsafe || evenIf.n >= 3);
 });
 
+test("applyWordBudget: bỏ nguyên câu background/watch_next trước, giữ title/body/mỗi bên parties/analysis/câu rào đón", async () => {
+  const { applyWordBudget } = await import("../src/script/template.mjs");
+  const it = (section, text, unit, extra = {}) => ({ section, topic_id: "t", text, source_ids: [], overlay: { type: "none" }, unit, ...extra });
+  const items = [
+    it("title", "Tin số 1: Một.", "u0"), it("body", "Nội dung chính của tin này khá dài.", "u1"),
+    it("background", "Bối cảnh một có nhiều chữ hơn mức cần thiết rất nhiều.", "u2"), it("background", "Bối cảnh hai cũng dài tương tự như câu trước đó nhiều.", "u3"),
+    it("parties", "Phía A: lập trường của A.", "u4", { overlay: { party: "A" } }), it("parties", "Phía A: thêm một câu nữa của A khá dài dòng.", "u5", { overlay: { party: "A" } }),
+    it("parties", "Phía B: lập trường của B.", "u6", { overlay: { party: "B" } }),
+    it("analysis", "Nhận định: chưa có xác nhận độc lập về việc này.", "u7"),
+    it("watch_next", "Cần theo dõi: diễn biến tiếp theo của vụ việc.", "u8"),
+  ];
+  const total = (x) => x.reduce((n, i) => n + i.text.split(/\s+/).length, 0);
+  const r = applyWordBudget(items, 30);
+  const secs = r.items.map((x) => x.section);
+  for (const s of ["title", "body", "analysis"]) assert.ok(secs.includes(s), s);
+  assert.deepEqual(r.items.filter((x) => x.section === "parties").map((x) => x.overlay.party).filter((v, i, a) => a.indexOf(v) === i), ["A", "B"]);
+  assert.ok(!secs.includes("background") && !secs.includes("watch_next"));
+  assert.ok(r.items.every((x) => items.some((o) => o.text === x.text)), "không viết lại chữ");
+  assert.equal(r.budgetDropped.filter((d) => d.section === "background").length, 2);
+  assert.equal(r.words, total(r.items));
+  // ngân sách rộng: không bỏ gì
+  assert.equal(applyWordBudget(items, 999).budgetDropped.length, 0);
+  // thứ tự bỏ: dừng ngay khi đủ ngân sách (từ cuối lên đầu)
+  const r2 = applyWordBudget(items, total(items) - 5);
+  assert.equal(r2.budgetDropped.length, 1); assert.equal(r2.budgetDropped[0].section, "background"); assert.match(r2.budgetDropped[0].text, /hai/);
+});
+
 test("validateScript short: 3 đoạn body chỉ hợp lệ với tin short_extended", async () => {
   const { buildScript } = await import("../src/script/build.mjs");
   const { validateScript } = await import("../src/script/validate.mjs");

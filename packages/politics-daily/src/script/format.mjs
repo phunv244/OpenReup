@@ -26,7 +26,7 @@ export const NGRAM = 8;
 
 /** Cấu hình theo format: khoảng thời lượng tổng (giây) và giới hạn phụ đề (ký tự/dòng, số dòng). */
 export const FORMATS = {
-  long: { minSec: 8 * 60, maxSec: 15 * 60, subtitleMaxChars: 42, subtitleMaxLines: 2, targetWordsPerTopic: [260, 340] },
+  long: { minSec: 8 * 60, maxSec: 15 * 60, subtitleMaxChars: 42, subtitleMaxLines: 2, targetWordsPerTopic: [260, 340], wordBudgetPerTopic: 220 },
   short: { minSec: 60, maxSec: 120, subtitleMaxChars: 28, subtitleMaxLines: 2, targetWordsPerTopic: [45, 70] },
 };
 

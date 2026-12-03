@@ -46,12 +46,13 @@ export async function buildScript({ brief, format = "long", visualsByTopic = {},
   const results = await mapLimit(brief.topics, agy?.concurrency ?? 2, async (topic, i) => {
     const pool = (visualsByTopic[topic.id] ?? topic.visuals ?? []).map(toScriptVisual);
     if (agy) return { topic, pool, ...(await writeTopic(topic, { ...agy, visuals: pool, format, rank: i + 1, corpus, briefSha: brief.sha256, date: brief.date, bannedTerms: brief.exclude?.bannedTerms ?? [] })) };
-    const kept = (format === "short" ? dropCopiedShort : dropCopied)(topicItems(topic, i + 1, format), corpusSet, topic);
+    const kept = (format === "short" ? dropCopiedShort(topicItems(topic, i + 1, format), corpusSet, topic) : dropCopied(topicItems(topic, i + 1, format), corpusSet, topic, { budget: fmt.wordBudgetPerTopic }));
     const fb = assignVisuals(kept.items, pool, { graphicId: `g-${topic.id}` });
-    return { topic, pool, segments: fb.items, graphics: fb.graphics, mode: "template", reason: templateReason, call: null, dropped: kept.dropped, thin: !!kept.thin, cut: !!kept.cut, unsafe: !!kept.unsafe, extended: !!kept.extended };
+    return { topic, pool, segments: fb.items, graphics: fb.graphics, mode: "template", reason: templateReason, call: null, dropped: kept.dropped, budget: kept.budgetDropped ? { dropped: kept.budgetDropped, before: kept.wordsBefore, after: kept.wordsAfter } : null, thin: !!kept.thin, cut: !!kept.cut, unsafe: !!kept.unsafe, extended: !!kept.extended };
   });
 
   const topicSegs = [];
+  const wordBudget = [];
   const dup8Dropped = [], shortThin = [], shortCut = [], shortUnsafe = [], shortExtended = [];
   results.forEach((r, i) => {
     const { topic } = r;
@@ -59,6 +60,7 @@ export async function buildScript({ brief, format = "long", visualsByTopic = {},
     r.graphics.forEach(addVisual);
     if (r.call) calls.push(r.call);
     dup8Dropped.push(...(r.dropped ?? []));
+    if (r.budget) wordBudget.push({ topic_id: topic.id, script_mode: r.mode, budget: fmt.wordBudgetPerTopic, words_before: r.budget.before, words_after: r.budget.after, dropped: r.budget.dropped.map(({ section, words, text }) => ({ section, words, text })) });
     if (r.thin) shortThin.push(topic.id);
     if (r.cut) shortCut.push(topic.id);
     if (r.unsafe) shortUnsafe.push(topic.id);
@@ -91,7 +93,7 @@ export async function buildScript({ brief, format = "long", visualsByTopic = {},
   for (const id of shortCut) warnings.push({ code: "short_cut", at: id, message: "bản short: mọi câu tóm tắt dài hơn 2 đoạn nói, đã cắt câu đầu còn 2 đoạn và kết bằng dấu chấm" });
   for (const id of shortUnsafe) errors.push({ code: "short_unsafe_cut", at: id, message: "bản short: câu dẫn quá dài và phần bị cắt mở bằng từ điều kiện/giới hạn (nếu, trừ khi, nhưng…); không tự cắt, cần biên tập câu này" });
   for (const id of shortExtended) warnings.push({ code: "short_extended", at: id, message: "bản short: giữ câu dẫn tới 3 đoạn để không tách mệnh đề điều kiện/giới hạn" });
-  return { script, errors, warnings, report: { dup8_dropped: dup8Dropped, quote_exempt: quoteExempt } };
+  return { script, errors, warnings, report: { word_budget: wordBudget, dup8_dropped: dup8Dropped, quote_exempt: quoteExempt } };
 }
 
 /** script.md: bản đọc nhanh cho người duyệt. */

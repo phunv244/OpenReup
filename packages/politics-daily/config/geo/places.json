@@ -1,0 +1,807 @@
+{
+ "_note": "Tọa độ xấp xỉ (độ thập phân, ±vài km), dùng cho bản đồ minh họa; chưa đối chiếu nguồn chính thức.",
+ "places": [
+  {
+   "id": "kyiv",
+   "label": "Kyiv",
+   "names": [
+    "Kyiv",
+    "Kiev"
+   ],
+   "lon": 30.52,
+   "lat": 50.45
+  },
+  {
+   "id": "kharkiv",
+   "label": "Kharkiv",
+   "names": [
+    "Kharkiv"
+   ],
+   "lon": 36.23,
+   "lat": 49.99
+  },
+  {
+   "id": "zaporizhzhia",
+   "label": "Zaporizhzhia",
+   "names": [
+    "Zaporizhzhia"
+   ],
+   "lon": 35.14,
+   "lat": 47.84
+  },
+  {
+   "id": "bryansk",
+   "label": "Bryansk",
+   "names": [
+    "Bryansk"
+   ],
+   "lon": 34.36,
+   "lat": 53.25
+  },
+  {
+   "id": "belgorod",
+   "label": "Belgorod",
+   "names": [
+    "Belgorod"
+   ],
+   "lon": 36.59,
+   "lat": 50.6
+  },
+  {
+   "id": "stepnohirsk",
+   "label": "Stepnohirsk",
+   "names": [
+    "Stepnohirsk"
+   ],
+   "lon": 35.27,
+   "lat": 47.6
+  },
+  {
+   "id": "orikhiv",
+   "label": "Orikhiv",
+   "names": [
+    "Orikhiv"
+   ],
+   "lon": 35.78,
+   "lat": 47.57
+  },
+  {
+   "id": "huliaipole",
+   "label": "Huliaipole",
+   "names": [
+    "Huliaipole"
+   ],
+   "lon": 36.26,
+   "lat": 47.66
+  },
+  {
+   "id": "sloviansk",
+   "label": "Sloviansk",
+   "names": [
+    "Sloviansk"
+   ],
+   "lon": 37.62,
+   "lat": 48.87
+  },
+  {
+   "id": "kramatorsk",
+   "label": "Kramatorsk",
+   "names": [
+    "Kramatorsk"
+   ],
+   "lon": 37.56,
+   "lat": 48.72
+  },
+  {
+   "id": "kostiantynivka",
+   "label": "Kostiantynivka",
+   "names": [
+    "Kostiantynivka"
+   ],
+   "lon": 37.71,
+   "lat": 48.53
+  },
+  {
+   "id": "dobropillia",
+   "label": "Dobropillia",
+   "names": [
+    "Dobropillia"
+   ],
+   "lon": 37.08,
+   "lat": 48.46
+  },
+  {
+   "id": "pokrovsk",
+   "label": "Pokrovsk",
+   "names": [
+    "Pokrovsk"
+   ],
+   "lon": 37.18,
+   "lat": 48.28
+  },
+  {
+   "id": "cherkasy",
+   "label": "Cherkasy",
+   "names": [
+    "Cherkasy"
+   ],
+   "lon": 32.06,
+   "lat": 49.44
+  },
+  {
+   "id": "benghazi",
+   "label": "Benghazi",
+   "names": [
+    "Benghazi"
+   ],
+   "lon": 20.07,
+   "lat": 32.12
+  },
+  {
+   "id": "brussels",
+   "label": "Brussels",
+   "names": [
+    "Brussels"
+   ],
+   "lon": 4.35,
+   "lat": 50.85
+  },
+  {
+   "id": "gulf-finland",
+   "label": "Vịnh Phần Lan",
+   "names": [
+    "Vịnh Phần Lan"
+   ],
+   "lon": 25.0,
+   "lat": 59.9
+  },
+  {
+   "id": "narva",
+   "label": "Narva–Ivangorod",
+   "names": [
+    "Narva"
+   ],
+   "lon": 28.19,
+   "lat": 59.38
+  },
+  {
+   "id": "koidula",
+   "label": "Koidula",
+   "names": [
+    "Koidula"
+   ],
+   "lon": 27.56,
+   "lat": 57.86
+  },
+  {
+   "id": "luhamaa",
+   "label": "Luhamaa",
+   "names": [
+    "Luhamaa"
+   ],
+   "lon": 27.34,
+   "lat": 57.6
+  },
+  {
+   "id": "viimsi",
+   "label": "Viimsi",
+   "names": [
+    "Viimsi"
+   ],
+   "lon": 24.83,
+   "lat": 59.51
+  },
+  {
+   "id": "tallinn",
+   "label": "Tallinn",
+   "names": [
+    "Tallinn"
+   ],
+   "lon": 24.75,
+   "lat": 59.44
+  },
+  {
+   "id": "riga",
+   "label": "Riga",
+   "names": [
+    "Riga"
+   ],
+   "lon": 24.11,
+   "lat": 56.95
+  },
+  {
+   "id": "vilnius",
+   "label": "Vilnius",
+   "names": [
+    "Vilnius"
+   ],
+   "lon": 25.28,
+   "lat": 54.69
+  },
+  {
+   "id": "kaliningrad",
+   "label": "Kaliningrad",
+   "names": [
+    "Kaliningrad"
+   ],
+   "lon": 20.51,
+   "lat": 54.71
+  },
+  {
+   "id": "hormuz",
+   "label": "Eo Hormuz",
+   "names": [
+    "Eo Hormuz",
+    "Hormuz"
+   ],
+   "lon": 56.5,
+   "lat": 26.6
+  },
+  {
+   "id": "qeshm",
+   "label": "Đảo Qeshm",
+   "names": [
+    "Qeshm"
+   ],
+   "lon": 55.9,
+   "lat": 26.95
+  },
+  {
+   "id": "musandam",
+   "label": "Musandam",
+   "names": [
+    "Musandam"
+   ],
+   "lon": 56.3,
+   "lat": 26.2
+  },
+  {
+   "id": "riyadh",
+   "label": "Riyadh",
+   "names": [
+    "Riyadh"
+   ],
+   "lon": 46.72,
+   "lat": 24.71
+  },
+  {
+   "id": "pyongyang",
+   "label": "Bình Nhưỡng",
+   "names": [
+    "Bình Nhưỡng",
+    "Pyongyang"
+   ],
+   "lon": 125.75,
+   "lat": 39.02
+  },
+  {
+   "id": "beijing",
+   "label": "Bắc Kinh",
+   "names": [
+    "Bắc Kinh",
+    "Beijing"
+   ],
+   "lon": 116.4,
+   "lat": 39.9
+  },
+  {
+   "id": "tianjin",
+   "label": "Thiên Tân",
+   "names": [
+    "Thiên Tân",
+    "Tianjin"
+   ],
+   "lon": 117.2,
+   "lat": 39.13
+  },
+  {
+   "id": "jerusalem",
+   "label": "Jerusalem",
+   "names": [
+    "Jerusalem",
+    "Knesset"
+   ],
+   "lon": 35.21,
+   "lat": 31.77
+  }
+ ],
+ "countries": [
+  {
+   "iso": "UKR",
+   "label": "Ukraine",
+   "names": [
+    "Ukraine"
+   ],
+   "context": true
+  },
+  {
+   "iso": "RUS",
+   "label": "Nga",
+   "names": [
+    "Nga",
+    "Phía Nga"
+   ],
+   "context": true
+  },
+  {
+   "iso": "BLR",
+   "label": "Belarus",
+   "names": [
+    "Belarus"
+   ],
+   "context": true
+  },
+  {
+   "iso": "POL",
+   "label": "Ba Lan",
+   "names": [
+    "Ba Lan"
+   ],
+   "context": false
+  },
+  {
+   "iso": "LBY",
+   "label": "Libya",
+   "names": [
+    "Libya"
+   ],
+   "context": false
+  },
+  {
+   "iso": "ALB",
+   "label": "Albania",
+   "names": [
+    "Albania"
+   ],
+   "context": false
+  },
+  {
+   "iso": "EST",
+   "label": "Estonia",
+   "names": [
+    "Estonia"
+   ],
+   "context": false
+  },
+  {
+   "iso": "LVA",
+   "label": "Latvia",
+   "names": [
+    "Latvia"
+   ],
+   "context": false
+  },
+  {
+   "iso": "LTU",
+   "label": "Lithuania",
+   "names": [
+    "Lithuania"
+   ],
+   "context": false
+  },
+  {
+   "iso": "FIN",
+   "label": "Phần Lan",
+   "names": [
+    "Phần Lan"
+   ],
+   "context": true
+  },
+  {
+   "iso": "IRN",
+   "label": "Iran",
+   "names": [
+    "Iran"
+   ],
+   "context": true
+  },
+  {
+   "iso": "SAU",
+   "label": "Ả Rập Xê Út",
+   "names": [
+    "Ả Rập Xê Út"
+   ],
+   "context": true
+  },
+  {
+   "iso": "OMN",
+   "label": "Oman",
+   "names": [
+    "Oman"
+   ],
+   "context": false
+  },
+  {
+   "iso": "PRK",
+   "label": "Triều Tiên",
+   "names": [
+    "Triều Tiên"
+   ],
+   "context": true
+  },
+  {
+   "iso": "CHN",
+   "label": "Trung Quốc",
+   "names": [
+    "Trung Quốc"
+   ],
+   "context": true
+  },
+  {
+   "iso": "KOR",
+   "label": "Hàn Quốc",
+   "names": [
+    "Hàn Quốc"
+   ],
+   "context": true
+  },
+  {
+   "iso": "TUR",
+   "label": "Thổ Nhĩ Kỳ",
+   "names": [
+    "Thổ Nhĩ Kỳ"
+   ],
+   "context": true
+  },
+  {
+   "iso": "ISR",
+   "label": "Israel",
+   "names": [
+    "Israel"
+   ],
+   "context": true
+  },
+  {
+   "iso": "ARE",
+   "label": "UAE",
+   "names": [
+    "UAE"
+   ],
+   "context": true
+  },
+  {
+   "iso": "IRQ",
+   "label": "Iraq",
+   "names": [
+    "Iraq"
+   ],
+   "context": true
+  },
+  {
+   "iso": "ROU",
+   "label": "Romania",
+   "names": [
+    "Romania"
+   ],
+   "context": true
+  },
+  {
+   "iso": "MDA",
+   "label": "Moldova",
+   "names": [
+    "Moldova"
+   ],
+   "context": true
+  },
+  {
+   "iso": "SVK",
+   "label": "Slovakia",
+   "names": [
+    "Slovakia"
+   ],
+   "context": true
+  },
+  {
+   "iso": "HUN",
+   "label": "Hungary",
+   "names": [
+    "Hungary"
+   ],
+   "context": true
+  },
+  {
+   "iso": "DEU",
+   "label": "Đức",
+   "names": [
+    "Đức"
+   ],
+   "context": true
+  },
+  {
+   "iso": "BEL",
+   "label": "Bỉ",
+   "names": [
+    "Bỉ"
+   ],
+   "context": true
+  },
+  {
+   "iso": "LBN",
+   "label": "Liban",
+   "names": [
+    "Liban"
+   ],
+   "context": true
+  },
+  {
+   "iso": "SYR",
+   "label": "Syria",
+   "names": [
+    "Syria"
+   ],
+   "context": true
+  },
+  {
+   "iso": "JOR",
+   "label": "Jordan",
+   "names": [
+    "Jordan"
+   ],
+   "context": true
+  },
+  {
+   "iso": "EGY",
+   "label": "Ai Cập",
+   "names": [
+    "Ai Cập"
+   ],
+   "context": true
+  },
+  {
+   "iso": "TUN",
+   "label": "Tunisia",
+   "names": [
+    "Tunisia"
+   ],
+   "context": true
+  },
+  {
+   "iso": "DZA",
+   "label": "Algeria",
+   "names": [
+    "Algeria"
+   ],
+   "context": true
+  },
+  {
+   "iso": "MNG",
+   "label": "Mông Cổ",
+   "names": [
+    "Mông Cổ"
+   ],
+   "context": true
+  },
+  {
+   "iso": "JPN",
+   "label": "Nhật Bản",
+   "names": [
+    "Nhật Bản"
+   ],
+   "context": true
+  },
+  {
+   "iso": "KAZ",
+   "label": "Kazakhstan",
+   "names": [
+    "Kazakhstan"
+   ],
+   "context": true
+  },
+  {
+   "iso": "GEO",
+   "label": "Gruzia",
+   "names": [
+    "Gruzia"
+   ],
+   "context": true
+  },
+  {
+   "iso": "ARM",
+   "label": "Armenia",
+   "names": [
+    "Armenia"
+   ],
+   "context": true
+  },
+  {
+   "iso": "AZE",
+   "label": "Azerbaijan",
+   "names": [
+    "Azerbaijan"
+   ],
+   "context": true
+  },
+  {
+   "iso": "SWE",
+   "label": "Thụy Điển",
+   "names": [
+    "Thụy Điển"
+   ],
+   "context": true
+  },
+  {
+   "iso": "NOR",
+   "label": "Na Uy",
+   "names": [
+    "Na Uy"
+   ],
+   "context": true
+  },
+  {
+   "iso": "CZE",
+   "label": "Séc",
+   "names": [
+    "Séc"
+   ],
+   "context": true
+  },
+  {
+   "iso": "BGR",
+   "label": "Bulgaria",
+   "names": [
+    "Bulgaria"
+   ],
+   "context": true
+  },
+  {
+   "iso": "GRC",
+   "label": "Hy Lạp",
+   "names": [
+    "Hy Lạp"
+   ],
+   "context": true
+  },
+  {
+   "iso": "ITA",
+   "label": "Ý",
+   "names": [
+    "Ý"
+   ],
+   "context": true
+  },
+  {
+   "iso": "FRA",
+   "label": "Pháp",
+   "names": [
+    "Pháp"
+   ],
+   "context": true
+  },
+  {
+   "iso": "GBR",
+   "label": "Anh",
+   "names": [
+    "Anh"
+   ],
+   "context": true
+  },
+  {
+   "iso": "AUT",
+   "label": "Áo",
+   "names": [
+    "Áo"
+   ],
+   "context": true
+  },
+  {
+   "iso": "SRB",
+   "label": "Serbia",
+   "names": [
+    "Serbia"
+   ],
+   "context": true
+  },
+  {
+   "iso": "QAT",
+   "label": "Qatar",
+   "names": [
+    "Qatar"
+   ],
+   "context": true
+  },
+  {
+   "iso": "KWT",
+   "label": "Kuwait",
+   "names": [
+    "Kuwait"
+   ],
+   "context": true
+  },
+  {
+   "iso": "PAK",
+   "label": "Pakistan",
+   "names": [
+    "Pakistan"
+   ],
+   "context": true
+  },
+  {
+   "iso": "AFG",
+   "label": "Afghanistan",
+   "names": [
+    "Afghanistan"
+   ],
+   "context": true
+  },
+  {
+   "iso": "TKM",
+   "label": "Turkmenistan",
+   "names": [
+    "Turkmenistan"
+   ],
+   "context": true
+  },
+  {
+   "iso": "UZB",
+   "label": "Uzbekistan",
+   "names": [
+    "Uzbekistan"
+   ],
+   "context": true
+  },
+  {
+   "iso": "SDN",
+   "label": "Sudan",
+   "names": [
+    "Sudan"
+   ],
+   "context": true
+  },
+  {
+   "iso": "TCD",
+   "label": "Chad",
+   "names": [
+    "Chad"
+   ],
+   "context": true
+  },
+  {
+   "iso": "NER",
+   "label": "Niger",
+   "names": [
+    "Niger"
+   ],
+   "context": true
+  },
+  {
+   "iso": "MLI",
+   "label": "Mali",
+   "names": [
+    "Mali"
+   ],
+   "context": true
+  },
+  {
+   "iso": "MRT",
+   "label": "Mauritania",
+   "names": [
+    "Mauritania"
+   ],
+   "context": true
+  },
+  {
+   "iso": "MAR",
+   "label": "Maroc",
+   "names": [
+    "Maroc"
+   ],
+   "context": true
+  },
+  {
+   "iso": "ESP",
+   "label": "Tây Ban Nha",
+   "names": [
+    "Tây Ban Nha"
+   ],
+   "context": true
+  },
+  {
+   "iso": "DNK",
+   "label": "Đan Mạch",
+   "names": [
+    "Đan Mạch"
+   ],
+   "context": true
+  }
+ ]
+}

@@ -1,0 +1,72 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
+import { spawnSync } from "node:child_process";
+import os from "node:os";
+import path from "node:path";
+import { CREDIT_TEXT, fitBBox, loadGeo, loadPlaces, makeView, renderMap, renderMapSvg, specFromSuggestion } from "../src/media/map.mjs";
+
+const gaz = await loadPlaces();
+const geo = await loadGeo();
+const hasFfmpeg = spawnSync("ffmpeg", ["-version"]).status === 0;
+
+test("specFromSuggestion: mũi tên không vẽ, ghi vào unresolved", () => {
+  const { spec, unresolved } = specFromSuggestion({ title_vi: "Kyiv", elements: ["Kyiv: thủ đô", "Mũi tên hướng UAV phản lực tới"] }, gaz);
+  assert.deepEqual(spec.points.map((p) => p.id), ["kyiv"]);
+  assert.deepEqual(unresolved.map((u) => u.reason), ["arrow-not-drawn"]);
+});
+
+test("specFromSuggestion: mục không có địa danh biết trước → unresolved no-known-place", () => {
+  const { spec, unresolved } = specFromSuggestion({ title_vi: "X", elements: ["Tuyến không tên xyz"] }, gaz);
+  assert.equal(spec.points.length, 0);
+  assert.equal(unresolved[0].reason, "no-known-place");
+});
+
+test("specFromSuggestion: '→' giữa hai địa danh sinh tuyến", () => {
+  const { spec } = specFromSuggestion({ title_vi: "Kim", elements: ["Bình Nhưỡng → Bắc Kinh"] }, gaz);
+  assert.equal(spec.routes.length, 1);
+  assert.equal(spec.routes[0].points.length, 2);
+});
+
+test("specFromSuggestion: nước trong tiêu đề được tô", () => {
+  const { spec } = specFromSuggestion({ title_vi: "Biên giới Estonia–Nga", elements: ["Narva"] }, gaz);
+  assert.ok(spec.highlight.includes("EST"));
+});
+
+test("fitBBox/makeView: bbox bao hết điểm, tỉ lệ 16:9", () => {
+  const bb = fitBBox([{ lon: 30, lat: 50 }, { lon: 32, lat: 51 }]);
+  assert.ok(bb[0] < 30 && bb[2] > 32 && bb[1] < 50 && bb[3] > 51);
+  const v = makeView(bb, { width: 1920, height: 1080 });
+  const [x1, y1] = v.project(30, 50), [x2, y2] = v.project(32, 51);
+  assert.ok(x1 >= 0 && x2 <= 1920 && y1 <= 1080 && y2 >= 0);
+});
+
+test("renderMapSvg: có nhãn MẪU, dòng credit, không có mũi tên", () => {
+  const { spec } = specFromSuggestion({ title_vi: "Kyiv và Kharkiv", elements: ["Kyiv: a", "Kharkiv: b"] }, gaz);
+  const { svg } = renderMapSvg(spec, { geo, sampleLabel: "MẪU" });
+  assert.match(svg, /MẪU/);
+  assert.ok(svg.includes(CREDIT_TEXT));
+  assert.ok(!/marker-end|<marker|arrow/i.test(svg));
+  assert.match(svg, /viewBox="0 0 1920 1080"/);
+});
+
+test("renderMap: id sai bị từ chối; không có điểm → svg null + cảnh báo no_points", async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "pd-map-"));
+  try {
+    await assert.rejects(() => renderMap({ title_vi: "x", elements: [] }, "../bad", dir, { geo, gazetteer: gaz }));
+    const r = await renderMap({ title_vi: "x", elements: ["Tuyến không tên"] }, "empty", dir, { geo, gazetteer: gaz });
+    assert.equal(r.svg, null);
+    assert.ok(r.warnings.some((w) => w.code === "no_points"));
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test("renderMap: ghi svg + png 1920×1080", { skip: !hasFfmpeg }, async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "pd-map-"));
+  try {
+    const r = await renderMap({ title_vi: "Kyiv", elements: ["Kyiv: a", "Kharkiv: b"] }, "t1", dir, { geo, gazetteer: gaz });
+    assert.ok((await stat(r.svg)).size > 0);
+    const png = await readFile(r.png);
+    assert.equal(png.readUInt32BE(16), 1920);
+    assert.equal(png.readUInt32BE(20), 1080);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});

@@ -105,6 +105,9 @@ export function applyExclusions(topics, ex = {}) {
   return { topics: out, removed };
 }
 
+/** `brief.exclude` → tham số `exclude_assets` của lõi media: [{id, reason}] cho mọi hình đã bị loại. */
+export const toExcludeAssets = (ex) => (ex?.removed?.visuals ?? []).map((id) => ({ id, reason: ex.reason || "excluded" }));
+
 const mapTopic = (t, visuals) => ({
   id: t.id, rank: t.rank, title: t.title, shortTitle: t.short_title ?? t.title, region: t.region, trackedTheme: t.tracked_theme ?? null,
   summary: t.summary, background: t.background, parties: t.parties, facts: t.facts, significance: t.significance, watchNext: t.watch_next,
@@ -190,7 +193,7 @@ export async function loadApprovedBrief({ file, date, briefDir, schemaPath, excl
   return {
     date: brief.date,
     briefPath,
-    exclude: { sourceIds: exclude?.sourceIds ?? [], visualIds: exclude?.visualIds ?? [], bannedTerms: exclude?.bannedTerms ?? [], removed: exclusion.removed },
+    exclude: { reason: exclude?.reason ?? "", sourceIds: exclude?.sourceIds ?? [], visualIds: exclude?.visualIds ?? [], bannedTerms: exclude?.bannedTerms ?? [], removed: exclusion.removed },
     sha256: createHash("sha256").update(raw).digest("hex"),
     status,
     approvedAt: brief.verification.approved_at,

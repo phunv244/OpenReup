@@ -67,7 +67,8 @@ test("config: render.json mặc định có danh sách loại trừ; sai kiểu 
   assert.deepEqual(cfg.exclude.sourceIds, ["tin-nasams"]);
   assert.deepEqual(cfg.exclude.visualIds, ["img-ukraine-front-air-defence-05", "img-ukraine-front-air-defence-06"]);
   assert.deepEqual(cfg.exclude.bannedTerms, ["NASAMS"]);
-  assert.deepEqual(normalizeExclude(undefined), { sourceIds: [], visualIds: [], bannedTerms: [] });
+  assert.deepEqual(normalizeExclude(undefined), { sourceIds: [], visualIds: [], bannedTerms: [], reason: "" });
+  assert.throws(() => normalizeExclude({ visualIds: ["v"] }), /exclude\.reason/);
   assert.throws(() => normalizeExclude({ bannedTerms: "NASAMS" }), /exclude\.bannedTerms/);
   assert.throws(() => normalizeExclude({ sourceIds: [""] }), /exclude\.sourceIds/);
 });

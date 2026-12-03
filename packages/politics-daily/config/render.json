@@ -9,6 +9,7 @@
   "exclude": {
     "sourceIds": ["tin-nasams"],
     "visualIds": ["img-ukraine-front-air-defence-05", "img-ukraine-front-air-defence-06"],
-    "bannedTerms": ["NASAMS"]
+    "bannedTerms": ["NASAMS"],
+    "reason": "Tin tin-nasams chỉ có một nguồn (phía Nga), chưa kiểm chứng độc lập; không đưa vào lời đọc, hình, phụ đề, credit."
   }
 }

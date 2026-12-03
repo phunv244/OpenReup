@@ -16,6 +16,10 @@ export function normalizeExclude(ex = {}, file = "config") {
     if (!Array.isArray(v) || v.some((x) => typeof x !== "string" || !x.trim())) throw new Error(`Config dựng ${file}: exclude.${k} phải là mảng chuỗi không rỗng`);
     out[k] = v.map((x) => x.trim());
   }
+  // Lý do loại trừ (ghi vào credits.json/build-report.json); bắt buộc khi có gì bị loại.
+  const reason = typeof ex?.reason === "string" ? ex.reason.trim() : "";
+  if ((out.sourceIds.length || out.visualIds.length) && !reason) throw new Error(`Config dựng ${file}: exclude.reason bắt buộc khi có sourceIds/visualIds`);
+  out.reason = reason;
   return out;
 }
 

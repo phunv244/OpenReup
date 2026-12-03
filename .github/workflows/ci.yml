@@ -57,6 +57,9 @@ jobs:
       # Gói độc lập, không cài node_modules: unit test chỉ dùng thư viện của Node (sharp/Remotion nạp muộn).
       - name: node --check mọi tệp .mjs
         run: git ls-files 'packages/politics-daily/**/*.mjs' | xargs -n1 node --check
+      # no-undef bắt thiếu import (vd. quên `node:fs`) mà test nạp-module không thấy; chỉ quét gói này, kể cả tệp có shebang.
+      - name: ESLint no-undef (packages/politics-daily)
+        run: npx --yes eslint@9 -c packages/politics-daily/eslint.config.mjs packages/politics-daily/src packages/politics-daily/test
       - run: node --test packages/politics-daily/test/*.test.mjs
         env:
           POLITICS_DAILY_CI: "1"

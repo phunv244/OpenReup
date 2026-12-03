@@ -48,10 +48,15 @@ export function thumbUrl(url, width) {
 /** "Ảnh: Tác giả · Giấy phép" (dùng cho credits.json; thẻ hiển thị do lớp thẻ dựng theo spec Designer). */
 export const creditText = (c) => `Ảnh: ${c.author} · ${c.license}`;
 
+/** Mặc định: giữ nguyên tên tác giả. Bên gọi truyền `present` để credits.json dùng đúng chuỗi hiển thị trên hình (xem presentCredit ở script/format). */
+const defaultPresent = (c) => ({ author: c.author, credit_text: creditText(c) });
+const ID_RE = /^[a-z0-9-]+$/;
+
 /** Kiểm một tư liệu và dựng bản ghi credit. Ném MediaError (E_ASSET/E_SOURCE_BLOCKED/E_LICENSE/E_CREDIT_MISSING). */
-export function assessAsset(a, cfg) {
+export function assessAsset(a, cfg, { present = defaultPresent } = {}) {
   const id = a?.id;
   if (!id || typeof id !== "string") throw new MediaError("E_ASSET", "Tư liệu thiếu id", { assetId: id });
+  if (!ID_RE.test(id)) throw new MediaError("E_ASSET", `id tư liệu chỉ gồm a-z, 0-9, "-" (nhận "${id}"): id được dùng làm tên tệp`, { assetId: id });
   if (!["image", "video"].includes(a.kind)) throw new MediaError("E_ASSET", `kind phải là image|video (nhận ${a.kind})`, { assetId: id });
   if (!a.file_url) throw new MediaError("E_ASSET", "Thiếu file_url", { assetId: id });
   checkSource(a.file_url, cfg, id);
@@ -63,11 +68,11 @@ export function assessAsset(a, cfg) {
   const author = String(a.author ?? "").trim();
   if (!author || /^unknown$/i.test(author)) throw new MediaError("E_CREDIT_MISSING", "Thiếu tác giả để ghi công", { assetId: id });
   const credit = {
-    id, kind: a.kind, label: cfg.label, author, author_raw: a.author_raw ?? a.author, license: lic.license, license_url: lic.licenseUrl,
+    id, kind: a.kind, match: a.match ?? null, label: cfg.label, author, author_raw: a.author_raw ?? a.author, license: lic.license, license_url: lic.licenseUrl,
     requires_attribution: lic.requiresAttribution, source_page: a.source_page ?? null, file_url: a.file_url,
     attribution_line: a.attribution_line ?? null, taken_at: a.taken_at ?? a.taken_at_text ?? null,
   };
-  credit.credit_text = creditText(credit);
+  Object.assign(credit, present(credit)); // author hiển thị + credit_text; author_raw giữ nguyên
   return { credit, ext };
 }
 
@@ -127,7 +132,7 @@ async function mapLimit(items, limit, fn) {
  * @returns {Promise<{files:Map<string,string>, credits:object[], report:object}>}
  */
 export async function resolveAssets(assets, opts) {
-  const { cacheDir, mediaDir, exclude_assets = [], size = { width: 2496, height: 1404 }, strict = true, fetchImpl = fetch, resizeImpl = ffmpegCover } = opts;
+  const { cacheDir, mediaDir, exclude_assets = [], size = { width: 2496, height: 1404 }, strict = true, fetchImpl = fetch, resizeImpl = ffmpegCover, present } = opts;
   const cfg = opts.config ?? await loadMediaConfig();
   for (const e of exclude_assets) if (!e?.id || !String(e.reason ?? "").trim()) throw new MediaError("E_ASSET", "exclude_assets: mỗi phần tử cần {id, reason} không rỗng", { assetId: e?.id });
   const reasonOf = new Map(exclude_assets.map((e) => [e.id, e.reason]));
@@ -141,7 +146,7 @@ export async function resolveAssets(assets, opts) {
 
   const results = await mapLimit(todo, cfg.concurrency ?? 2, async (a) => {
     try {
-      const { credit, ext } = assessAsset(a, cfg);
+      const { credit, ext } = assessAsset(a, cfg, { present });
       const key = sha1(a.file_url);
       const cached = path.join(cacheDir, a.kind === "image" ? `${key}-${size.width}x${size.height}.jpg` : `${key}${ext}`);
       await mkdir(cacheDir, { recursive: true });

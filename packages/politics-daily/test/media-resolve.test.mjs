@@ -5,6 +5,7 @@ import path from "node:path";
 import test from "node:test";
 import { MediaError, assessAsset, checkSource, loadMediaConfig, resolveAssets } from "../src/media/resolve.mjs";
 import { toExcludeAssets } from "../src/adapter/research-brief.mjs";
+import { displayAuthor, presentCredit, toScriptVisual } from "../src/script/format.mjs";
 
 const cfg = await loadMediaConfig();
 const W = "https://upload.wikimedia.org/wikipedia/commons/0/08/";
@@ -33,6 +34,32 @@ test("assessAsset: giấy phép NC/ND bị từ chối, thiếu tác giả, đu�
   assert.throws(() => assessAsset(asset("a", { kind: "video" }), cfg), (e) => e.code === "E_ASSET", "video phải có đuôi video");
   const pd = assessAsset(asset("p", { license: "Public domain", license_url: null }), cfg).credit;
   assert.ok(pd.license_url, "PD có url dự phòng");
+});
+
+test("assessAsset: id phải khớp ^[a-z0-9-]+$ vì dùng làm tên tệp (id ../escape bị chặn, không ghi ra ngoài mediaDir)", async () => {
+  for (const id of ["../escape", "a/b", "A", "a b", "a.jpg", "a\\b", ""]) {
+    assert.throws(() => assessAsset(asset(id), cfg), (e) => e.code === "E_ASSET", JSON.stringify(id));
+  }
+  assessAsset(asset("img-ukraine-russia-strikes-dec2-05"), cfg);
+  const e = await env();
+  try {
+    await assert.rejects(resolveAssets([asset("../escape")], { ...e, config: cfg, strict: true, fetchImpl: async () => fakeRes(), resizeImpl: fakeResize }), (x) => x.code === "E_MEDIA");
+    assert.ok(!(await readdir(path.dirname(e.mediaDir))).includes("escape.jpg"));
+  } finally { await e.done(); }
+});
+
+test("credits.json dùng cùng chuỗi tác giả với thẻ trên hình (presentCredit/displayAuthor); author_raw giữ nguyên", () => {
+  const raw = "https://www.kremlin.ru/";
+  const a = asset("k", { author: raw, kind: "video", file_url: `${W}k.webm` });
+  const c = assessAsset(a, cfg, { present: presentCredit }).credit;
+  const onImage = toScriptVisual({ ...a, match: "event" });
+  assert.equal(c.author, displayAuthor(raw));
+  assert.equal(c.author, "Kremlin.ru");
+  assert.equal(c.author_raw, raw);
+  assert.equal(c.credit_text, "Video: Kremlin.ru · CC BY 4.0");
+  assert.equal(assessAsset(asset("i", { author: raw }), cfg, { present: presentCredit }).credit.credit_text, toScriptVisual({ ...asset("i", { author: raw }), match: "event" }).credit_text);
+  assert.ok(onImage.author === c.author);
+  assert.equal(assessAsset(asset("u", { author: "https://en.kremlin.ru/" }), cfg, { present: presentCredit }).credit.author, "en.kremlin.ru");
 });
 
 test("resolveAssets: tải, resize, cache theo ngày (lần 2 không tải lại), credits kèm nhãn; video giữ tệp gốc", async () => {

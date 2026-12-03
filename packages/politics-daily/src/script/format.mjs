@@ -72,6 +72,12 @@ export function displayAuthor(author) {
   return AUTHOR_ALIASES[host] ?? host; // domain lạ giữ nguyên, không bịa tên
 }
 
+/** Tác giả + dòng ghi công đúng như hiển thị trên hình; truyền vào resolveAssets({ present }) để credits.json khớp thẻ trên hình. */
+export function presentCredit(c) {
+  const author = displayAuthor(c.author_raw ?? c.author);
+  return { author, credit_text: buildCreditText({ kind: c.kind, match: c.match, author, license: c.license }) };
+}
+
 export const toScriptVisual = (v) => ({
   id: v.id, kind: v.kind, file: null, match: v.match, author: displayAuthor(v.author), author_raw: v.author, license: v.license,
   credit_text: buildCreditText({ ...v, author: displayAuthor(v.author) }), source_page: v.source_page, illustration: v.match === "illustration", depicts: v.depicts,

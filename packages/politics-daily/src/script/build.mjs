@@ -48,11 +48,11 @@ export async function buildScript({ brief, format = "long", visualsByTopic = {},
     if (agy) return { topic, pool, ...(await writeTopic(topic, { ...agy, visuals: pool, format, rank: i + 1, corpus, briefSha: brief.sha256, date: brief.date, bannedTerms: brief.exclude?.bannedTerms ?? [] })) };
     const kept = (format === "short" ? dropCopiedShort : dropCopied)(topicItems(topic, i + 1, format), corpusSet, topic);
     const fb = assignVisuals(kept.items, pool, { graphicId: `g-${topic.id}` });
-    return { topic, pool, segments: fb.items, graphics: fb.graphics, mode: "template", reason: templateReason, call: null, dropped: kept.dropped, thin: !!kept.thin };
+    return { topic, pool, segments: fb.items, graphics: fb.graphics, mode: "template", reason: templateReason, call: null, dropped: kept.dropped, thin: !!kept.thin, cut: !!kept.cut };
   });
 
   const topicSegs = [];
-  const dup8Dropped = [], shortThin = [];
+  const dup8Dropped = [], shortThin = [], shortCut = [];
   results.forEach((r, i) => {
     const { topic } = r;
     r.pool.forEach(addVisual);
@@ -60,6 +60,7 @@ export async function buildScript({ brief, format = "long", visualsByTopic = {},
     if (r.call) calls.push(r.call);
     dup8Dropped.push(...(r.dropped ?? []));
     if (r.thin) shortThin.push(topic.id);
+    if (r.cut) shortCut.push(topic.id);
     topicsOut.push({ id: topic.id, script_mode: r.mode, reason: r.reason, card: { title: topic.shortTitle, sources_line: buildSourcesLine(topic) } });
     r.segments.forEach((s, j) => topicSegs.push({ ...s, id: `t${i + 1}-s${pad(j + 1)}` }));
   });
@@ -84,7 +85,8 @@ export async function buildScript({ brief, format = "long", visualsByTopic = {},
   };
   const { errors, warnings, quoteExempt } = validateScript(script, { brief, format, corpus });
   for (const d of dup8Dropped) warnings.push({ code: "dup8_dropped", at: d.topic_id, message: `bỏ câu [${d.section}] trùng tiêu đề nguồn ("${d.gram}"): ${d.text}` });
-  for (const id of shortThin) warnings.push({ code: "short_thin", at: id, message: "bản short: sau khi bỏ câu trùng nguồn, phần body còn dưới 2 đoạn nói" });
+  for (const id of shortThin) warnings.push({ code: "short_thin", at: id, message: "bản short: sau khi bỏ câu trùng nguồn, không còn câu body nào" });
+  for (const id of shortCut) warnings.push({ code: "short_cut", at: id, message: "bản short: mọi câu tóm tắt dài hơn 2 đoạn nói, đã cắt câu đầu còn 2 đoạn và kết bằng dấu chấm" });
   return { script, errors, warnings, report: { dup8_dropped: dup8Dropped, quote_exempt: quoteExempt } };
 }
 

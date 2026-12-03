@@ -313,17 +313,43 @@ test("splitWords/speechUnits: không cắt giữa từ ghép, tên riêng, ngo�
   assert.ok(speechUnits("Ngắn thôi.").length === 1);
 });
 
-test("dropCopiedShort: bỏ câu trùng vẫn đủ 2 đoạn body (lấy thêm câu sau), không cắt dở rồi thiếu; hết câu thì thin", () => {
+test("dropCopiedShort: bỏ câu trùng, chọn trọn câu vừa chỗ (không cắt dở); hết câu thì thin", () => {
   const topic = { id: "t", shortTitle: "Tin T", title: "Tin T", summary: "Hai bên cam kết kiên định ủng hộ Triều Tiên trên mọi mặt trận. Câu hai an toàn, nêu sự kiện thứ nhất. Câu ba cũng an toàn, nêu sự kiện thứ hai.", background: "", parties: [], facts: [], sources: [], quotes: [] };
   const set = ngramSet(["Ông Tập cam kết kiên định ủng hộ Triều Tiên trên mọi mặt trận"]);
-  const items = topicItems(topic, 1, "short");
-  const r = dropCopiedShort(items, set, topic);
+  const r = dropCopiedShort(topicItems(topic, 1, "short"), set, topic);
   assert.equal(r.dropped.length, 1);
-  assert.equal(r.items.filter((x) => x.section === "body").length, 2);
-  assert.ok(r.items.every((x) => !("unit" in x)) && !r.thin);
+  const body = r.items.filter((x) => x.section === "body").map((x) => x.text);
+  assert.deepEqual(body, ["Câu hai an toàn, nêu sự kiện thứ nhất.", "Câu ba cũng an toàn, nêu sự kiện thứ hai."]);
+  assert.ok(r.items.every((x) => !("unit" in x)) && !r.thin && !r.cut);
   const one = { ...topic, summary: "Hai bên cam kết kiên định ủng hộ Triều Tiên trên mọi mặt trận." };
   const thin = dropCopiedShort(topicItems(one, 1, "short"), set, one);
   assert.ok(thin.thin && thin.items.filter((x) => x.section === "body").length === 0);
+});
+
+test("dropCopiedShort: câu dài hơn 2 đoạn bị bỏ qua nếu còn câu trọn vẹn; chỉ có câu dài thì cắt và kết bằng dấu chấm", () => {
+  const long = "Ngày 2/12, Tổng tham mưu trưởng lực lượng vũ trang Iran tuyên bố sẽ tấn công hạ tầng năng lượng toàn khu vực, kể cả cảng xuất khẩu dầu lớn nhất vùng Vịnh, nếu Mỹ tiếp tục phong tỏa hải quân quanh các cảng của nước này";
+  assert.ok(speechUnits(long).flat().length > 2);
+  const mk = (summary) => ({ id: "t", shortTitle: "Tin T", title: "Tin T", summary, background: "", parties: [], facts: [], sources: [], quotes: [] });
+  const set = ngramSet(["không liên quan gì cả ở đây hết"]);
+  const both = mk(`${long}. Câu ngắn an toàn, nêu một sự kiện.`);
+  const a = dropCopiedShort(topicItems(both, 1, "short"), set, both);
+  assert.deepEqual(a.items.filter((x) => x.section === "body").map((x) => x.text), ["Câu ngắn an toàn, nêu một sự kiện."]);
+  assert.ok(!a.cut);
+  const only = mk(`${long}.`);
+  const b = dropCopiedShort(topicItems(only, 1, "short"), set, only);
+  const bb = b.items.filter((x) => x.section === "body").map((x) => x.text);
+  assert.equal(bb.length, 2);
+  assert.ok(b.cut && /[.!?…]$/.test(bb.at(-1)) && !/[,;:]\.$/.test(bb.at(-1)), bb.at(-1));
+});
+
+test("splitWords: không có vị trí hợp lệ ở k đoạn thì tăng số đoạn, không cắt cứng giữa tên riêng/ngoặc", () => {
+  const w = ("Một hai ba bốn năm sáu bảy tám chín mười mười_một (" + "x ".repeat(12) + ") mười_ba mười_bốn mười_lăm").replace(/_/g, " ").split(" ").filter(Boolean);
+  const parts = splitWords(w, 18);
+  assert.equal(parts.join(" "), w.join(" "));
+  for (const p of parts) { const o = (p.match(/\(/g) ?? []).length, c = (p.match(/\)/g) ?? []).length; assert.equal(o, c, p); }
+  const names = "Alpha Bravo Charlie Delta Echo Foxtrot Golf Hotel India Juliet Kilo Lima Mike November Oscar Papa Quebec Romeo Sierra Tango Uniform Victor Whiskey Xray";
+  const parts2 = splitWords(names.split(" "), 18);
+  assert.ok(parts2.every((p) => p.split(" ").length <= 18) && parts2.join(" ") === names);
 });
 
 test("validateScript: dòng chữ trên hình (overlay.lines) trùng 8 từ với nguồn bị chặn", () => {
@@ -332,4 +358,14 @@ test("validateScript: dòng chữ trên hình (overlay.lines) trùng 8 từ vớ
   s.segments[0].overlay = { type: "lower_third", lines: ["Một tiêu đề nguồn khá là dài để thử nghiệm kiểm tra"] };
   const r = check(s, { corpus });
   assert.ok(r.errors.some((e) => e.code === "dup8" && /overlay\.lines/.test(e.at)), JSON.stringify(r.errors));
+});
+
+test("validateScript: overlay.lines nối liền và overlay.party được quét dup8", () => {
+  const src = "Tổng tham mưu trưởng Iran tuyên bố sẽ tấn công hạ tầng năng lượng khu vực";
+  const base = goodScript();
+  const run = (overlay) => { const s = structuredClone(base); s.segments[0].overlay = overlay; return validateScript(s, { corpus: [src], brief: miniBrief }); };
+  const lines = run({ type: "lower_third", lines: ["Tổng tham mưu trưởng Iran tuyên bố", "sẽ tấn công hạ tầng năng lượng khu vực"] });
+  assert.ok(lines.errors.some((e) => e.code === "dup8" && /overlay\.lines/.test(e.at)), JSON.stringify(lines.errors));
+  const party = run({ type: "lower_third", party: "Tổng tham mưu trưởng Iran tuyên bố sẽ tấn công hạ tầng năng lượng khu vực", lines: ["x"] });
+  assert.ok(party.errors.some((e) => e.code === "dup8" && /overlay\.party/.test(e.at)), JSON.stringify(party.errors));
 });

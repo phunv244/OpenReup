@@ -29,17 +29,24 @@ export function splitWords(w, maxWords) {
   const open = new Array(n + 1).fill(false);
   let par = 0, quo = false;
   w.forEach((x, i) => { open[i] = par > 0 || quo; for (const ch of x) { if (ch === "(") par++; else if (ch === ")") par = Math.max(0, par - 1); else if (ch === "“" || (ch === '"' && !quo)) quo = true; else if (ch === "”" || ch === '"') quo = false; } });
-  const cuts = [0];
-  for (let j = 1; j < k; j++) {
-    const prev = cuts.at(-1);
-    const lo = Math.max(prev + MIN_PIECE, n - (k - j) * maxWords), hi = Math.min(prev + maxWords, n - (k - j) * MIN_PIECE);
-    const target = Math.min(hi, Math.max(lo, Math.round((n * j) / k)));
-    const near = [];
-    for (let d = 0; d <= 6; d++) for (const x of d ? [target - d, target + d] : [target]) if (x >= lo && x <= hi && isOk(w, x, open)) near.push(x);
-    const good = (x) => (BREAK_BEFORE.has(w[x].toLowerCase()) && !BREAK_BEFORE.has(w[x - 1].toLowerCase())) || /[,;:–—]$/.test(w[x - 1]);
-    cuts.push(near.find(good) ?? near[0] ?? target);
-  }
-  cuts.push(n);
+  const good = (x) => (BREAK_BEFORE.has(w[x].toLowerCase()) && !BREAK_BEFORE.has(w[x - 1].toLowerCase())) || /[,;:–—]$/.test(w[x - 1]);
+  // Thử k đoạn rồi tăng số đoạn (k+1, k+2, ...) cho tới khi mọi vị trí cắt đều hợp lệ; chỉ khi không có cách nào mới cắt cứng ở k đoạn.
+  const plan = (kk, strict) => {
+    const cuts = [0];
+    for (let j = 1; j < kk; j++) {
+      const prev = cuts.at(-1);
+      const lo = Math.max(prev + MIN_PIECE, n - (kk - j) * maxWords), hi = Math.min(prev + maxWords, n - (kk - j) * MIN_PIECE);
+      const target = Math.min(hi, Math.max(lo, Math.round((n * j) / kk)));
+      const near = [];
+      for (let d = 0; d <= maxWords; d++) for (const x of d ? [target - d, target + d] : [target]) if (x >= lo && x <= hi && isOk(w, x, open)) near.push(x);
+      const pick = near.find((x) => good(x) && Math.abs(x - target) <= 6) ?? near.find((x) => Math.abs(x - target) <= 6) ?? near[0];
+      if (pick === undefined) { if (strict) return null; cuts.push(target); } else cuts.push(pick);
+    }
+    return [...cuts, n];
+  };
+  let cuts = null;
+  for (let kk = k; kk <= k + 3 && n >= kk * MIN_PIECE && !cuts; kk++) cuts = plan(kk, true);
+  cuts ??= plan(k, false);
   return cuts.slice(0, -1).map((a, i) => w.slice(a, cuts[i + 1]).join(" "));
 }
 
@@ -183,15 +190,7 @@ export function assignVisuals(items, visuals, { graphicId = "g-topic", durations
   return { items, graphics };
 }
 
-/**
- * Luật dup8 cho template: lời đọc nối liền của cả tin không được chứa chuỗi 8 từ trùng tiêu đề nguồn (trừ trích dẫn trực tiếp
- * hợp lệ, xem scanCopied). Câu nào chứa chuỗi trùng thì BỎ NGUYÊN câu (không cắt, không đổi chữ) và ghi vào `dropped`.
- * @param {any[]} items  câu của topicItems() (có `unit`)
- * @param {Set<string>} corpusSet  ngramSet(corpus)
- * @param {any} topic
- * @returns {{ items: any[], dropped: {topic_id: string, section: string, text: string, gram: string}[] }}
- */
-export function dropCopied(items, corpusSet, topic) {
+function dropRaw(items, corpusSet, topic) {
   let cur = items;
   const dropped = [];
   for (;;) {
@@ -203,26 +202,41 @@ export function dropCopied(items, corpusSet, topic) {
     dropped.push({ topic_id: topic.id, section: gone[0].section, text: gone.map((x) => x.text).join(" "), gram: hit.gram });
     cur = cur.filter((x) => !units.has(x.unit));
   }
-  return { items: cur.map(({ unit, ...rest }) => rest), dropped };
+  return { items: cur, dropped };
+}
+const stripUnit = (items) => items.map(({ unit, ...rest }) => rest);
+
+/**
+ * Bỏ nguyên câu (unit) trùng ≥ 8 từ với nguồn. Chuỗi được quét là lời đọc nối liền của cả tin; trích dẫn nguyên văn từ brief được miễn.
+ * @param {any[]} items  câu của topicItems(), mỗi đoạn mang `unit`
+ * @param {Set<string>} corpusSet  ngramSet(corpus)
+ * @param {any} topic
+ * @returns {{ items: any[], dropped: {topic_id: string, section: string, text: string, gram: string}[] }}
+ */
+export function dropCopied(items, corpusSet, topic) {
+  const r = dropRaw(items, corpusSet, topic);
+  return { items: stripUnit(r.items), dropped: r.dropped };
 }
 
 /**
- * Bản short: như dropCopied nhưng thêm dần từng câu body (theo thứ tự) cho tới khi còn ≥ `minChunks` đoạn nói sau khi bỏ câu trùng,
- * rồi giữ đúng `minChunks` đoạn đầu; câu bị bỏ vì trùng nguồn không làm thiếu đoạn. `thin` = true nếu hết câu mà vẫn thiếu.
+ * Bản short (validator: body 1–2 đoạn): sau khi bỏ câu trùng, chọn TRỌN câu theo thứ tự, câu nào còn vừa chỗ trống (≤ `maxChunks` đoạn) cho tới khi đủ đoạn.
+ * Nếu mọi câu đều dài hơn `maxChunks` đoạn thì lấy câu đầu, cắt còn `maxChunks` đoạn và kết bằng dấu chấm (`cut` = true, build ghi cảnh báo).
+ * `thin` = true nếu không còn câu body nào.
  * @param {any[]} items  câu của topicItems(..., "short")
  */
-export function dropCopiedShort(items, corpusSet, topic, minChunks = 2) {
-  const head = items.filter((x) => x.section !== "body");
+export function dropCopiedShort(items, corpusSet, topic, maxChunks = 2) {
+  const r = dropRaw(items, corpusSet, topic);
+  const head = r.items.filter((x) => x.section !== "body");
   const units = [];
-  for (const x of items) if (x.section === "body") { if (units.at(-1)?.[0].unit === x.unit) units.at(-1).push(x); else units.push([x]); }
-  let take = Math.min(1, units.length), res;
-  for (;;) {
-    res = dropCopied([...head, ...units.slice(0, take).flat()], corpusSet, topic);
-    const bodyChunks = res.items.filter((x) => x.section === "body").length;
-    if (bodyChunks >= minChunks || take >= units.length) {
-      let seen = 0; // validator bản short: body 1–2 đoạn, nên giữ đúng `minChunks` đoạn đầu (như trước khi có dropCopied)
-      return { ...res, items: res.items.filter((x) => x.section !== "body" || ++seen <= minChunks), thin: bodyChunks < minChunks };
-    }
-    take++;
+  for (const x of r.items) if (x.section === "body") { if (units.at(-1)?.[0].unit === x.unit) units.at(-1).push(x); else units.push([x]); }
+  const body = [];
+  for (const u of units) if (body.length + u.length <= maxChunks) body.push(...u);
+  let cut = false;
+  if (!body.length && units.length) {
+    cut = true;
+    body.push(...units[0].slice(0, maxChunks));
+    body[body.length - 1] = { ...body.at(-1), text: ensureStop(body.at(-1).text.replace(/[,;:–—\s]+$/, "")) };
   }
+  // giữ nguyên vị trí tương đối: phần đầu (title) trước, body sau
+  return { items: stripUnit([...head, ...body]), dropped: r.dropped, thin: !body.length, cut };
 }

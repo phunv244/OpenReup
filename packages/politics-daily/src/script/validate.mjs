@@ -241,11 +241,14 @@ export function validateScript(script, opts = {}) {
   if (corpus) {
     const groups = new Map();
     for (const s of script.segments) if (isObj(s) && typeof s.text === "string") { const k = s.topic_id ?? s.section; (groups.get(k) ?? groups.set(k, []).get(k)).push(s); }
-    // chữ trên lớp phủ (overlay.lines) cũng là chữ người xem đọc: kiểm riêng từng dòng
-    script.segments.forEach((sg, i) => (isObj(sg) && Array.isArray(sg.overlay?.lines) ? sg.overlay.lines : []).forEach((line, j) => {
-      const { hits } = scanCopied([String(line)], corpus);
-      if (hits.length) err("dup8", `$.segments[${i}].overlay.lines[${j}]`, `dòng chữ trên hình trùng chuỗi ${NGRAM} từ với tiêu đề nguồn: "${hits[0].gram}"`);
-    }));
+    // chữ trên lớp phủ (overlay.lines + overlay.party) là chữ người xem đọc: quét các dòng như một chuỗi nối liền (chuỗi 8 từ có thể vắt qua dòng)
+    script.segments.forEach((sg, i) => {
+      if (!isObj(sg) || !isObj(sg.overlay)) return;
+      const parts = [...(Array.isArray(sg.overlay.lines) ? sg.overlay.lines.map((l, j) => ({ text: String(l), at: `$.segments[${i}].overlay.lines[${j}]` })) : []), ...(sg.overlay.party ? [{ text: String(sg.overlay.party), at: `$.segments[${i}].overlay.party` }] : [])];
+      if (!parts.length) return;
+      const { hits } = scanCopied(parts.map((x) => x.text), corpus);
+      for (const h of hits) err("dup8", parts[h.segs[0]].at, `chữ trên hình trùng chuỗi ${NGRAM} từ với tiêu đề nguồn: "${h.gram}"`);
+    });
     for (const [key, segs] of groups) {
       const { hits, exempt } = scanCopied(segs.map((s) => s.text), corpus, { quotes: quotesOf(briefTopics.get(key)) });
       hits.forEach((h) => err("dup8", `${segs[h.segs[0]].id}`, `trùng chuỗi ${NGRAM} từ với tiêu đề nguồn: "${h.gram}"`));

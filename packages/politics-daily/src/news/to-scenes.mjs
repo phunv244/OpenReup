@@ -10,7 +10,7 @@ import { MAX_SCENES_PER_VISUAL, graphicVisual } from "../script/format.mjs";
 /** Khoảng lặng cuối cảnh tối đa (s); cảnh có lời ngắn hơn (5 − PAD_MAX_SEC) s thì gộp vào cảnh liền kề cùng phần. */
 export const PAD_MAX_SEC = 2.5;
 
-const KIND_TYPE = { image: "image", video: "video", graphic: "card" };
+const KIND_TYPE = { image: "image", video: "video", graphic: "card", map: "map" };
 /** Mục kịch bản có thẻ riêng; mục còn lại dùng thẻ đồ họa thay hình. */
 const CARD_KIND_BY_SECTION = { intro: "intro", headlines: "headlines", outro: "outro", title: "title" };
 
@@ -74,7 +74,7 @@ const tokens = (t) => new Set(String(t).normalize("NFC").toLowerCase().split(/[^
  * Không đổi thứ tự câu; tập hình ảnh/video của mỗi tin giữ nguyên.
  * @returns {{ groups: any[], graphics: any[], fallbackTopics: Record<string, number>, merged: number }}
  */
-export function allocateSceneVisuals(groups, visuals) {
+export function allocateSceneVisuals(groups, visuals, { maps = {} } = {}) {
   const exempt = (g) => g.topic_id === null || PACING_EXEMPT_CARDS.includes(g.section);
   const out = [...groups];
   const refCount = (tid, ref, skip) => out.filter((g) => g !== skip && g.topic_id === tid && g.ref === ref).length;
@@ -93,7 +93,7 @@ export function allocateSceneVisuals(groups, visuals) {
       out.splice(i, 1); merged++; changed = true;
     }
   }
-  const graphics = [], fallbackTopics = {};
+  const graphics = [], fallbackTopics = {}, mapScenes = {};
   const byTopic = new Map();
   for (const g of out) if (!exempt(g)) byTopic.set(g.topic_id, [...(byTopic.get(g.topic_id) ?? []), g]);
   for (const [tid, gs] of byTopic) {
@@ -104,6 +104,7 @@ export function allocateSceneVisuals(groups, visuals) {
       if (real && (use.get(g.ref) ?? 0) < MAX_SCENES_PER_VISUAL) use.set(g.ref, (use.get(g.ref) ?? 0) + 1); else todo.push(g);
     }
     let gi = 0;
+    const fb = [];
     for (const g of todo) {
       const text = tokens(g.segs.map((s) => s.text).join(" "));
       const idx = gs.indexOf(g), near = [gs[idx - 1]?.ref, gs[idx + 1]?.ref];
@@ -121,23 +122,38 @@ export function allocateSceneVisuals(groups, visuals) {
       const v = graphicVisual(gid, `Đồ họa nền cảnh ${gi} của tin ${tid}`);
       visuals.set(gid, v); graphics.push(v); g.ref = gid;
       fallbackTopics[tid] = (fallbackTopics[tid] ?? 0) + 1;
+      fb.push(g);
+    }
+    // tin có bản đồ dựng được: cảnh thay thế hợp nhất nội dung với địa danh của bản đồ dùng thẻ bản đồ (tối đa MAX_SCENES_PER_VISUAL cảnh) thay vì thẻ đồ họa
+    const map = maps[tid];
+    if (map && fb.length) {
+      const mv = { id: `map-${tid}`, kind: "map", file: map.png, match: "context", author: "OpenReup", license: map.license, credit_text: map.credit_text, source_page: null, illustration: true, depicts: map.title, map: { title: map.title, labels: map.labels } };
+      visuals.set(mv.id, mv);
+      const mt = tokens([map.title, ...map.labels].join(" "));
+      const ranked = fb.map((g, i) => ({ g, i, score: [...tokens(g.segs.map((x) => x.text).join(" "))].filter((w) => mt.has(w)).length })).sort((a, b) => b.score - a.score || a.i - b.i);
+      for (const { g } of ranked.slice(0, MAX_SCENES_PER_VISUAL)) { // cảnh nhắc địa danh của bản đồ trước, rồi theo thứ tự xuất hiện
+        const gv = graphics.findIndex((x) => x.id === g.ref);
+        if (gv >= 0) graphics.splice(gv, 1);
+        visuals.delete(g.ref); g.ref = mv.id; fallbackTopics[tid]--; mapScenes[tid] = (mapScenes[tid] ?? 0) + 1;
+      }
+      if (!fallbackTopics[tid]) delete fallbackTopics[tid];
     }
   }
-  return { groups: out, graphics, fallbackTopics, merged };
+  return { groups: out, graphics, fallbackTopics, mapScenes, merged };
 }
 
 /**
  * @param {any} script  script.json v2 (segments có `duration` thật nếu đã qua TTS)
- * @param {{ voice: string, kind?: "news", sampleLabel?: string|null, aspect?: "16:9"|"9:16", rebalance?: boolean }} opts   rebalance: với TTS thật, chia lại cảnh 5–8 s (mặc định bật)
+ * @param {{ voice: string, kind?: "news", sampleLabel?: string|null, aspect?: "16:9"|"9:16", rebalance?: boolean }} opts   rebalance: với TTS thật, chia lại cảnh 5–8 s (mặc định bật); maps: { [topic_id]: { png, title, labels, license, credit_text } } bản đồ đã dựng, ưu tiên hơn thẻ đồ họa
  */
-export function toScenes(script, { voice, kind = "news", sampleLabel = null, aspect, rebalance = true } = {}) {
+export function toScenes(script, { voice, kind = "news", sampleLabel = null, aspect, rebalance = true, maps } = {}) {
   const visuals = new Map(script.visuals.map((v) => [v.id, v]));
   const topicOf = new Map(script.topics.map((t) => [t.id, t]));
   const real = script.segments.every((s) => typeof s.duration === "number" && s.duration > 0);
   let groups, extra = {};
   if (rebalance && real) {
-    const r = allocateSceneVisuals(groupWithDurations(script.segments), visuals);
-    groups = r.groups; extra = { graphics: r.graphics, graphic_fallback: r.fallbackTopics, merged_short_scenes: r.merged };
+    const r = allocateSceneVisuals(groupWithDurations(script.segments), visuals, { maps });
+    groups = r.groups; extra = { graphics: r.graphics, graphic_fallback: r.fallbackTopics, map_scenes: r.mapScenes, merged_short_scenes: r.merged };
   } else groups = groupSegments(script.segments);
   const scenes = groups.map((g, i) => {
     const v = visuals.get(g.ref);
@@ -165,7 +181,8 @@ export function toScenes(script, { voice, kind = "news", sampleLabel = null, asp
         ...(pad > 0 ? { pad_sec: pad, voice_sec: voiced } : {}),
       },
     };
-    if (type === "card") scene.card = { kind: CARD_KIND_BY_SECTION[g.section] ?? "graphic", ref: v.id };
+    if (type === "map") { scene.map = { ref: v.id, file: v.file, title: v.map.title, labels: v.map.labels }; scene.credit = { author: v.author, license: v.license, credit_text: v.credit_text }; }
+    else if (type === "card") scene.card = { kind: CARD_KIND_BY_SECTION[g.section] ?? "graphic", ref: v.id };
     else {
       scene.image = v.source_page ?? v.file;
       if (v.file) scene.file = v.file;

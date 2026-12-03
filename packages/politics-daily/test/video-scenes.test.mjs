@@ -237,14 +237,21 @@ test("allocateSceneVisuals: mỗi hình ≤ 2 cảnh/tin, hết hình thì thẻ
   const visuals = new Map([vis("a"), vis("b")].map((v) => [v.id, v]));
   const seg = (i, ref, dur, section = "body") => ({ id: `x${i}`, topic_id: "t", section, text: `câu ${i}`, duration: dur, visual: { ref } });
   const g = (...segs) => ({ topic_id: "t", section: segs[0].section, ref: segs[0].visual.ref, segs });
-  const groups = [g(seg(1, "a", 6)), g(seg(2, "a", 6)), g(seg(3, "a", 6)), g(seg(4, "b", 6)), g(seg(5, "b", 6)), g(seg(6, "b", 6)), g(seg(7, "b", 6))];
+  const mkGroups = () => [g(seg(1, "a", 6)), g(seg(2, "a", 6)), g(seg(3, "a", 6)), g(seg(4, "b", 6)), g(seg(5, "b", 6)), g(seg(6, "b", 6)), g(seg(7, "b", 6))];
+  const groups = mkGroups();
   const r = allocateSceneVisuals(groups, visuals);
   const count = new Map();
   for (const x of r.groups) count.set(x.ref, (count.get(x.ref) ?? 0) + 1);
   assert.equal(count.get("a"), 2); assert.equal(count.get("b"), 2);
   assert.equal(r.graphics.length, 3); assert.equal(new Set(r.graphics.map((v) => v.id)).size, 3);
   assert.deepEqual(r.fallbackTopics, { t: 3 });
-  assert.deepEqual(r.groups.flatMap((x) => x.segs.map((s) => s.id)), groups.flatMap((x) => x.segs.map((s) => s.id)));
+  assert.deepEqual(r.groups.flatMap((x) => x.segs.map((s) => s.id)), mkGroups().flatMap((x) => x.segs.map((s) => s.id)));
+  // tin có bản đồ: cảnh thay thế ưu tiên thẻ bản đồ (tối đa 2 cảnh, hình map ≤ 2 cảnh/tin), phần còn lại là thẻ đồ họa
+  const mv = new Map([vis("a"), vis("b")].map((v) => [v.id, v]));
+  const rm = allocateSceneVisuals(mkGroups(), mv, { maps: { t: { png: "/tmp/m.png", title: "Bản đồ", labels: ["Kyiv"], license: "Natural Earth — chưa kiểm giấy phép", credit_text: "c" } } });
+  assert.equal(rm.groups.filter((x) => x.ref === "map-t").length, 2);
+  assert.equal(rm.graphics.length, 1); assert.deepEqual(rm.fallbackTopics, { t: 1 }); assert.deepEqual(rm.mapScenes, { t: 2 });
+  assert.equal(mv.get("map-t").kind, "map");
   // cảnh có lời 2 s (pad 3 s > 2,5) được gộp vào cảnh cùng phần nếu tổng ≤ 8 s
   const m = allocateSceneVisuals([g(seg(1, "a", 5.5)), g(seg(2, "b", 2))], new Map([vis("a"), vis("b")].map((v) => [v.id, v])));
   assert.equal(m.merged, 0, "b chỉ có 1 cảnh: gộp sẽ làm mất hình b");

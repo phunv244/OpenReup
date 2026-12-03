@@ -7,9 +7,6 @@ import path from "node:path";
 import { promisify } from "node:util";
 
 const run = promisify(execFile);
-// edge-tts trong .venv của OpenReup (7.4.x) chạy được; bản ở ~/.local/bin (7.2.8) bị Microsoft trả 403.
-const VENV_EDGE = "/var/www/html/myTool/OpenReup/.venv/bin/edge-tts";
-const EDGE = process.env.EDGE_TTS_BIN || (existsSync(VENV_EDGE) ? VENV_EDGE : "edge-tts");
 
 export async function probeDuration(file) {
   const { stdout } = await run("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file]);
@@ -23,7 +20,7 @@ async function pool(items, n, fn) {
 }
 
 /** @returns {Promise<{id:number,file:string,dur:number}[]>} */
-export async function synthesizeSentences(sentences, { voice, dir, concurrency = 2, rate = "+0%" }) {
+export async function synthesizeSentences(sentences, { voice, dir, concurrency = 2, rate = "+0%", edgeBin = "edge-tts" }) {
   await mkdir(dir, { recursive: true });
   return pool(sentences, concurrency, async (s) => {
     // Cache theo nội dung (giọng+tốc độ+văn bản) để chạy lại không gọi lại dịch vụ.
@@ -31,7 +28,7 @@ export async function synthesizeSentences(sentences, { voice, dir, concurrency =
     const wav = path.join(dir, `${key}.wav`), mp3 = path.join(dir, `${key}.mp3`);
     if (!existsSync(wav)) {
       for (let attempt = 1; ; attempt++) {
-        try { await run(EDGE, ["--voice", voice, `--rate=${rate}`, "--text", s.text, "--write-media", mp3], { timeout: 60_000 }); break; }
+        try { await run(edgeBin, ["--voice", voice, `--rate=${rate}`, "--text", s.text, "--write-media", mp3], { timeout: 60_000 }); break; }
         catch (e) { if (attempt >= 5) throw new Error(`edge-tts lỗi câu ${s.id}: ${e.message}`); await new Promise((r) => setTimeout(r, 2500 * attempt)); }
       }
       await run("ffmpeg", ["-y", "-v", "error", "-i", mp3, "-ar", "48000", "-ac", "1", wav]);

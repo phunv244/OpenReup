@@ -1,0 +1,9 @@
+{
+  "voice": "vi-VN-HoaiMyNeural",
+  "rate": "+10%",
+  "edgeTtsBin": "/var/www/html/myTool/OpenReup/.venv/bin/edge-tts",
+  "ttsConcurrency": 2,
+  "briefDir": "/var/www/html/Research/03-reports/politics-daily",
+  "briefSchemaPath": "/var/www/html/Research/04-library/politics-daily-brief.schema.json",
+  "cacheTtlDays": 7
+}

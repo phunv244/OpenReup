@@ -1,8 +1,0 @@
-{
-  "feeds": [
-    { "id": "bbc", "outlet": "BBC News", "url": "http://feeds.bbci.co.uk/news/world/rss.xml", "lang": "en" },
-    { "id": "aljazeera", "outlet": "Al Jazeera", "url": "https://www.aljazeera.com/xml/rss/all.xml", "lang": "en" },
-    { "id": "vnexpress", "outlet": "VnExpress", "url": "https://vnexpress.net/rss/the-gioi.rss", "lang": "vi" }
-  ],
-  "_note": "The Guardian RSS trả 403 cho client tự động nên không dùng trong bản mẫu."
-}

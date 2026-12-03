@@ -76,3 +76,24 @@ test("template trên bản tin thật 03/12: cả 2 fact disputed được đọ
     console.log(`# ${format}: ${noStop.length}/${script.segments.length} segment không kết bằng dấu chấm câu (hard=${noStop.filter((s) => !/[,;:–—]$/.test(s.text.trim())).length})`);
   }
 });
+
+test("template trên bản tin thật 03/12: dùng đủ ảnh (long 66/66, short ≥ 23 như trước khi phạt cắt giữa câu), ít đổi hình giữa câu", { skip }, async () => {
+  const brief = await load();
+  const stop = (t) => /[.!?…]["”')\]]?$/.test(t.trim());
+  const stat = async (format) => {
+    const { script, errors } = await buildScript({ brief, format });
+    assert.deepEqual(errors, [], format);
+    const pool = script.visuals.filter((v) => !v.id.startsWith("g-")).map((v) => v.id);
+    const used = new Set(script.segments.map((s) => s.visual.ref).filter((r) => pool.includes(r)));
+    const segs = script.segments;
+    const mid = segs.filter((s, i) => segs[i + 1] && segs[i + 1].topic_id === s.topic_id && segs[i + 1].visual.ref !== s.visual.ref && !stop(s.text)).length;
+    console.log(`# ${format}: ${used.size}/${pool.length} ảnh, đổi hình giữa câu ${mid}`);
+    return { pool, used, mid, missing: pool.filter((id) => !used.has(id)) };
+  };
+  const long = await stat("long");
+  assert.deepEqual(long.missing, [], "long phải dùng hết ảnh");
+  assert.equal(long.used.size, 66);
+  assert.ok(long.mid <= 5, `long đổi hình giữa câu: ${long.mid}`);
+  const short = await stat("short");
+  assert.ok(short.used.size >= 23, `short chỉ dùng ${short.used.size} ảnh`);
+});

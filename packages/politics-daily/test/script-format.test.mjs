@@ -553,3 +553,15 @@ test("assignVisuals: không đổi hình giữa câu khi còn cách cắt ở ra
   const { items: out } = assignVisuals(items, [], { durations });
   out.forEach((x, i) => { if (i && !/[.!?…]$/.test(out[i - 1].text)) assert.equal(x.visual.ref, out[i - 1].visual.ref, `đổi hình giữa câu tại ${i}`); });
 });
+
+// ---- Review 1cf9f98: phạt cắt giữa câu không được làm mất ảnh; cờ disputed tính lại từ brief; dropRaw ----
+test("assignVisuals: phạt đổi hình giữa câu không làm bỏ sót hình (mỗi hình chưa dùng đáng giá hơn một lần cắt giữa câu)", () => {
+  const mk = (i) => ({ section: "body", topic_id: "t", text: i % 2 ? `Mệnh đề số ${i} chưa xong,` : `Mệnh đề số ${i} đã xong.`, source_ids: ["s1"], overlay: { type: "none" } });
+  const items = Array.from({ length: 20 }, (_, i) => mk(i + 1));
+  const visuals = Array.from({ length: 8 }, (_, i) => ({ id: `v${i}`, depicts: "", match: "event" }));
+  const durations = items.map(() => 2.5);
+  const used = (ids) => new Set(ids).size;
+  const out = assignVisuals(structuredClone(items), visuals, { durations });
+  const refs = out.items.map((x) => x.visual.ref);
+  assert.equal(used(refs.filter((r) => r.startsWith("v"))), 8, "dùng đủ 8 hình");
+});

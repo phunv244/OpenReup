@@ -170,45 +170,64 @@ export function assignVisuals(items, visuals, { graphicId = "g-topic", durations
   const d = items.map((it, i) => durations?.[i] ?? estimateSeconds(it.text));
   const n = items.length;
   const cost = (s) => (s < SCENE_MIN_S ? (SCENE_MIN_S - s) * 2 : s > SCENE_MAX_S ? (s - SCENE_MAX_S) * 3 : 0);
-  const dp = Array(n + 1).fill(Infinity), cut = Array(n + 1).fill(0);
-  dp[0] = 0;
-  for (let i = 1; i <= n; i++) {
-    let sum = 0;
-    for (let j = i; j >= 1; j--) {
-      sum += d[j - 1];
-      if (sum > SCENE_MAX_S * 2 && j < i) break;
-      // cắt hình ngay sau một đoạn chưa kết câu (đổi hình giữa câu) bị phạt; chỉ chấp nhận khi cảnh quá dài
-      const c = dp[j - 1] + cost(sum) + 0.01 + (j > 1 && !endsSentence(items[j - 2].text) ? MID_SENTENCE_CUT : 0);
-      if (c < dp[i]) { dp[i] = c; cut[i] = j - 1; }
+  // Chia cảnh bằng quy hoạch động với mức phạt `pen` cho việc cắt hình ngay sau đoạn chưa kết câu.
+  const split = (pen) => {
+    const dp = Array(n + 1).fill(Infinity), cut = Array(n + 1).fill(0);
+    dp[0] = 0;
+    for (let i = 1; i <= n; i++) {
+      let sum = 0;
+      for (let j = i; j >= 1; j--) {
+        sum += d[j - 1];
+        if (sum > SCENE_MAX_S * 2 && j < i) break;
+        const c = dp[j - 1] + cost(sum) + 0.01 + (j > 1 && !endsSentence(items[j - 2].text) ? pen : 0);
+        if (c < dp[i]) { dp[i] = c; cut[i] = j - 1; }
+      }
     }
-  }
-  const groups = [];
-  for (let i = n; i > 0; i = cut[i]) groups.unshift([cut[i], i]);
-
-  const usage = new Map();
-  const graphics = [];
-  let prev = null;
+    const g = [];
+    for (let i = n; i > 0; i = cut[i]) g.unshift([cut[i], i]);
+    return g;
+  };
   const wantMatch = { title: ["event", "place"], body: ["event"], background: ["context", "place"], parties: ["person"], analysis: ["context", "place"], watch_next: ["context", "place"] };
+  // Chọn hình cho từng cảnh của một cách chia; trả về hình được chọn (null = dùng đồ họa tự tạo), không sửa `items`.
+  const pick = (groups) => {
+    const usage = new Map();
+    let prev = null;
+    return groups.map(([a, b], gi) => {
+      const slice = items.slice(a, b);
+      const text = toks(slice.map((x) => x.text).join(" "));
+      const section = slice[0].section;
+      const party = slice.find((x) => x.overlay?.party)?.overlay.party;
+      let best = null, bestScore = -Infinity;
+      // Còn bao nhiêu cảnh thì còn bấy nhiêu hình chưa dùng: buộc chọn hình chưa dùng để không bỏ sót ảnh nào.
+      const unused = visuals.filter((v) => !usage.get(v.id)).length;
+      const mustUnused = groups.length >= visuals.length && groups.length - gi <= unused && visuals.some((v) => !usage.get(v.id) && v.id !== prev);
+      for (const v of visuals) {
+        if ((usage.get(v.id) ?? 0) >= MAX_SCENES_PER_VISUAL || v.id === prev || (mustUnused && usage.get(v.id))) continue;
+        const dep = toks(`${v.depicts ?? ""}`);
+        let score = [...dep].filter((w) => text.has(w)).length;
+        if ((wantMatch[section] ?? []).includes(v.match)) score += 1;
+        if (party && [...toks(party)].some((w) => dep.has(w))) score += 3;
+        score -= (usage.get(v.id) ?? 0) * 0.5;
+        if (score > bestScore) { best = v; bestScore = score; }
+      }
+      if (best) usage.set(best.id, (usage.get(best.id) ?? 0) + 1);
+      prev = best ? best.id : `#${gi}`;
+      return best;
+    });
+  };
+  // Phạt đổi hình giữa câu chỉ được giữ khi vẫn dùng đủ số hình khác nhau như khi không phạt (mỗi hình chưa dùng đáng giá hơn một lần cắt giữa câu).
+  const distinct = (picks) => new Set(picks.filter(Boolean).map((v) => v.id)).size;
+  const need = distinct(pick(split(0)));
+  let groups = split(MID_SENTENCE_CUT), picks = pick(groups);
+  for (const pen of [16, 12, 9, 7, 5, 4, 3, 2, 1, 0.5, 0]) { if (distinct(picks) >= need) break; groups = split(pen); picks = pick(groups); }
+
+  const graphics = [];
   groups.forEach(([a, b], gi) => {
-    const slice = items.slice(a, b);
-    const text = toks(slice.map((x) => x.text).join(" "));
-    const section = slice[0].section;
-    const party = slice.find((x) => x.overlay?.party)?.overlay.party;
-    let best = null, bestScore = -Infinity;
-    for (const v of visuals) {
-      if ((usage.get(v.id) ?? 0) >= MAX_SCENES_PER_VISUAL || v.id === prev) continue;
-      const dep = toks(`${v.depicts ?? ""}`);
-      let score = [...dep].filter((w) => text.has(w)).length;
-      if ((wantMatch[section] ?? []).includes(v.match)) score += 1;
-      if (party && [...toks(party)].some((w) => dep.has(w))) score += 3;
-      score -= (usage.get(v.id) ?? 0) * 0.5;
-      if (score > bestScore) { best = v; bestScore = score; }
-    }
+    const best = picks[gi];
     // Không có hình hợp lệ: mỗi cảnh một đồ họa riêng (thẻ bản đồ/số liệu/trích dẫn khác nhau) để không gộp thành một cảnh dài.
     const ref = best ? best.id : `${graphicId}-${gi + 1}`;
-    if (!best) graphics.push(graphicVisual(ref, `Đồ họa nền cảnh ${gi + 1} của ${graphicId}`)); else usage.set(best.id, (usage.get(best.id) ?? 0) + 1);
-    prev = ref;
-    for (const it of slice) it.visual = { ref, motion: MOTION_CYCLE[gi % MOTION_CYCLE.length], focus: [0.5, 0.4] };
+    if (!best) graphics.push(graphicVisual(ref, `Đồ họa nền cảnh ${gi + 1} của ${graphicId}`));
+    for (const it of items.slice(a, b)) it.visual = { ref, motion: MOTION_CYCLE[gi % MOTION_CYCLE.length], focus: [0.5, 0.4] };
   });
   return { items, graphics };
 }

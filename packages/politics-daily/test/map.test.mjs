@@ -121,6 +121,48 @@ test("renderMap: id phải bắt đầu bằng chữ/số; nhãn MẪU không t�
   try {
     await assert.rejects(() => renderMap({ title_vi: "x", elements: ["Kyiv"] }, "-bad", dir, { geo, gazetteer: gaz }));
     const { spec } = spec1(["Kyiv: a"], "Kyiv");
-    for (const sampleLabel of [null, "", "  "]) assert.match(renderMapSvg(spec, { geo, sampleLabel }).svg, /MẪU/);
+    for (const sampleLabel of [null, "", "  ", "DEMO"]) { const svg = renderMapSvg(spec, { geo, sampleLabel }).svg; assert.match(svg, />MẪU</); assert.ok(!svg.includes("DEMO")); }
+    const r = await renderMap({ title_vi: "Kyiv", elements: ["Kyiv: a"] }, "lbl", dir, { geo, gazetteer: gaz, sampleLabel: "DEMO" });
+    assert.match(await readFile(r.svg, "utf8"), />MẪU</);
   } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+const reasons = (r) => r.unresolved.map((u) => `${u.reason}${u.part ? `:${u.part}` : ""}`);
+
+test("tiền tố thường gặp bị bỏ khi xét địa danh; 'hướng X' là direction-not-drawn, không vẽ chấm", () => {
+  const r = spec1(["Zaporizhzhia (thành phố), Stepnohirsk, Lukianivske, Orikhiv, Huliaipole, hướng Oleksandrivka"]);
+  assert.ok(reasons(r).includes("direction-not-drawn:hướng Oleksandrivka"));
+  assert.ok(!r.spec.points.some((p) => /oleksandrivka/i.test(p.id)));
+  const k = spec1(["Pokrovsk, gần Kursk"]);
+  assert.deepEqual(k.spec.points.map((p) => p.id), ["pokrovsk"]);
+  assert.ok(k.unresolved.some((u) => u.reason === "partial" && u.missing.includes("Kursk")), JSON.stringify(k.unresolved));
+  const l = spec1(["Kyiv, lviv"]);
+  assert.deepEqual(l.spec.points.map((p) => p.id), ["kyiv"]);
+  assert.ok(l.unresolved.some((u) => u.reason === "partial" && u.missing.includes("lviv")), JSON.stringify(l.unresolved));
+  for (const pre of ["thị trấn", "làng", "phía", "về", "gần"]) assert.ok(spec1([`${pre} Kharkiv`]).spec.points.some((p) => p.id === "kharkiv"), pre);
+});
+
+test("dấu '–' tách đoạn: Narva–Ivangorod → Narva vẽ, Ivangorod unresolved", () => {
+  const r = spec1(["Ba cửa khẩu chính: Narva–Ivangorod, Koidula, Luhamaa (cả 5 cửa khẩu đường bộ đóng từ 1/12)"], "Biên giới Estonia–Nga");
+  assert.ok(r.spec.points.some((p) => p.id === "narva"));
+  const u = r.unresolved.find((x) => x.reason === "partial");
+  assert.ok(u && u.missing.includes("Ivangorod") && !u.missing.some((m) => /cửa khẩu/.test(m)), JSON.stringify(r.unresolved));
+});
+
+test("tuyến chỉ vẽ khi phần đầu là địa danh hoặc có từ lộ trình/chuyến thăm; còn lại direction-not-drawn", () => {
+  assert.equal(spec1(["Bình Nhưỡng → Bắc Kinh (đoàn tàu riêng)"]).spec.routes.length, 1);
+  assert.equal(spec1(["Lộ trình chuyến thăm: Bình Nhưỡng → Bắc Kinh"]).spec.routes.length, 1);
+  assert.equal(spec1(["Chuyến thăm Bình Nhưỡng → Bắc Kinh"]).spec.routes.length, 1);
+  for (const el of ["Hướng tiến công Belgorod → Kharkiv", "Đợt tập kích Bryansk → Kyiv", "Máy bay ném bom Belgorod → Kyiv", "Tấn công Belgorod → Kyiv"]) {
+    const r = spec1([el]);
+    assert.equal(r.spec.routes.length, 0, el);
+    assert.ok(r.unresolved.some((u) => u.reason === "direction-not-drawn"), el);
+  }
+});
+
+test("chỉ có từ 'hướng' không làm mất điểm hợp lệ; 'Arrow 3'/'hệ thống Arrow' không bị chặn", () => {
+  const r = spec1(["Kyiv: hướng gió thổi từ tây"]);
+  assert.ok(r.spec.points.some((p) => p.id === "kyiv"));
+  for (const el of ["Kharkiv: hệ thống Arrow", "Kharkiv: Arrow 3 đánh chặn", "Arrow-3 tại Kharkiv"]) assert.ok(spec1([el]).spec.points.some((p) => p.id === "kharkiv"), el);
+  assert.equal(spec1(["Arrows Kyiv"]).unresolved[0].reason, "direction-not-drawn");
 });

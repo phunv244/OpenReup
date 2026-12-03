@@ -45,7 +45,14 @@ async function packetDuration(file) {
  * Cắt [start, end) rồi chuyển thành mp4 H.264 yuv420p, không tiếng, đúng khung (cắt giữa nếu lệch tỉ lệ), fps cố định.
  * `end` mặc định: min(thời lượng, start + maxSec). Trả thông tin clip sau khi đo lại bằng ffprobe.
  */
-export async function prepareBroll(src, out, { start = 0, end, maxSec = 16, aspect = "16:9", fps = 30, crf = 21, preset = "veryfast", encoder = "libx264" } = {}) {
+export async function prepareBroll(src, out, { allowedDir, start = 0, end, maxSec = 16, aspect = "16:9", fps = 30, crf = 21, preset = "veryfast", encoder = "libx264" } = {}) {
+  const bad = (m) => Object.assign(new Error(`broll: ${m}`), { code: "E_ARG" });
+  if (typeof src !== "string" || typeof out !== "string" || !src || !out) throw bad("thiếu đường dẫn nguồn hoặc đích");
+  for (const f of [src, out]) if (path.basename(f).startsWith("-")) throw bad(`tên tệp không được bắt đầu bằng "-": ${path.basename(f)}`);
+  if (allowedDir) {
+    const root = path.resolve(allowedDir) + path.sep;
+    for (const f of [src, out]) if (!(path.resolve(f) + path.sep).startsWith(root)) throw bad(`đường dẫn nằm ngoài allowedDir: ${f}`);
+  }
   const frame = FRAME[aspect];
   if (!frame) throw new Error(`broll: aspect không hợp lệ ${aspect}`);
   const info = await probeVideo(src);

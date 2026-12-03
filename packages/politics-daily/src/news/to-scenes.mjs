@@ -33,6 +33,34 @@ function groupSegments(segments) {
  * @param {any[]} segs  các câu liền nhau cùng tin/phần/hình, đều có `duration` > 0
  * @returns {{ topic_id: any, section: string, ref: string, segs: any[] }[]}
  */
+export function splitTextAtClause(text) {
+  const w = text.trim().split(/\s+/);
+  if (w.length < 6) return null;
+  // ranh giới ưu tiên: sau dấu phẩy/chấm phẩy/hai chấm gần giữa nhất (mỗi nửa ≥ 3 từ); không có thì giữa câu theo từ
+  let best = -1;
+  for (let i = 2; i < w.length - 2; i++) if (/[,;:]$/.test(w[i]) && (best < 0 || Math.abs(i + 1 - w.length / 2) < Math.abs(best + 1 - w.length / 2))) best = i;
+  const k = (best >= 0 ? best : Math.floor(w.length / 2) - 1) + 1;
+  const a = w.slice(0, k).join(" "), b = w.slice(k).join(" ");
+  return [a.replace(/[,;:]$/, ","), b];
+}
+
+/**
+ * Câu đơn có TTS thật > `maxSec` (không miễn): tách đôi ở ranh giới mệnh đề gần giữa nhất (sau dấu phẩy), không đổi chữ; hai nửa dùng chung hình/nguồn/lớp phủ.
+ * @returns {{ script: any, split: {id: string, ids: string[]}[] }}  script mới (id nửa: `${id}a`, `${id}b`), cần TTS lại cho các nửa
+ */
+export function splitOverlongSegments(script, durations, { maxSec = PACING.maxSec, subtitle } = {}) {
+  const split = [], segments = [];
+  for (const s of script.segments) {
+    const over = !PACING_EXEMPT_CARDS.includes(s.section) && (durations[s.id] ?? 0) > maxSec;
+    const parts = over ? splitTextAtClause(s.text) : null;
+    if (!parts) { segments.push(s); continue; }
+    const ids = [`${s.id}a`, `${s.id}b`];
+    parts.forEach((t, i) => segments.push({ ...s, id: ids[i], text: t, ...(subtitle ? { subtitle_chunks: subtitle(t) } : {}) }));
+    split.push({ id: s.id, ids });
+  }
+  return { script: { ...script, segments }, split };
+}
+
 export function rebalanceBlock(segs, { minSec = PACING.minSec, maxSec = PACING.maxSec } = {}) {
   const n = segs.length, dp = Array(n + 1).fill(Infinity), cut = Array(n + 1).fill(0);
   dp[0] = 0;
@@ -41,7 +69,7 @@ export function rebalanceBlock(segs, { minSec = PACING.minSec, maxSec = PACING.m
     for (let j = i; j >= 1; j--) {
       sum += segs[j - 1].duration;
       if (sum > maxSec * 2 && j < i) break;
-      const c = dp[j - 1] + (sum < minSec ? (minSec - sum) * 1 : sum > maxSec ? (sum - maxSec) * 10 : 0) + 0.01;
+      const c = dp[j - 1] + (sum < minSec ? (minSec - sum) * 1 : sum > maxSec ? 1000 + (sum - maxSec) * 10 : 0) + 0.01;
       if (c < dp[i]) { dp[i] = c; cut[i] = j - 1; }
     }
   }
@@ -74,6 +102,15 @@ const tokens = (t) => new Set(String(t).normalize("NFC").toLowerCase().split(/[^
  * Không đổi thứ tự câu; tập hình ảnh/video của mỗi tin giữ nguyên.
  * @returns {{ groups: any[], graphics: any[], fallbackTopics: Record<string, number>, merged: number }}
  */
+/** Bản đồ truyền vào phải đủ png/title/labels; thiếu thì lỗi có mã E_FIELD thay vì TypeError ở chỗ dùng. */
+function checkMap(tid, m) {
+  const bad = (m === null || typeof m !== "object") ? "không phải object"
+    : typeof m.png !== "string" || !m.png.trim() ? "thiếu png"
+    : typeof m.title !== "string" || !m.title.trim() ? "thiếu title"
+    : !Array.isArray(m.labels) || m.labels.some((x) => typeof x !== "string") ? "labels phải là mảng chuỗi" : null;
+  if (bad) throw Object.assign(new Error(`maps["${tid}"]: ${bad}`), { code: "E_FIELD" });
+}
+
 export function allocateSceneVisuals(groups, visuals, { maps = {} } = {}) {
   const exempt = (g) => g.topic_id === null || PACING_EXEMPT_CARDS.includes(g.section);
   const out = [...groups];
@@ -126,6 +163,7 @@ export function allocateSceneVisuals(groups, visuals, { maps = {} } = {}) {
     }
     // tin có bản đồ dựng được: cảnh thay thế hợp nhất nội dung với địa danh của bản đồ dùng thẻ bản đồ (tối đa MAX_SCENES_PER_VISUAL cảnh) thay vì thẻ đồ họa
     const map = maps[tid];
+    if (map) checkMap(tid, map);
     if (map && fb.length) {
       const mv = { id: `map-${tid}`, kind: "map", file: map.png, match: "context", author: "OpenReup", license: map.license, credit_text: map.credit_text, source_page: null, illustration: true, depicts: map.title, map: { title: map.title, labels: map.labels } };
       visuals.set(mv.id, mv);

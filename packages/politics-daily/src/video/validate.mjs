@@ -71,7 +71,15 @@ export function validateScenes(doc, opts = {}) {
         if (c.kind === "url" && blank(credit.source_page)) err(ERR.CREDIT_MISSING, id, `${at}.credit.source_page`, "thiếu source_page");
       }
       if (s.file != null && !allowedDirs.some((d) => inDir(s.file, d))) err(ERR.SOURCE_BLOCKED, id, `${at}.file`, "tệp đã tải nằm ngoài thư mục cho phép");
-    } else if (s.type === "map" && !isObj(s.map)) err(ERR.FIELD, id, `${at}.map`, "cảnh map cần trường map");
+    } else if (s.type === "map") {
+      // cùng luật như image/video cho tệp cục bộ: map.file trong thư mục cho phép, có credit.license
+      if (!isObj(s.map)) err(ERR.FIELD, id, `${at}.map`, "cảnh map cần trường map");
+      else {
+        if (typeof s.map.file !== "string" || blank(s.map.file)) err(ERR.FIELD, id, `${at}.map.file`, "cảnh map cần map.file (đường dẫn PNG)");
+        else if (classify(s.map.file).kind === "url" || !allowedDirs.some((d) => inDir(s.map.file, d))) err(ERR.SOURCE_BLOCKED, id, `${at}.map.file`, "tệp bản đồ nằm ngoài thư mục cho phép");
+        if (!isObj(s.credit) || blank(s.credit.license)) err(ERR.CREDIT_MISSING, id, `${at}.credit.license`, "bản đồ phải có credit.license");
+      }
+    }
     else if (s.type === "card" && !isObj(s.card)) err(ERR.FIELD, id, `${at}.card`, "cảnh card cần trường card");
     else if (s.type === "card" && !CARD_KINDS.includes(s.card.kind)) err(ERR.FIELD, id, `${at}.card.kind`, `phải thuộc ${CARD_KINDS.join("|")}`);
 

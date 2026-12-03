@@ -60,7 +60,7 @@ test("ghi công: thiếu giấy phép/tác giả/source_page → E_CREDIT_MISSIN
 test("trường theo loại cảnh + caption ≤ 40", () => {
   assert.ok(codes(validateScenes(doc(scene({ image: undefined })), OPTS)).includes("E_FIELD"));
   assert.ok(codes(validateScenes(doc({ id: "m", type: "map", narration: "x", duration_sec: null }), OPTS)).includes("E_FIELD"));
-  assert.deepEqual(validateScenes(doc({ id: "m", type: "map", narration: "x", duration_sec: null, map: { bbox: [0, 0, 1, 1] } }), OPTS).errors, []);
+  assert.deepEqual(validateScenes(doc({ id: "m", type: "map", narration: "x", duration_sec: null, map: { file: "/tmp/pd-media/m.png", bbox: [0, 0, 1, 1] }, credit: { license: "Natural Earth (public domain)" } }), OPTS).errors, []);
   assert.ok(codes(validateScenes(doc(scene({ caption: "x".repeat(41) })), OPTS)).includes("E_CAPTION_LONG"));
   assert.ok(!codes(validateScenes(doc(scene({ caption: "x".repeat(40) })), OPTS)).includes("E_CAPTION_LONG"));
   assert.ok(codes(validateScenes(doc(scene({ motion: "spin" })), OPTS)).includes("E_FIELD"));
@@ -129,7 +129,7 @@ test("miễn nhịp chỉ cho thẻ intro/headlines/outro; thẻ khác, map ph�
   const run = (s) => codes(validateScenes(doc(s), { ...OPTS, actualDurations: true }));
   for (const k of ["intro", "headlines", "outro"]) { assert.deepEqual(run(card(k, 3)), [], k); assert.deepEqual(run(card(k, 12)), [], k); }
   for (const k of ["title", "quote", "graphic"]) { assert.deepEqual(run(card(k, 3)), ["E_PACING"], k); assert.deepEqual(run(card(k, 9)), ["E_PACING"], k); assert.deepEqual(run(card(k, 6)), [], k); }
-  assert.deepEqual(run({ id: "m", type: "map", narration: "x", map: {}, tts_sec: 3 }), ["E_PACING"]);
+  assert.deepEqual(run({ id: "m", type: "map", narration: "x", map: { file: "/tmp/pd-media/m.png" }, credit: { license: "Natural Earth (public domain)" }, tts_sec: 3 }), ["E_PACING"]);
   assert.deepEqual(run(card("title", undefined)), ["E_PACING"], "thẻ không miễn cần TTS thật");
   assert.ok(run(card("zzz", 6)).includes("E_FIELD"), "card.kind lạ");
   for (const bad of [NaN, -1, Infinity]) {
@@ -268,4 +268,24 @@ test("toScenes: câu title và body cùng hình không gộp, nên E_SOURCE_IDS 
   assert.ok(validateNewsScenes(d, { allowedDirs: ["/"], actualDurations: false }).errors.some((e) => e.code === "E_SOURCE_IDS" && e.scene_id === d.scenes[0].id) === false, "title không cần source_ids");
   const d2 = toScenes({ ...script, segments: [seg("b", "body", [])] }, { voice: "v" });
   assert.ok(validateNewsScenes(d2, { allowedDirs: ["/"], actualDurations: false }).errors.some((e) => e.code === "E_SOURCE_IDS"));
+});
+
+test("cảnh map: cùng luật như image — map.file trong allowedDirs, có credit.license, file rỗng/null → E_FIELD", () => {
+  const m = (o = {}, c = { author: "OpenReup", license: "Natural Earth (public domain)" }) => ({ id: "m1", type: "map", narration: "Bản đồ.", duration_sec: null, tts_sec: 6, map: { ref: "map-t", file: "/tmp/pd-media/m.png", title: "T", labels: [], ...o }, ...(c ? { credit: c } : {}) });
+  const run = (s) => validateScenes(doc(s), { ...OPTS, actualDurations: true });
+  assert.deepEqual(run(m()).errors, []);
+  assert.ok(codes(run(m({}, { author: "x" }))).includes("E_CREDIT_MISSING"));
+  assert.ok(codes(run(m({}, null))).includes("E_CREDIT_MISSING"));
+  assert.ok(codes(run(m({ file: "/etc/passwd" }))).includes("E_SOURCE_BLOCKED"));
+  assert.ok(codes(run(m({ file: "/tmp/pd-media/../../etc/passwd" }))).includes("E_SOURCE_BLOCKED"));
+  assert.ok(codes(run(m({ file: "https://example.com/m.png" }))).includes("E_SOURCE_BLOCKED"));
+  for (const file of [null, "", "  ", undefined]) assert.ok(codes(run(m({ file }))).includes("E_FIELD"), String(file));
+});
+
+test("toScenes/allocateSceneVisuals: maps[t] thiếu labels/png/title → lỗi mã E_FIELD, không TypeError", () => {
+  const mv = [{ id: "v1", kind: "image", file: "/x.jpg", depicts: "a", author: "a", license: "CC0" }];
+  for (const bad of [{ png: "/m.png", title: "T" }, { title: "T", labels: [] }, { png: "/m.png", labels: [] }, "x"]) {
+    const groups = [{ topic_id: "t", section: "body", ref: "v1", segs: [{ id: "a", topic_id: "t", section: "body", text: "x", duration: 6, visual: { ref: "v1" } }] }];
+    assert.throws(() => allocateSceneVisuals(groups, new Map(mv.map((v) => [v.id, v])), { maps: { t: bad } }), (e) => e.code === "E_FIELD" && !(e instanceof TypeError));
+  }
 });

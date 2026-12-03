@@ -157,3 +157,14 @@ test("thiếu nguồn/tiêu đề/trích dẫn/người nói → E_SOURCE_MISSIN
   assert.ok(codes(C.quoteLayer({ ...q, quoteSource: "" })).includes("E_FIELD"));
   assert.ok(codes(C.quoteLayer({ ...q, speaker: "Tổng thư ký Liên minh Châu Âu phụ trách chính sách đối ngoại và an ninh chung" })).includes("E_QUOTE_HEADER_LONG"));
 });
+
+test("trường thiếu trả mã lỗi, không ném TypeError: sources undefined/rỗng, region rỗng, tiêu đề mở đầu rỗng", () => {
+  const { sources, ...noSrc } = base;
+  assert.ok(codes(C.steadyLayer(noSrc)).includes("E_SOURCE_MISSING"));
+  assert.ok(codes(C.steadyLayer({ ...base, region: "  " })).includes("E_FIELD"));
+  assert.ok(codes(C.titleLayer({ ...base, title: "Tiêu đề", region: "" })).includes("E_FIELD"));
+  assert.ok(codes(C.quoteLayer({ ...base, quote: "Câu.", speaker: "A", quoteSource: "B", sources: undefined })).includes("E_SOURCE_MISSING"));
+  assert.ok(codes(C.outroCard({ sources: [] })).includes("E_SOURCE_MISSING"));
+  assert.ok(codes(C.outroCard({ sources: undefined })).includes("E_SOURCE_MISSING"));
+  assert.ok(codes(C.introCards({ titles: ["Tin một", "  "], date: "03/12/2026" })).includes("E_FIELD"));
+});

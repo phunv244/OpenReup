@@ -50,7 +50,7 @@ function chip(index, region) {
   const x = MARGIN_X, y = MARGIN_Y, h = 74, tw = textWidth(upper(region), 48, 700);
   const w = 9 + 56 + 16 + tw + 24;
   const p = panel(x, y, w, h, { r: [16, 16, 16, 16] });
-  return { w, h, svg: [p.svg, rectSvg(x + 9, y + 9, 56, 56, COLOR.accent, 12), text(x + 37, mid(y + 9, 56, 40), 40, 700, COLOR.onAccent, index, { anchor: "middle" }), text(x + 81, mid(y, h, 48), 48, 700, COLOR.accent, upper(region))], boxes: [p.box], errors: [] };
+  return { w, h, svg: [p.svg, rectSvg(x + 9, y + 9, 56, 56, COLOR.accent, 12), text(x + 37, mid(y + 9, 56, 40), 40, 700, COLOR.onAccent, index, { anchor: "middle" }), text(x + 81, mid(y, h, 48), 48, 700, COLOR.accent, upper(region))], boxes: [p.box], errors: needText(region, "region") };
 }
 
 /** Trường chữ bắt buộc: rỗng/chỉ dấu cách → E_FIELD. */
@@ -58,7 +58,7 @@ const needText = (value, at) => (String(value ?? "").trim() ? [] : [err("E_FIELD
 
 /** Thẻ tên nguồn: ≤ 3 tên rồi "+N" (đủ chỗ thì giữ nhiều tên hơn, tối đa 3). Không có chỗ cho cả tên đầu → lỗi. */
 function sourceCard(names, { x, y, size, h, maxW, pad = [20, 28] }) {
-  const list = names.map((n) => String(n ?? "").trim()).filter(Boolean);
+  const list = (Array.isArray(names) ? names : []).map((n) => String(n ?? "").trim()).filter(Boolean);
   const fit = (k) => `${list.slice(0, k).join(" · ")}${list.length > k ? ` +${list.length - k}` : ""}`;
   const errors = [];
   if (!list.length) return { w: 0, h, label: "", svg: [], boxes: [], errors: [err("E_SOURCE_MISSING", "sources", "thiếu tên nguồn: thẻ nguồn không được rỗng")] };
@@ -129,7 +129,7 @@ const common = ({ sources = [], time, creditText, label }) => ({ line: combinedL
 export function steadyLayer(o) {
   const { line } = common(o), c = chip(o.index, o.region);
   const src = sourceCard(o.sources, { x: MARGIN_X + c.w + 16, y: MARGIN_Y, size: 56, h: 74, maxW: W - 2 * MARGIN_X - c.w - 16 });
-  const parts = [c.svg, src.svg, line.svg], boxes = [...c.boxes, ...src.boxes, ...line.boxes], errors = [...line.errors, ...src.errors];
+  const parts = [c.svg, src.svg, line.svg], boxes = [...c.boxes, ...src.boxes, ...line.boxes], errors = [...line.errors, ...c.errors, ...src.errors];
   if (o.subtitle) { const s = subtitle(o.subtitle, line.lift); parts.push(s.svg); boxes.push(...s.boxes); errors.push(...s.errors); }
   return result(parts, boxes, errors);
 }
@@ -138,7 +138,7 @@ export function steadyLayer(o) {
 export function titleLayer(o) {
   const { line } = common(o), t = titleCard(o.index, o.region, String(o.title ?? ""));
   const src = sourceCard(o.sources, { x: MARGIN_X, y: 865 - line.lift, size: 60, h: 87, maxW: 1200, pad: [24, 28] });
-  return result([t.svg, src.svg, line.svg], [...t.boxes, ...src.boxes, ...line.boxes], [...needText(o.title, "title"), ...t.errors, ...src.errors, ...line.errors]);
+  return result([t.svg, src.svg, line.svg], [...t.boxes, ...src.boxes, ...line.boxes], [...needText(o.title, "title"), ...needText(o.region, "region"), ...t.errors, ...src.errors, ...line.errors]);
 }
 
 /**
@@ -148,7 +148,7 @@ export function titleLayer(o) {
 export function quoteLayer(o) {
   const { line } = common(o), c = chip(o.index, o.region);
   const src = sourceCard(o.sources, { x: MARGIN_X + c.w + 16, y: MARGIN_Y, size: 56, h: 74, maxW: W - 2 * MARGIN_X - c.w - 16 });
-  const errors = [...needText(o.quote, "quote"), ...needText(o.speaker, "speaker"), ...needText(o.quoteSource, "quoteSource"), ...line.errors, ...src.errors];
+  const errors = [...needText(o.quote, "quote"), ...needText(o.speaker, "speaker"), ...needText(o.quoteSource, "quoteSource"), ...line.errors, ...c.errors, ...src.errors];
   const q = `“${String(o.quote).trim()}”`, padL = 36, padR = 32, innerW = 1400 - padL - padR;
   const { lines, overflow } = wrapLines(q, 56, 600, innerW);
   if (lines.length > LIMITS.quoteLines || overflow) errors.push(err("E_QUOTE_LONG", "quote", `câu trích ${lines.length} dòng ở 56 px (${[...o.quote].length} ký tự), quá ${LIMITS.quoteLines} dòng; chia 2 cảnh hoặc rút gọn`));
@@ -197,6 +197,7 @@ export function paginateIntro(n) {
 export function introCards({ titles, date, credit }) {
   const errors = [], pagesSpec = paginateIntro(titles.length), many = pagesSpec.length > 1;
   titles.forEach((t, i) => {
+    if (!String(t ?? "").trim()) { errors.push(err("E_FIELD", `titles[${i}]`, `thiếu titles[${i}]: tiêu đề mở đầu không được rỗng`)); return; }
     const n = [...t].length;
     if (n > LIMITS.introLineChars) errors.push(err("E_INTRO_LINE_LONG", `titles[${i}]`, `tiêu đề mở đầu ${n} ký tự, quá ${LIMITS.introLineChars}; rút gọn`));
     else if (textWidth(t, 56, 700) > 1300 - 64 - 56 - 16) errors.push(err("E_INTRO_LINE_LONG", `titles[${i}]`, `tiêu đề mở đầu rộng ${Math.round(textWidth(t, 56, 700))} px, không vừa một dòng`));
@@ -227,7 +228,8 @@ export function outroSources(names) {
 /** Thẻ kết 5 s: ≤ 4 nguồn đầy đủ (hoặc 3 + "+N"), chữ nhỏ nhất 48 px, nền làm tối .55, dòng gộp credit nếu có ảnh nền. */
 export function outroCard({ sources, credit }) {
   const errors = [], x = MARGIN_X, w = 1400, h = 422, y = 329;
-  const list = outroSources(sources), line = `Tổng hợp từ: ${list}`, disc = "Ảnh chỉ minh họa. Giấy phép: xem mô tả video.";
+  if (!(Array.isArray(sources) && sources.some((x) => String(x ?? "").trim()))) errors.push(err("E_SOURCE_MISSING", "sources", "thiếu tên nguồn: thẻ kết không được rỗng"));
+  const list = outroSources(Array.isArray(sources) ? sources : []), line = `Tổng hợp từ: ${list}`, disc = "Ảnh chỉ minh họa. Giấy phép: xem mô tả video.";
   if (textWidth(line, 48, 400) > w - 80) errors.push(err("E_OUTRO_LONG", "sources", `dòng nguồn rộng ${Math.round(textWidth(line, 48, 400))} px, quá ${w - 80} px; dùng tên ngắn`));
   const p = panel(x, y, w, h, { alpha: SCRIM_STRONG, r: [4, 16, 16, 4] });
   const parts = [p.svg, rectSvg(x, y, 10, h, COLOR.accent), text(x + 60, y + 72, 48, 800, COLOR.accent, "OPENREUP · BẢN TIN CHÍNH TRỊ", { tracking: 0.04 }), text(x + 60, y + 190, 96, 800, COLOR.white, "Hết bản tin"), rectSvg(x + 60, y + 226, 160, 8, COLOR.accent), text(x + 60, y + 308, 48, 400, COLOR.white, line), text(x + 60, y + 378, 48, 400, COLOR.muted, disc)];

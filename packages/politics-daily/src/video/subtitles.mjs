@@ -44,7 +44,7 @@ export function cuesToSrt(cues) {
 }
 
 /** Văn bản an toàn cho dòng Dialogue: bỏ {} (khối override); "\\" được tách khỏi ký tự sau bằng U+200B để libass không hiểu "\\N", "\\h", "\\an8"… là lệnh. */
-export const assText = (t) => String(t).replace(/[{}]/g, "").replace(/\\/g, "\\\u200B");
+export const assText = (t) => String(t).replace(/[\r\n]+/g, " ").replace(/[{}]/g, "").replace(/\\/g, "\\\u200B");
 
 /** ASS: nhãn phụ đề đặt đáy khung; kích thước theo chiều cao khung. */
 export function cuesToAss(cues, { width = 1920, height = 1080, fontSize = Math.round(height / 20), marginV = Math.round(height / 14), font = "Noto Sans" } = {}) {

@@ -4,7 +4,7 @@
  * Phụ đề theo câu nằm trong chính lớp SVG (một dòng ≤ 1556 px đo thật, đáy y 831), không dùng ASS ở bản 16:9.
  * Lõi video: chỉ import media/ và scene-schema; thông tin riêng của tin (vùng, nguồn, giờ) do bên gọi đưa qua `topicMeta`.
  */
-import { MAP_INSET, MEDIA_LABEL, SECONDS, graphicLayer, introCards, LIMITS, outroCard, quoteLayer, rankOutlets, steadyLayer, titleLayer } from "../media/cards.mjs";
+import { MAP_INSET, MEDIA_LABEL, mapCovering, SECONDS, graphicLayer, introCards, LIMITS, outroCard, quoteLayer, rankOutlets, steadyLayer, titleLayer } from "../media/cards.mjs";
 import { textWidth } from "../media/text-metrics.mjs";
 import { sceneSeconds } from "./scene-schema.mjs";
 
@@ -56,6 +56,11 @@ const hhmm = (iso) => { const m = /T(\d{2}:\d{2})/.exec(iso ?? ""); return m ? m
  */
 export function planOverlays(doc, ctx) {
   const errors = [], plan = [];
+  if (!ctx?.topics || typeof ctx.topics !== "object" || !Object.keys(ctx.topics).length) {
+    return { fps: FPS, totalFrames: 0, scenes: [], errors: [{ scene_id: null, code: "E_PLAN", field: "topics", message: "ctx.topics rỗng: cần ít nhất một tin để dựng thẻ mở đầu/kết và lớp phủ" }] };
+  }
+  const bad = Object.entries(ctx.topics).filter(([, t]) => !t || typeof t !== "object" || Array.isArray(t));
+  if (bad.length) return { fps: FPS, totalFrames: 0, scenes: [], errors: bad.map(([id]) => ({ scene_id: null, code: "E_PLAN", field: `topics.${id}`, message: `ctx.topics["${id}"] phải là đối tượng tin, nhận null/giá trị không hợp lệ` })) };
   const order = Object.values(ctx.topics).sort((a, b) => a.index - b.index);
   const intro = introCards({ titles: ctx.introTitles ?? order.map((t) => t.shortTitle ?? t.title), date: ctx.date });
   // Lỗi thẻ mở đầu/kết gắn vào cảnh đầu tiên dùng chúng, để chỉ tính khi cảnh đó nằm trong phạm vi dựng.
@@ -70,7 +75,11 @@ export function planOverlays(doc, ctx) {
     const from = startOf(s), to = i + 1 < doc.scenes.length ? startOf(doc.scenes[i + 1]) : frames((s.meta?.audio_start ?? 0) + sceneSeconds(s));
     const dur = (to - from) / FPS, layers = [];
     const push = (svg, a, b, extra = {}) => { if (b > a) layers.push({ from: frames(a), to: frames(b), svg, ...extra }); };
-    const check = (r, at) => (r.errors ?? []).forEach((e) => errors.push({ scene_id: s.id, ...e, at: e.at ?? at }));
+    const check = (r, at) => {
+      (r.errors ?? []).forEach((e) => errors.push({ scene_id: s.id, ...e, at: e.at ?? at }));
+      // Cảnh bản đồ: thẻ tiêu đề/trích che vùng bản đồ (y 240–870) làm mất nhãn → chặn, không tự dời.
+      if (s.type === "map" && mapCovering(r.boxes ?? []).length) errors.push({ scene_id: s.id, code: "E_MAP_COVER", at, message: `lớp "${at}" che vùng bản đồ (y 240–870); đặt tiêu đề/trích dẫn trên cảnh ảnh/đồ họa, không trên cảnh bản đồ` });
+    };
     const t = ctx.topics[s.meta?.topic_id];
     const kind = s.card?.kind;
 

@@ -21,6 +21,12 @@ test("ASS: '\\' không thành lệnh (\\N, \\h), {} bị bỏ, xuống dòng kh�
   assert.ok(!/\\N/.test(ass.split("\n").find((l) => l.startsWith("Dialogue"))));
 });
 
+test("ASS: xuống dòng thật (\\n, \\r) bị bỏ, thay bằng khoảng trắng", () => {
+  assert.equal(assText("a\nb\r\nc"), "a b c");
+  const ass = cuesToAss([{ scene_id: "s", start: 0, end: 1, text: "dòng một\ndòng hai" }]);
+  assert.equal(ass.split("\n").filter((l) => l.startsWith("Dialogue")).length, 1);
+});
+
 test("prepareBroll: tên tệp bắt đầu '-' và đường dẫn ngoài allowedDir bị từ chối trước khi chạy ffmpeg", async () => {
   await assert.rejects(prepareBroll("/tmp/-x.mp4", "/tmp/o.mp4"), { code: "E_ARG" });
   await assert.rejects(prepareBroll("/tmp/a.mp4", "/tmp/-o.mp4"), { code: "E_ARG" });

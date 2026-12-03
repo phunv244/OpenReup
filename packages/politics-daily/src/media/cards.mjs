@@ -120,6 +120,10 @@ function titleCard(index, region, title, dy = 0) {
 
 const result = (parts, boxes, errors, warnings = [], bg = "none", extra = "") => ({ svg: wrap(parts.flat(), bg, extra), boxes, clearRatio: clearRatio(boxes), errors, warnings });
 /** Cảnh bản đồ: ảnh PNG đã có thanh tiêu đề (đáy y 140) và thanh credit (đỉnh y 1008); `inset` dời chip/thẻ nguồn xuống dưới thanh trên và dòng gộp lên trên thanh dưới. */
+/** Vùng bản đồ phải để trống trên cảnh map (y 240–870, toạ độ khung 1080): chỉ chip/thẻ nguồn phía trên, phụ đề/dòng gộp phía dưới được nằm ngoài. */
+export const MAP_SAFE = Object.freeze({ y0: 240, y1: 870 });
+/** Các hộp chạm vùng bản đồ (thẻ tiêu đề, thẻ trích… che bản đồ). */
+export const mapCovering = (boxes) => boxes.filter((b) => b.y < MAP_SAFE.y1 && b.y + b.h > MAP_SAFE.y0);
 export const MAP_INSET = Object.freeze({ top: 140 + 16 - MARGIN_Y, bottom: 16 });
 /**
  * Cảnh bản đồ: thanh credit nướng sẵn trong PNG đã có "Nền: Natural Earth…" và huy hiệu "BẢN ĐỒ MINH HỌA" ở thanh trên, nên lớp phủ chỉ thêm "Cập nhật HH:mm" ở bên phải thanh credit

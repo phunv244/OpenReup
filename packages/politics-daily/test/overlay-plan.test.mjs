@@ -53,3 +53,29 @@ test("planOverlays: cảnh bản đồ luôn đứng yên, cảnh ảnh giữ ch
   assert.equal(p.scenes[0].motion, "still");
   assert.equal(p.scenes[1].motion, "zoom_in");
 });
+
+test("planOverlays: topics rỗng/thiếu → E_PLAN (không TypeError)", () => {
+  for (const ctx of [{ topics: {}, date: "03/12/2026" }, { date: "03/12/2026" }, null]) {
+    const p = planOverlays(doc, ctx);
+    assert.deepEqual([p.errors[0].code, p.errors[0].scene_id, p.scenes.length], ["E_PLAN", null, 0]);
+  }
+});
+
+test("planOverlays: thẻ tiêu đề/trích che vùng bản đồ trên cảnh map → E_MAP_COVER; cảnh ảnh cùng nội dung thì không", () => {
+  const mk = (type, section, extra = {}) => ({ scenes: [scene("m1", 0, 6, section, [seg("Câu một.", 6)], { type, ...(type === "map" ? { map: { file: "/m.png" }, file: undefined } : {}), ...extra })] });
+  const ctx = { topics, date: "03/12/2026", outroSources: ["BBC News"] };
+  const quote = { overlay: { type: "quote", quote: "Chúng tôi sẽ không rút lui", speaker: "A", quoteSource: "BBC News", quoteTime: "10:00" } };
+  const cover = (d) => planOverlays(d, ctx).errors.filter((e) => e.code === "E_MAP_COVER");
+  assert.equal(cover(mk("map", "title")).length, 1);
+  assert.equal(cover(mk("map", "body", quote)).length, 1);
+  assert.equal(cover(mk("map", "body")).length, 0, "steady + phụ đề nằm ngoài vùng bản đồ");
+  assert.equal(cover(mk("image", "title")).length, 0);
+  assert.equal(cover(mk("image", "body", quote)).length, 0);
+});
+
+test("planOverlays: topics có giá trị null/không phải đối tượng → E_PLAN theo từng id, không TypeError", () => {
+  for (const bad of [null, 5, "x", []]) {
+    const r = planOverlays({ scenes: [] }, { topics: { ...topics, a: bad }, date: "03/12/2026" });
+    assert.deepEqual(r.errors.map((e) => [e.code, e.field]), [["E_PLAN", "topics.a"]]);
+  }
+});

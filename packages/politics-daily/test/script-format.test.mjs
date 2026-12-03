@@ -475,3 +475,35 @@ test("validateScript short: 3 đoạn body chỉ hợp lệ với tin short_exte
   assert.equal(ord(2, []), 0); assert.equal(ord(3, []), 1); assert.equal(ord(3, ["t"]), 0); assert.equal(ord(4, ["t"]), 1);
   void buildScript;
 });
+
+test("S1: 'nhưng' nằm giữa phần bị bỏ (cả hai vế cùng bỏ) không chặn — ca thật ukraine-peace-talks-prisoner-swap", () => {
+  const t = mkTopic("Đặc phái viên Steve Witkoff và Jared Kushner lần đầu báo cáo kín trước Ủy ban Đối ngoại Thượng viện Mỹ về đàm phán Nga–Ukraine; ông Kushner nói có \"tiến triển rất, rất tích cực\" nhưng Ngoại trưởng Rubio thừa nhận thỏa hiệp vẫn \"khó nắm bắt\". Cùng lúc, trợ lý Medinsky nói Kyiv chỉ chọn 117 tù binh.");
+  const r = dropCopiedShort(topicItems(t, 1, "short"), NOCOPY, t);
+  assert.ok(!r.unsafe && r.cut, JSON.stringify(r));
+  assert.match(bodyOf(r).join(" "), /Nga–Ukraine\.$/);
+  // 'nhưng' mở ngay chunk bị bỏ đầu tiên (đối lập với phần giữ) vẫn phải chặn/nới
+  const L = (...x) => x.map((text) => ({ text }));
+  const k = pickShortCut(L("Mỹ tuyên bố sẽ tiếp tục viện trợ quân sự cho Ukraine trong năm tới,", "bao gồm cả hệ thống phòng không tầm xa,", "nhưng Quốc hội chưa thông qua ngân sách.", "theo nguồn tin."), 2);
+  assert.ok(k.extended || k.unsafe);
+});
+
+test("S1: tin short_unsafe_cut không bị báo thêm lỗi order '> 3 đoạn' (chỉ một lỗi do build ghi)", () => {
+  const mk = () => { const s = goodScript(); const seg = s.segments.find((x) => x.section === "body"); const idx = s.segments.indexOf(seg); s.segments.splice(idx, 1, ...[0, 1, 2, 3].map((i) => ({ ...structuredClone(seg), id: `${seg.id}-${i}`, text: `${seg.text} ${i}` }))); return s; };
+  const base = check(mk());
+  assert.ok(base.errors.some((e) => e.code === "order" && /tối đa 3 đoạn/.test(e.message)), JSON.stringify(base.errors));
+  const quiet = check(mk(), { unsafeTopics: ["t"] });
+  assert.ok(!quiet.errors.some((e) => e.code === "order" && /đoạn body/.test(e.message)), JSON.stringify(quiet.errors));
+});
+
+test("S2: 'sau khi', 'từ khi', 'trước khi', 'khi đó', 'song phương', 'song song' không còn là từ giới hạn", () => {
+  const L = (...x) => x.map((text) => ({ text }));
+  for (const w of ["sau khi hai bên gặp nhau tại Geneva.", "từ khi chiến sự bùng phát.", "trước khi hội nghị khai mạc.", "khi đó Moscow đã rút quân.", "trong khuôn khổ đối thoại song phương.", "và song song với đó là các cuộc đàm phán."]) {
+    const k = pickShortCut(L("Tổng thống Mỹ tuyên bố sẽ áp thuế mới lên hàng nhập khẩu từ châu Âu,", "bắt đầu từ tuần sau theo văn phòng báo chí,", w), 2);
+    assert.ok(!k.unsafe && !k.extended, `${w} → ${JSON.stringify(k)}`);
+  }
+  // vẫn chặn: 'khi' đơn lẻ, 'song' đơn lẻ
+  for (const w of ["khi Kyiv rút quân khỏi vùng chiếm đóng.", "song Moscow chưa phản hồi."]) {
+    const k = pickShortCut(L("Tổng thống Mỹ tuyên bố sẽ áp thuế mới lên hàng nhập khẩu từ châu Âu,", "bắt đầu từ tuần sau theo văn phòng báo chí,", w), 2);
+    assert.ok(k.extended || k.unsafe, w);
+  }
+});

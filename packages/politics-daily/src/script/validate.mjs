@@ -258,7 +258,7 @@ export function validateScript(script, opts = {}) {
   }
 
   // thứ tự phần + parties
-  checkOrder(script.segments, format, err, !!opts.partial, new Set(opts.extendedTopics ?? []));
+  checkOrder(script.segments, format, err, !!opts.partial, new Set(opts.extendedTopics ?? []), new Set(opts.unsafeTopics ?? []));
   for (const [tid, bt] of briefTopics) {
     if (!topicIds.has(tid)) continue;
     const spoken = script.segments.filter((s) => s.topic_id === tid && s.section === "parties").map((s) => s.overlay?.party ?? "");
@@ -292,7 +292,7 @@ export function validateScript(script, opts = {}) {
   return { errors, warnings, quoteExempt };
 }
 
-function checkOrder(segments, format, err, partial, extended = new Set()) {
+function checkOrder(segments, format, err, partial, extended = new Set(), unsafe = new Set()) {
   const order = (s) => TOPIC_SECTION_ORDER.indexOf(s);
   const seq = segments.map((s) => s.section);
   const first = seq.findIndex((x) => x !== "intro" && x !== "headlines");
@@ -314,6 +314,7 @@ function checkOrder(segments, format, err, partial, extended = new Set()) {
     const perTopic = new Map();
     for (const s of segments) if (s.section === "body") perTopic.set(s.topic_id, (perTopic.get(s.topic_id) ?? 0) + 1);
     for (const [t, n] of perTopic) {
+      if (unsafe.has(t)) continue; // đã báo short_unsafe_cut; không báo thêm lỗi order trùng
       if (n > 3) err("order", `topic:${t}`, "bản short mỗi tin tối đa 3 đoạn body (2, hoặc 3 khi phải giữ mệnh đề điều kiện/giới hạn của câu dẫn)");
       else if (n === 3 && !extended.has(t)) err("order", `topic:${t}`, "bản short: 3 đoạn body chỉ cho tin short_extended (giữ mệnh đề điều kiện/giới hạn); còn lại tối đa 2");
     }

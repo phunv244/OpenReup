@@ -87,7 +87,7 @@ export async function buildScript({ brief, format = "long", visualsByTopic = {},
     agy: agy ? { model: agy.model ?? DEFAULT_MODEL, calls } : null,
     topics: topicsOut, segments, visuals: [...visuals.values()].filter((v) => used.has(v.id)),
   };
-  const { errors, warnings, quoteExempt } = validateScript(script, { brief, format, corpus, extendedTopics: shortExtended });
+  const { errors, warnings, quoteExempt } = validateScript(script, { brief, format, corpus, extendedTopics: shortExtended, unsafeTopics: shortUnsafe });
   for (const d of dup8Dropped) warnings.push({ code: "dup8_dropped", at: d.topic_id, message: `bỏ câu [${d.section}] trùng tiêu đề nguồn ("${d.gram}"): ${d.text}` });
   for (const id of shortThin) warnings.push({ code: "short_thin", at: id, message: "bản short: sau khi bỏ câu trùng nguồn, không còn câu body nào" });
   for (const id of shortCut) warnings.push({ code: "short_cut", at: id, message: "bản short: mọi câu tóm tắt dài hơn 2 đoạn nói, đã cắt câu đầu còn 2 đoạn và kết bằng dấu chấm" });

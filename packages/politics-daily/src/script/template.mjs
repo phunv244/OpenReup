@@ -263,8 +263,12 @@ export function applyWordBudget(items, budget) {
   return { items: cur, budgetDropped, words: total() };
 }
 
-/** Từ/cụm điều kiện, giới hạn, đối lập: xuất hiện ở BẤT KỲ chỗ nào trong phần bị bỏ thì việc cắt có thể đổi nghĩa. */
-const LIMITING = /(?<![\p{L}\p{N}])(nếu|trừ khi|trừ phi|với điều kiện|chỉ khi|miễn là|một khi|ngay cả khi|kể cả khi|bất chấp|khi|nhưng|tuy nhiên|song|dù|mặc dù|ngoại trừ|chừng nào|hễ|giả sử|trong khi)(?![\p{L}\p{N}])/iu;
+/** Từ/cụm điều kiện, giới hạn: xuất hiện ở BẤT KỲ chỗ nào trong phần bị bỏ thì việc cắt có thể đổi nghĩa. */
+const NB = String.raw`(?<![\p{L}\p{N}])`, NA = String.raw`(?![\p{L}\p{N}])`;
+// "khi" đơn lẻ là điều kiện/thời điểm; "sau khi", "từ khi", "trước khi", "khi đó" chỉ là mốc thời gian. "song" đơn lẻ là "nhưng"; "song phương", "song song" thì không.
+const COND = new RegExp(`${NB}(nếu|trừ khi|trừ phi|với điều kiện|chỉ khi|miễn là|một khi|ngay cả khi|kể cả khi|bất chấp|(?<!(?:sau|từ|trước)\\s)khi(?!\\s+đó)|dù|mặc dù|ngoại trừ|chừng nào|hễ|giả sử)${NA}`, "iu");
+/** Từ đối lập: chỉ nguy hiểm khi đối lập với phần giữ lại (mở chunk bị bỏ đầu tiên); nằm giữa phần bị bỏ thì cả hai vế đã bỏ cùng nhau. */
+const CONTRAST = new RegExp(`${NB}(nhưng|tuy nhiên|(?<!song\\s)song(?!\\s+(?:phương|song))|trong khi)${NA}`, "iu");
 /** Phần giữ lại kết bằng động từ tường thuật: nội dung được tường thuật nằm ở phần bị bỏ. */
 const NARRATIVE_END = /(?<![\p{L}\p{N}])(tuyên bố|cho biết|cho rằng|nói|khẳng định|thông báo|cảnh báo|nhấn mạnh|tiết lộ|viết|đăng|yêu cầu|đề nghị|kêu gọi)\s*[,:;]?\s*$/iu;
 /** Mở đầu trạng ngữ (thời gian/nơi chốn/căn cứ): phần này đứng một mình thì chưa có vị ngữ chính. */
@@ -291,7 +295,7 @@ export function pickShortCut(lead, maxChunks = 2) {
   if (!(clauseEnd(lead[n - 1]) && good(n))) n = maxChunks;
   let extended = false;
   // kiểm TOÀN BỘ phần bị bỏ (lead.slice(n)), không chỉ đoạn đầu; còn nghi thì không tự cắt
-  const risky = () => n < lead.length && (LIMITING.test(lead.slice(n).map((x) => x.text).join(" ")) || NARRATIVE_END.test(kept(n).trim()));
+  const risky = () => n < lead.length && (COND.test(lead.slice(n).map((x) => x.text).join(" ")) || CONTRAST.test(lead[n].text) || NARRATIVE_END.test(kept(n).trim()));
   while (risky()) {
     if (n >= maxChunks + 1) return { n: lead.length, unsafe: true, extended: true };
     n++; extended = true;

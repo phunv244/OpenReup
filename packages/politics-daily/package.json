@@ -1,0 +1,11 @@
+{
+  "name": "@openreup/politics-daily",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Mẫu bản tin chính trị hằng ngày 9:16: thu tin RSS, hình Wikimedia Commons (kiểm giấy phép), TTS, Remotion. Chạy độc lập, không đụng app 3456.",
+  "scripts": {
+    "build:video": "node src/build.mjs",
+    "test": "node --test test/*.test.mjs"
+  }
+}

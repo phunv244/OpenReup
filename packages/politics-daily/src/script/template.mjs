@@ -4,6 +4,7 @@
  */
 import { MAX_SCENES_PER_VISUAL, SCENE_MAX_S, SCENE_MIN_S, estimateSeconds, graphicVisual, words } from "./format.mjs";
 import { splitClauses, splitSentences } from "./subtitle.mjs";
+import { findCopied } from "./validate.mjs";
 
 const MOTION_CYCLE = ["zoom_in", "pan_l", "zoom_out", "pan_r"];
 const STOP = new Set(["của", "và", "các", "những", "một", "trong", "với", "cho", "được", "bị", "tại", "từ", "này", "đó", "khi", "đã", "sẽ", "như", "cũng", "nhiều", "hình", "ảnh", "cảnh"]);
@@ -127,3 +128,24 @@ export function assignVisuals(items, visuals, { graphicId = "g-topic", durations
 }
 
 
+
+/**
+ * Câu template trích gần nguyên văn từ brief có thể trùng chuỗi 8 từ với tiêu đề nguồn (luật dup8). Tách câu đó tại một từ ở giữa
+ * chuỗi trùng thành hai đoạn nói liền nhau (cùng cảnh, không ngắt giọng): mỗi đoạn không còn chứa trọn chuỗi 8 từ.
+ * @param {any[]} items  câu của topicItems()
+ * @param {Set<string>} corpusSet  ngramSet(corpus)
+ */
+export function breakCopied(items, corpusSet) {
+  const hits = (t) => findCopied(t, corpusSet).length;
+  const split = (text) => {
+    if (!hits(text)) return [text];
+    const w = text.split(/\s+/);
+    const order = Array.from({ length: w.length - 1 }, (_, i) => i + 1).sort((a, b) => Math.abs(a - w.length / 2) - Math.abs(b - w.length / 2));
+    for (const c of order) {
+      const l = w.slice(0, c).join(" "), r = w.slice(c).join(" ");
+      if (hits(l) + hits(r) < hits(text)) return [...split(l), ...split(r)];
+    }
+    return [text];
+  };
+  return items.flatMap((it) => split(it.text).map((text) => ({ ...it, text })));
+}

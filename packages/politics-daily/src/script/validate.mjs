@@ -54,7 +54,7 @@ export function buildScenes(segments) {
 
 export const totalSeconds = (segments) => segments.reduce((a, s) => a + segmentSeconds(s), 0);
 
-const partyKey = (name) => String(name).replace(/\(.*?\)/g, "").normalize("NFC").toLowerCase().trim();
+const partyKey = (name) => String(name).replace(/\(.*?\)/g, " ").replace(/\s+/g, " ").normalize("NFC").toLowerCase().trim();
 const samePartyName = (a, b) => { const x = partyKey(a), y = partyKey(b); return !!x && !!y && (x.includes(y) || y.includes(x)); };
 const URL_RE = /https?:\/\/|www\.|\b[a-z0-9-]+\.(?:com|org|net|vn|gov|wikimedia)\b/i;
 const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);

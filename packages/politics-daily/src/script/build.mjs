@@ -7,8 +7,8 @@ import {
 } from "./format.mjs";
 import { writeTopic, DEFAULT_MODEL } from "./agy.mjs";
 import { splitSubtitle } from "./subtitle.mjs";
-import { assignVisuals, headlineItems, introItems, outroItems, topicItems } from "./template.mjs";
-import { briefCorpus, validateScript } from "./validate.mjs";
+import { assignVisuals, breakCopied, headlineItems, introItems, outroItems, topicItems } from "./template.mjs";
+import { briefCorpus, ngramSet, validateScript } from "./validate.mjs";
 
 const pad = (n) => String(n).padStart(2, "0");
 
@@ -31,6 +31,7 @@ export async function buildScript({ brief, format = "long", visualsByTopic = {},
   const fmt = FORMATS[format];
   if (!fmt) throw new Error(`format không hợp lệ: ${format}`);
   const corpus = briefCorpus(brief, rawCorpus);
+  const corpusSet = ngramSet(corpus);
   const topicsOut = [];
   const calls = [];
   const segments = [];
@@ -45,7 +46,7 @@ export async function buildScript({ brief, format = "long", visualsByTopic = {},
   const results = await mapLimit(brief.topics, agy?.concurrency ?? 2, async (topic, i) => {
     const pool = (visualsByTopic[topic.id] ?? topic.visuals ?? []).map(toScriptVisual);
     if (agy) return { topic, pool, ...(await writeTopic(topic, { ...agy, visuals: pool, format, rank: i + 1, corpus, briefSha: brief.sha256, date: brief.date, bannedTerms: brief.exclude?.bannedTerms ?? [] })) };
-    const fb = assignVisuals(topicItems(topic, i + 1, format), pool, { graphicId: `g-${topic.id}` });
+    const fb = assignVisuals(breakCopied(topicItems(topic, i + 1, format), corpusSet), pool, { graphicId: `g-${topic.id}` });
     return { topic, pool, segments: fb.items, graphics: fb.graphics, mode: "template", reason: templateReason, call: null };
   });
 

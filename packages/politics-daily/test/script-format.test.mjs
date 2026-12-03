@@ -174,7 +174,7 @@ test("validateScript: mỗi hình tối đa 2 cảnh/tin (đồ họa tự tạo
 });
 
 // ---- ghép cả bản tin từ brief thật (template) ----
-test("buildScript template từ bản tin approved thật: short hợp lệ, long chỉ còn lỗi dup8 có thật của Research", async () => {
+test("buildScript template từ bản tin approved thật: short và long đều hợp lệ (câu trùng nguồn được tách)", async () => {
   const short = await buildScript({ brief, format: "short", templateReason: "thử nghiệm" });
   assert.deepEqual(short.errors, []);
   assert.equal(short.script.script_mode, "template");
@@ -184,8 +184,7 @@ test("buildScript template từ bản tin approved thật: short hợp lệ, lon
   assert.deepEqual([...new Set(short.script.segments.map((s) => s.section))].sort(), ["body", "intro", "outro", "title"]);
 
   const long = await buildScript({ brief, format: "long", visualsByTopic: visualsFx, templateReason: "thử nghiệm" });
-  assert.ok(long.errors.length > 0 && long.errors.every((e) => e.code === "dup8"), JSON.stringify(long.errors.filter((e) => e.code !== "dup8")));
-  assert.ok(long.errors.every((e) => /t5-/.test(e.at)), "dup8 nằm ở tin 5: lời của Research gần trùng tiêu đề VnExpress");
+  assert.deepEqual(long.errors, [], JSON.stringify(long.errors));
   const sections = long.script.segments.map((s) => s.section);
   assert.equal(sections[0], "intro"); assert.equal(sections.at(-1), "outro");
   assert.ok(sections.includes("headlines"));

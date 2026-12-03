@@ -9,7 +9,7 @@ import os from "node:os";
 import path from "node:path";
 import { FORMATS, MOTIONS, OVERLAY_TYPES, TOPIC_SECTION_ORDER, buildSourcesLine, toScriptVisual } from "./format.mjs";
 import { splitSubtitle } from "./subtitle.mjs";
-import { assignVisuals, topicItems } from "./template.mjs";
+import { assignVisuals, breakCopied, topicItems } from "./template.mjs";
 import { findBannedTerm } from "../adapter/research-brief.mjs";
 import { briefCorpus, ngramSet, findCopied, validateScript } from "./validate.mjs";
 
@@ -188,7 +188,7 @@ export async function writeTopic(topic, o) {
       return { segments, graphics, mode: "llm", reason: "", call };
     }
     // dự phòng template cho riêng tin này
-    const fb = assignVisuals(topicItems(topic, rank, format), scriptVisuals, { graphicId: `g-${topic.id}` });
+    const fb = assignVisuals(breakCopied(topicItems(topic, rank, format), corpus), scriptVisuals, { graphicId: `g-${topic.id}` });
     call.status = "fallback";
     call.fallback_reason = lastReason || "error";
     return { segments: fb.items, graphics: fb.graphics, mode: "template", reason: lastReason || "error", call };

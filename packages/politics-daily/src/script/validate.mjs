@@ -247,7 +247,8 @@ export function validateScript(script, opts = {}) {
       const parts = [...(Array.isArray(sg.overlay.lines) ? sg.overlay.lines.map((l, j) => ({ text: String(l), at: `$.segments[${i}].overlay.lines[${j}]` })) : []), ...(sg.overlay.party ? [{ text: String(sg.overlay.party), at: `$.segments[${i}].overlay.party` }] : [])];
       if (!parts.length) return;
       const { hits } = scanCopied(parts.map((x) => x.text), corpus);
-      for (const h of hits) err("dup8", parts[h.segs[0]].at, `chữ trên hình trùng chuỗi ${NGRAM} từ với tiêu đề nguồn: "${h.gram}"`);
+      // một lỗi cho mỗi lớp phủ (liệt kê các chuỗi trùng), không lặp theo từng chuỗi
+      if (hits.length) err("dup8", parts[hits[0].segs[0]].at, `chữ trên hình trùng chuỗi ${NGRAM} từ với tiêu đề nguồn: ${hits.map((h) => `"${h.gram}"`).join("; ")}`);
     });
     for (const [key, segs] of groups) {
       const { hits, exempt } = scanCopied(segs.map((s) => s.text), corpus, { quotes: quotesOf(briefTopics.get(key)) });

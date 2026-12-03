@@ -33,7 +33,7 @@ const inDir = (file, dir) => { const rel = path.relative(real(dir), real(file));
 export function validateScenes(doc, opts = {}) {
   const errors = [], warnings = [];
   const pace = { ...PACING, ...opts.pacing };
-  const exempt = new Set(opts.exemptCardKinds ?? PACING_EXEMPT_CARDS);
+  const exempt = new Set((opts.exemptCardKinds ?? PACING_EXEMPT_CARDS).filter((k) => PACING_EXEMPT_CARDS.includes(k)));
   const allowedHosts = opts.allowedHosts ?? ["commons.wikimedia.org", "upload.wikimedia.org", "thumb.wikimedia.org"];
   const banned = opts.bannedHosts ? new RegExp(opts.bannedHosts, "i") : null;
   const allowedDirs = opts.allowedDirs ?? [];

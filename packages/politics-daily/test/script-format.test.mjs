@@ -326,15 +326,20 @@ test("dropCopiedShort: bỏ câu trùng, chọn trọn câu vừa chỗ (không 
   assert.ok(thin.thin && thin.items.filter((x) => x.section === "body").length === 0);
 });
 
-test("dropCopiedShort: câu dài hơn 2 đoạn bị bỏ qua nếu còn câu trọn vẹn; chỉ có câu dài thì cắt và kết bằng dấu chấm", () => {
+test("dropCopiedShort: ưu tiên câu dẫn — câu dẫn quá dài thì cắt ở ranh giới mệnh đề và kết dấu chấm, không thay bằng câu phụ", () => {
   const long = "Ngày 2/12, Tổng tham mưu trưởng lực lượng vũ trang Iran tuyên bố sẽ tấn công hạ tầng năng lượng toàn khu vực, kể cả cảng xuất khẩu dầu lớn nhất vùng Vịnh, nếu Mỹ tiếp tục phong tỏa hải quân quanh các cảng của nước này";
   assert.ok(speechUnits(long).flat().length > 2);
   const mk = (summary) => ({ id: "t", shortTitle: "Tin T", title: "Tin T", summary, background: "", parties: [], facts: [], sources: [], quotes: [] });
   const set = ngramSet(["không liên quan gì cả ở đây hết"]);
   const both = mk(`${long}. Câu ngắn an toàn, nêu một sự kiện.`);
   const a = dropCopiedShort(topicItems(both, 1, "short"), set, both);
-  assert.deepEqual(a.items.filter((x) => x.section === "body").map((x) => x.text), ["Câu ngắn an toàn, nêu một sự kiện."]);
-  assert.ok(!a.cut);
+  const aa = a.items.filter((x) => x.section === "body").map((x) => x.text);
+  assert.ok(a.cut && aa.length <= 2 && aa[0].startsWith("Ngày 2/12") && /[.!?…]$/.test(aa.at(-1)), aa.join(" | "));
+  assert.ok(!aa.some((x) => x.startsWith("Câu ngắn")));
+  // câu dẫn đã bị dropRaw loại (chép nguyên văn) thì câu sau thế chỗ
+  const copied = ngramSet([long]);
+  const c = dropCopiedShort(topicItems(both, 1, "short"), copied, both);
+  assert.deepEqual(c.items.filter((x) => x.section === "body").map((x) => x.text), ["Câu ngắn an toàn, nêu một sự kiện."]);
   const only = mk(`${long}.`);
   const b = dropCopiedShort(topicItems(only, 1, "short"), set, only);
   const bb = b.items.filter((x) => x.section === "body").map((x) => x.text);
@@ -368,4 +373,12 @@ test("validateScript: overlay.lines nối liền và overlay.party được qué
   assert.ok(lines.errors.some((e) => e.code === "dup8" && /overlay\.lines/.test(e.at)), JSON.stringify(lines.errors));
   const party = run({ type: "lower_third", party: "Tổng tham mưu trưởng Iran tuyên bố sẽ tấn công hạ tầng năng lượng khu vực", lines: ["x"] });
   assert.ok(party.errors.some((e) => e.code === "dup8" && /overlay\.party/.test(e.at)), JSON.stringify(party.errors));
+});
+
+test("validateScript: nhiều chuỗi dup8 trong một lớp phủ chỉ báo 1 lỗi", () => {
+  const src = "Tổng tham mưu trưởng Iran tuyên bố sẽ tấn công hạ tầng năng lượng khu vực và ngay sau đó Mỹ đã triển khai thêm tàu chiến tới vùng Vịnh";
+  const s = structuredClone(goodScript());
+  s.segments[0].overlay = { type: "lower_third", lines: ["Tổng tham mưu trưởng Iran tuyên bố sẽ tấn công hạ tầng năng lượng khu vực", "ngay sau đó Mỹ đã triển khai thêm tàu chiến tới vùng Vịnh"] };
+  const r = validateScript(s, { corpus: [src], brief: miniBrief });
+  assert.equal(r.errors.filter((e) => e.code === "dup8" && /overlay/.test(e.at)).length, 1, JSON.stringify(r.errors));
 });

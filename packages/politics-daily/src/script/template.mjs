@@ -229,13 +229,24 @@ export function dropCopiedShort(items, corpusSet, topic, maxChunks = 2) {
   const head = r.items.filter((x) => x.section !== "body");
   const units = [];
   for (const x of r.items) if (x.section === "body") { if (units.at(-1)?.[0].unit === x.unit) units.at(-1).push(x); else units.push([x]); }
+  // ưu tiên câu dẫn (câu đầu còn sót sau khi bỏ câu chép): vừa thì giữ trọn, quá dài thì cắt ở ranh giới mệnh đề rồi kết dấu chấm;
+  // các câu sau chỉ thêm khi còn chỗ. Câu dẫn chỉ mất khi chính nó bị dropRaw loại (chép nguyên văn).
   const body = [];
-  for (const u of units) if (body.length + u.length <= maxChunks) body.push(...u);
   let cut = false;
-  if (!body.length && units.length) {
-    cut = true;
-    body.push(...units[0].slice(0, maxChunks));
-    body[body.length - 1] = { ...body.at(-1), text: ensureStop(body.at(-1).text.replace(/[,;:–—\s]+$/, "")) };
+  if (units.length) {
+    const [lead, ...rest] = units;
+    if (lead.length <= maxChunks) {
+      body.push(...lead);
+      for (const u of rest) if (body.length + u.length <= maxChunks) body.push(...u);
+    } else {
+      cut = true;
+      const clauseEnd = (x) => /[,;:–—.]$/.test(x.text.trim());
+      let k = maxChunks;
+      while (k > 1 && !clauseEnd(lead[k - 1])) k--;
+      if (!clauseEnd(lead[k - 1])) k = maxChunks;
+      body.push(...lead.slice(0, k));
+      body[k - 1] = { ...body[k - 1], text: ensureStop(body[k - 1].text.replace(/[,;:–—\s]+$/, "")) };
+    }
   }
   // giữ nguyên vị trí tương đối: phần đầu (title) trước, body sau
   return { items: stripUnit([...head, ...body]), dropped: r.dropped, thin: !body.length, cut };

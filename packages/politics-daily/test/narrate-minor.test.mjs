@@ -79,3 +79,25 @@ test("narrateScript: synth lỗi → ném lỗi, không trả kết quả dở",
     await assert.rejects(narrateScript(script(), { voice: "v", rate: "+0%", outDir: d, synth: async () => { throw new Error("tts-hỏng"); } }), /tts-hỏng/);
   } finally { await rm(d, { recursive: true, force: true }); }
 });
+
+test("narrateScript: câu đơn TTS 10 s (tin disputed, số liệu) → tách ở ';' rồi mọi cảnh trong 5–8 s, không đổi chữ", { skip: !hasFfmpeg }, async () => {
+  const d = await tmp();
+  try {
+    const text = "24 chết, 90 bị thương (cập nhật 2/12); SCMP: ≥24; BBC: ≥25 (07:15 giờ VN 3/12).";
+    const sc = script();
+    sc.segments = [{ ...sc.segments[0], id: "x1", text, disputed: true, subtitle_chunks: [text] }, { ...sc.segments[1], id: "x2", text: "Tất cả chưa kiểm chứng độc lập." }];
+    // giả lập đọc chậm 0,6 s/từ: 15 từ ≈ 9 s, nửa câu ≈ 4,5 s
+    const synth = async (sentences, { dir }) => {
+      await mkdir(dir, { recursive: true });
+      const out = [];
+      for (const s of sentences) { const file = path.join(dir, `${s.id}.wav`); await writeSilence(file, Math.round(SAMPLE_RATE * s.text.trim().split(/\s+/).length * 0.65)); out.push({ id: s.id, file }); }
+      return out;
+    };
+    const r = await narrateScript(sc, { voice: "v", rate: "+0%", outDir: d, synth, validateOpts: { allowedDirs: ["/"] } });
+    assert.deepEqual(r.splitSegments.map((x) => x.id), ["x1"]);
+    assert.equal(r.script.segments.filter((s) => s.id.startsWith("x1")).map((s) => s.text).join(" "), text, "không đổi chữ, không đổi dấu");
+    assert.ok(r.script.segments.filter((s) => s.id.startsWith("x1")).every((s) => s.disputed), "giữ cờ disputed");
+    assert.deepEqual(r.stats.outsidePacing, []);
+    assert.deepEqual(r.validation.errors.filter((e) => e.code === "E_PACING"), []);
+  } finally { await rm(d, { recursive: true, force: true }); }
+});

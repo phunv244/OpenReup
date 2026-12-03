@@ -45,7 +45,7 @@ export function splitTextAtClause(text) {
   for (let i = 2; i < w.length - 2; i++) if (/[,;:]$/.test(w[i]) && (best < 0 || Math.abs(i + 1 - w.length / 2) < Math.abs(best + 1 - w.length / 2))) best = i;
   const k = (best >= 0 ? best : Math.floor(w.length / 2) - 1) + 1;
   const a = w.slice(0, k).join(" "), b = w.slice(k).join(" ");
-  return [a.replace(/[,;:]$/, ","), b];
+  return [a, b];
 }
 
 /**

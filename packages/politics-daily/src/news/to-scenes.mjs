@@ -3,11 +3,13 @@
  * Gộp các câu liền nhau cùng tin + cùng hình thành một cảnh (cùng quy tắc `buildScenes` của script/validate).
  * Trường riêng của tin để trong `meta` và ở gốc (brief, topics); lõi video bỏ qua chúng.
  */
-import { SCENES_SCHEMA, applyTts } from "../video/scene-schema.mjs";
+import { PACING, PACING_EXEMPT_CARDS, SCENES_SCHEMA, applyTts } from "../video/scene-schema.mjs";
 import { validateScenes } from "../video/validate.mjs";
 import { MAX_SCENES_PER_VISUAL } from "../script/format.mjs";
 
 const KIND_TYPE = { image: "image", video: "video", graphic: "card" };
+/** Mục kịch bản có thẻ riêng; mục còn lại dùng thẻ đồ họa thay hình. */
+const CARD_KIND_BY_SECTION = { intro: "intro", headlines: "headlines", outro: "outro", title: "title" };
 
 /** Nhóm các câu liền nhau cùng tin + cùng hình. */
 function groupSegments(segments) {
@@ -21,13 +23,52 @@ function groupSegments(segments) {
 }
 
 /**
- * @param {any} script  script.json v2 (segments có `duration` thật nếu đã qua TTS)
- * @param {{ voice: string, kind?: "news", sampleLabel?: string|null, aspect?: "16:9"|"9:16" }} opts
+ * Chia lại các câu của một tin theo thời lượng TTS thật để mỗi cảnh nằm trong 5–8 s (quy hoạch động): gộp câu ngắn liền nhau, tách câu dài ở ranh giới câu.
+ * Phạt nhẹ khi một cảnh gộp nhiều hình khác nhau (cảnh dùng hình của câu đầu). Một câu đơn dài hơn 8 s không tách được ở đây: validateScenes vẫn báo E_PACING.
+ * @param {any[]} segs  các câu liền nhau cùng tin, đều có `duration` > 0
+ * @returns {{ topic_id: any, section: string, ref: string, segs: any[] }[]}
  */
-export function toScenes(script, { voice, kind = "news", sampleLabel = null, aspect } = {}) {
+export function rebalanceBlock(segs, { minSec = PACING.minSec, maxSec = PACING.maxSec } = {}) {
+  const n = segs.length, dp = Array(n + 1).fill(Infinity), cut = Array(n + 1).fill(0);
+  dp[0] = 0;
+  for (let i = 1; i <= n; i++) {
+    let sum = 0;
+    const refs = new Set();
+    for (let j = i; j >= 1; j--) {
+      sum += segs[j - 1].duration; refs.add(segs[j - 1].visual?.ref);
+      if (sum > maxSec * 2 && j < i) break;
+      const c = dp[j - 1] + (sum < minSec ? (minSec - sum) * 2 : sum > maxSec ? (sum - maxSec) * 3 : 0) + (refs.size - 1) * 0.5 + 0.01;
+      if (c < dp[i]) { dp[i] = c; cut[i] = j - 1; }
+    }
+  }
+  const groups = [];
+  for (let i = n; i > 0; i = cut[i]) { const g = segs.slice(cut[i], i); groups.unshift({ topic_id: g[0].topic_id, section: g[0].section, ref: g[0].visual?.ref, segs: g }); }
+  return groups;
+}
+
+/** Nhóm cảnh theo TTS thật: thẻ mở đầu/liệt kê/kết giữ nguyên, các phần còn lại chia lại 5–8 s theo từng tin. */
+function groupWithDurations(segments) {
+  const groups = [];
+  for (let i = 0; i < segments.length;) {
+    const s = segments[i], exempt = PACING_EXEMPT_CARDS.includes(s.section);
+    let j = i + 1;
+    while (j < segments.length && segments[j].topic_id === s.topic_id && (s.topic_id !== null || segments[j].section === s.section) && PACING_EXEMPT_CARDS.includes(segments[j].section) === exempt) j++;
+    const block = segments.slice(i, j);
+    if (exempt) groups.push(...groupSegments(block)); else groups.push(...rebalanceBlock(block));
+    i = j;
+  }
+  return groups;
+}
+
+/**
+ * @param {any} script  script.json v2 (segments có `duration` thật nếu đã qua TTS)
+ * @param {{ voice: string, kind?: "news", sampleLabel?: string|null, aspect?: "16:9"|"9:16", rebalance?: boolean }} opts   rebalance: với TTS thật, chia lại cảnh 5–8 s (mặc định bật)
+ */
+export function toScenes(script, { voice, kind = "news", sampleLabel = null, aspect, rebalance = true } = {}) {
   const visuals = new Map(script.visuals.map((v) => [v.id, v]));
   const topicOf = new Map(script.topics.map((t) => [t.id, t]));
-  const scenes = groupSegments(script.segments).map((g, i) => {
+  const real = script.segments.every((s) => typeof s.duration === "number" && s.duration > 0);
+  const scenes = (rebalance && real ? groupWithDurations(script.segments) : groupSegments(script.segments)).map((g, i) => {
     const v = visuals.get(g.ref);
     if (!v) throw new Error(`hình "${g.ref}" không có trong visuals[]`);
     const first = g.segs[0];
@@ -48,7 +89,7 @@ export function toScenes(script, { voice, kind = "news", sampleLabel = null, asp
         illustration: !!v.illustration,
       },
     };
-    if (type === "card") scene.card = { kind: "graphic", ref: v.id };
+    if (type === "card") scene.card = { kind: CARD_KIND_BY_SECTION[g.section] ?? "graphic", ref: v.id };
     else {
       scene.image = v.source_page ?? v.file;
       if (v.file) scene.file = v.file;

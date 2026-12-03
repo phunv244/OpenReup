@@ -193,3 +193,17 @@ test("ranh giới import: video/, media/, render/, tts.mjs không import adapter
     }
   }
 });
+
+test("adapter: kind thẻ theo meta.section; exemptCardKinds chỉ nhận kind được miễn", () => {
+  const mkScript = (section) => ({
+    format: "long", date: "2026-12-03", topics: [],
+    visuals: [{ id: "g1", kind: "graphic", file: null, match: "context", author: "OpenReup", license: "Đồ họa tự tạo", depicts: "x" }],
+    segments: [{ id: "a1", topic_id: null, section, text: "Lời.", source_ids: [], duration: 6, subtitle_chunks: ["Lời."], visual: { ref: "g1", motion: "none" }, overlay: { type: "none" } }],
+  });
+  const kindOf = (section) => toScenes(mkScript(section), { voice: "v" }).scenes[0].card.kind;
+  assert.deepEqual(["intro", "headlines", "outro", "title", "body"].map(kindOf), ["intro", "headlines", "outro", "title", "graphic"]);
+  // truyền kind không thuộc danh sách miễn thì vẫn bị kiểm nhịp
+  const long = scene({ id: "c1", type: "card", tts_sec: 12, card: { kind: "graphic" } });
+  const r = validateScenes(doc(long), { ...OPTS, actualDurations: true, exemptCardKinds: ["graphic"] });
+  assert.ok(codes(r).includes("E_PACING"), JSON.stringify(r.errors));
+});

@@ -14,6 +14,9 @@ export const SCENES_SCHEMA = "openreup.scenes/1";
 export const ASPECTS = ["16:9", "9:16"];
 export const KINDS = ["news", "history", "video"];
 export const SCENE_TYPES = ["image", "video", "map", "card"];
+/** Loại thẻ chữ. Chỉ intro/headlines/outro được miễn nhịp 5–8 s (Boss chốt 03/12); thẻ khác phải 5–8 s. */
+export const CARD_KINDS = ["intro", "headlines", "outro", "title", "quote", "graphic"];
+export const PACING_EXEMPT_CARDS = ["intro", "headlines", "outro"];
 export const MOTIONS = ["zoom_in", "zoom_out", "pan_l", "pan_r", "still"];
 export const OVERLAY_TYPES = ["none", "lower_third", "quote", "fact", "map", "headlines"];
 

@@ -124,6 +124,21 @@ test("inDir dùng realpath: symlink ra ngoài thư mục cho phép bị chặn",
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 
+test("miễn nhịp chỉ cho thẻ intro/headlines/outro; thẻ khác, map phải 5–8 s", () => {
+  const card = (kind, sec, o = {}) => ({ id: `c-${kind}`, type: "card", narration: "x", card: { kind }, tts_sec: sec, ...o });
+  const run = (s) => codes(validateScenes(doc(s), { ...OPTS, actualDurations: true }));
+  for (const k of ["intro", "headlines", "outro"]) { assert.deepEqual(run(card(k, 3)), [], k); assert.deepEqual(run(card(k, 12)), [], k); }
+  for (const k of ["title", "quote", "graphic"]) { assert.deepEqual(run(card(k, 3)), ["E_PACING"], k); assert.deepEqual(run(card(k, 9)), ["E_PACING"], k); assert.deepEqual(run(card(k, 6)), [], k); }
+  assert.deepEqual(run({ id: "m", type: "map", narration: "x", map: {}, tts_sec: 3 }), ["E_PACING"]);
+  assert.deepEqual(run(card("title", undefined)), ["E_PACING"], "thẻ không miễn cần TTS thật");
+  assert.ok(run(card("zzz", 6)).includes("E_FIELD"), "card.kind lạ");
+  for (const bad of [NaN, -1, Infinity]) {
+    assert.ok(run(card("intro", bad)).includes("E_FIELD"), `intro tts_sec ${bad}`);
+    assert.ok(codes(validateScenes(doc(card("outro", bad)), OPTS)).includes("E_FIELD"));
+  }
+  assert.ok(run(card("headlines", 4, { duration_sec: NaN })).includes("E_FIELD"));
+});
+
 test("E_DURATION_SHORT: duration_sec đặt tay phải ≥ TTS; rỗng thì lấy từ TTS", () => {
   assert.ok(codes(validateScenes(doc(scene({ duration_sec: 5.5, tts_sec: 6.5 })), OPTS)).includes("E_DURATION_SHORT"));
   assert.deepEqual(validateScenes(doc(scene({ duration_sec: 7, tts_sec: 6.5 })), OPTS).errors, []);

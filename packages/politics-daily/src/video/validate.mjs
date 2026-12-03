@@ -4,7 +4,7 @@
  */
 import { realpathSync } from "node:fs";
 import path from "node:path";
-import { ASPECTS, CAPTION_MAX, ERR, KINDS, MOTIONS, OVERLAY_TYPES, PACING, SCENES_SCHEMA, SCENE_TYPES, needsAuthor, sceneSeconds, validSec } from "./scene-schema.mjs";
+import { ASPECTS, CAPTION_MAX, CARD_KINDS, ERR, KINDS, MOTIONS, OVERLAY_TYPES, PACING, PACING_EXEMPT_CARDS, SCENES_SCHEMA, SCENE_TYPES, needsAuthor, sceneSeconds, validSec } from "./scene-schema.mjs";
 
 const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 const NFC = (v) => String(v).normalize("NFC");
@@ -27,13 +27,13 @@ const inDir = (file, dir) => { const rel = path.relative(real(dir), real(file));
 
 /**
  * @param {import("./scene-schema.mjs").SceneDoc} doc
- * @param {{ actualDurations?: boolean, allowedHosts?: string[], bannedHosts?: string|RegExp, allowedDirs?: string[], pacing?: {minSec:number,maxSec:number}, exemptTypes?: string[] }} [opts]
+ * @param {{ actualDurations?: boolean, allowedHosts?: string[], bannedHosts?: string|RegExp, allowedDirs?: string[], pacing?: {minSec:number,maxSec:number}, exemptCardKinds?: string[] }} [opts]
  *   `allowedHosts`/`bannedHosts` lấy từ cấu hình media (config/media.json); `allowedDirs`: thư mục tệp cục bộ được dùng.
  */
 export function validateScenes(doc, opts = {}) {
   const errors = [], warnings = [];
   const pace = { ...PACING, ...opts.pacing };
-  const exempt = new Set(opts.exemptTypes ?? ["card"]);
+  const exempt = new Set(opts.exemptCardKinds ?? PACING_EXEMPT_CARDS);
   const allowedHosts = opts.allowedHosts ?? ["commons.wikimedia.org", "upload.wikimedia.org", "thumb.wikimedia.org"];
   const banned = opts.bannedHosts ? new RegExp(opts.bannedHosts, "i") : null;
   const allowedDirs = opts.allowedDirs ?? [];
@@ -73,6 +73,7 @@ export function validateScenes(doc, opts = {}) {
       if (s.file != null && !allowedDirs.some((d) => inDir(s.file, d))) err(ERR.SOURCE_BLOCKED, id, `${at}.file`, "tệp đã tải nằm ngoài thư mục cho phép");
     } else if (s.type === "map" && !isObj(s.map)) err(ERR.FIELD, id, `${at}.map`, "cảnh map cần trường map");
     else if (s.type === "card" && !isObj(s.card)) err(ERR.FIELD, id, `${at}.card`, "cảnh card cần trường card");
+    else if (s.type === "card" && !CARD_KINDS.includes(s.card.kind)) err(ERR.FIELD, id, `${at}.card.kind`, `phải thuộc ${CARD_KINDS.join("|")}`);
 
     if (s.caption != null && NFC(s.caption).length > CAPTION_MAX) err(ERR.CAPTION_LONG, id, `${at}.caption`, `caption ${NFC(s.caption).length} ký tự > ${CAPTION_MAX}`);
     if (s.motion !== undefined && !MOTIONS.includes(s.motion)) err(ERR.FIELD, id, `${at}.motion`, `phải thuộc ${MOTIONS.join("|")}`);
@@ -81,9 +82,10 @@ export function validateScenes(doc, opts = {}) {
 
     // thời lượng: đặt tay phải ≥ TTS thật; nhịp 5–8 s (B1-05)
     if (s.duration_sec != null && !validSec(s.duration_sec)) return err(ERR.FIELD, id, `${at}.duration_sec`, "phải là số hữu hạn dương hoặc null");
-    if (s.tts_sec != null && !validSec(s.tts_sec) && !opts.actualDurations) return err(ERR.FIELD, id, `${at}.tts_sec`, "phải là số hữu hạn dương hoặc null");
+    const exemptCard = s.type === "card" && exempt.has(s.card?.kind); // thẻ miễn nhịp: tts_sec hỏng vẫn là E_FIELD
+    if (s.tts_sec != null && !validSec(s.tts_sec) && (!opts.actualDurations || exemptCard)) return err(ERR.FIELD, id, `${at}.tts_sec`, "phải là số hữu hạn dương hoặc null");
     if (validSec(s.duration_sec) && validSec(s.tts_sec) && s.duration_sec < s.tts_sec - 0.001) err(ERR.DURATION_SHORT, id, `${at}.duration_sec`, `${s.duration_sec} s < thời lượng TTS ${s.tts_sec.toFixed(2)} s`);
-    if (exempt.has(s.type)) return;
+    if (exemptCard) return;
     // TTS thật: không dung sai, 5,0 ≤ giây ≤ 8,0; thiếu tts_sec hợp lệ là lỗi dù có duration_sec đặt tay
     const exact = Boolean(opts.actualDurations), tol = exact ? 0 : pace.tolerance;
     const outside = (d) => d > pace.maxSec + tol || d < pace.minSec - tol;

@@ -1,0 +1,60 @@
+/**
+ * B-roll video (D6): đo thời lượng thật và cắt/chuyển mã tệp tư liệu thành clip H.264 không tiếng, đúng khung hình.
+ * Tệp webm/AV1 từ Commons thường không có thời lượng trong container, nên đo bằng gói tin (không giải mã).
+ * Chỉ dùng ffmpeg/ffprobe có sẵn; không thêm phụ thuộc.
+ */
+import { execFile } from "node:child_process";
+import { mkdir, stat } from "node:fs/promises";
+import path from "node:path";
+import { promisify } from "node:util";
+
+const run = promisify(execFile);
+const MAX_BUF = 1 << 26;
+
+/** Khung hình đích theo tỉ lệ. */
+export const FRAME = Object.freeze({ "16:9": { width: 1920, height: 1080 }, "9:16": { width: 1080, height: 1920 } });
+
+/** @returns {Promise<{ width: number, height: number, codec: string, fps: number|null, durationSec: number, hasAudio: boolean, bytes: number }>} */
+export async function probeVideo(file) {
+  const { stdout } = await run("ffprobe", ["-v", "error", "-show_entries", "stream=index,codec_type,codec_name,width,height,avg_frame_rate:format=duration", "-of", "json", file], { maxBuffer: MAX_BUF });
+  const j = JSON.parse(stdout);
+  const v = j.streams?.find((s) => s.codec_type === "video");
+  if (!v) throw new Error(`broll: ${file} không có luồng video`);
+  const [n, d] = String(v.avg_frame_rate ?? "0/1").split("/").map(Number);
+  let durationSec = Number(j.format?.duration);
+  if (!(durationSec > 0)) durationSec = await packetDuration(file);
+  return {
+    width: v.width, height: v.height, codec: v.codec_name, fps: d ? Math.round((n / d) * 100) / 100 : null,
+    durationSec, hasAudio: j.streams.some((s) => s.codec_type === "audio"), bytes: (await stat(file)).size,
+  };
+}
+
+/** Thời lượng = pts + duration của gói video cuối (quét gói, không giải mã). */
+async function packetDuration(file) {
+  const { stdout } = await run("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "packet=pts_time,duration_time", "-of", "csv=p=0", file], { maxBuffer: 1 << 28 });
+  let end = 0;
+  for (const line of stdout.split("\n")) {
+    const [pts, dur] = line.split(",").map(Number);
+    if (Number.isFinite(pts)) end = Math.max(end, pts + (Number.isFinite(dur) ? dur : 0));
+  }
+  if (!(end > 0)) throw new Error(`broll: không đo được thời lượng ${file}`);
+  return Math.round(end * 1000) / 1000;
+}
+
+/**
+ * Cắt [start, end) rồi chuyển thành mp4 H.264 yuv420p, không tiếng, đúng khung (cắt giữa nếu lệch tỉ lệ), fps cố định.
+ * `end` mặc định: min(thời lượng, start + maxSec). Trả thông tin clip sau khi đo lại bằng ffprobe.
+ */
+export async function prepareBroll(src, out, { start = 0, end, maxSec = 16, aspect = "16:9", fps = 30, crf = 21, preset = "veryfast", encoder = "libx264" } = {}) {
+  const frame = FRAME[aspect];
+  if (!frame) throw new Error(`broll: aspect không hợp lệ ${aspect}`);
+  const info = await probeVideo(src);
+  const stop = Math.min(end ?? Infinity, start + maxSec, info.durationSec);
+  if (!(start >= 0) || !(stop > start)) throw new Error(`broll: khoảng cắt không hợp lệ (start=${start}, end=${stop}, nguồn dài ${info.durationSec}s)`);
+  await mkdir(path.dirname(out), { recursive: true });
+  const vf = `scale=${frame.width}:${frame.height}:force_original_aspect_ratio=increase,crop=${frame.width}:${frame.height},setsar=1,fps=${fps}`;
+  const rate = encoder === "h264_nvenc" ? ["-cq", String(crf)] : ["-crf", String(crf), "-preset", preset];
+  await run("ffmpeg", ["-y", "-v", "error", "-ss", String(start), "-i", src, "-t", String(Math.round((stop - start) * 1000) / 1000), "-an", "-vf", vf, "-c:v", encoder, ...rate, "-pix_fmt", "yuv420p", "-movflags", "+faststart", out], { maxBuffer: MAX_BUF });
+  const clip = await probeVideo(out);
+  return { file: out, source: src, start, end: stop, aspect, ...clip, sourceInfo: info };
+}

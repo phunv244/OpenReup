@@ -18,7 +18,7 @@ export const MOTIONS = ["zoom_in", "zoom_out", "pan_l", "pan_r", "still"];
 export const OVERLAY_TYPES = ["none", "lower_third", "quote", "fact", "map", "headlines"];
 
 /** Nhịp cảnh B1-05 (giây) và giới hạn chú thích. */
-export const PACING = { minSec: 5, maxSec: 8, tolerance: 0.05 };
+export const PACING = { minSec: 5, maxSec: 8, tolerance: 0.05 }; // tolerance chỉ dùng cho cảnh báo ước tính; với TTS thật (actualDurations) không có dung sai;
 export const CAPTION_MAX = 40;
 
 /** Mã lỗi chặn; mỗi lỗi kèm `scene_id` (hoặc null nếu lỗi ở gốc). */
@@ -32,8 +32,11 @@ export const ERR = {
 export const NO_ATTRIBUTION = /^(public domain|pd\b|cc0|tự tạo)/i;
 export const needsAuthor = (license) => !NO_ATTRIBUTION.test(String(license ?? "").trim());
 
-/** Thời lượng cuối của cảnh: giá trị đặt tay nếu có, không thì thời lượng TTS thật; null nếu chưa biết. */
-export const sceneSeconds = (s) => (typeof s.duration_sec === "number" ? s.duration_sec : typeof s.tts_sec === "number" ? s.tts_sec : null);
+/** Chỉ số giây hợp lệ: hữu hạn và > 0 (loại NaN, Infinity, 0, âm). */
+export const validSec = (v) => typeof v === "number" && Number.isFinite(v) && v > 0;
+
+/** Thời lượng cuối của cảnh: giá trị đặt tay nếu hợp lệ, không thì thời lượng TTS thật; null nếu chưa biết. */
+export const sceneSeconds = (s) => (validSec(s.duration_sec) ? s.duration_sec : validSec(s.tts_sec) ? s.tts_sec : null);
 
 /**
  * Gắn thời lượng TTS thật vào cảnh (không đổi bản gốc). `ttsByScene`: { [scene_id]: giây }.
@@ -42,7 +45,7 @@ export const sceneSeconds = (s) => (typeof s.duration_sec === "number" ? s.durat
 export function applyTts(doc, ttsByScene) {
   return { ...doc, scenes: doc.scenes.map((s) => {
     const tts = ttsByScene[s.id];
-    if (typeof tts !== "number") return { ...s };
+    if (!validSec(tts)) return { ...s };
     return { ...s, tts_sec: tts, duration_sec: s.duration_sec ?? Math.round(tts * 1000) / 1000 };
   }) };
 }

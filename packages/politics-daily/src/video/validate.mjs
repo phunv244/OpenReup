@@ -1,11 +1,13 @@
 /**
- * Kiểm danh sách cảnh "openreup.scenes/1". Không import adapter/, script/, news/ (xem test/video-boundary.test.mjs).
+ * Kiểm danh sách cảnh "openreup.scenes/1". Không import adapter/, script/, news/ (xem test/video-scenes.test.mjs, test "ranh giới import").
  * Lỗi trả về { code, scene_id, at, message }; B1-05 (nhịp 5–8 s) là lỗi chỉ khi có thời lượng TTS thật (`actualDurations`).
  */
+import { realpathSync } from "node:fs";
 import path from "node:path";
-import { ASPECTS, CAPTION_MAX, ERR, KINDS, MOTIONS, OVERLAY_TYPES, PACING, SCENES_SCHEMA, SCENE_TYPES, needsAuthor, sceneSeconds } from "./scene-schema.mjs";
+import { ASPECTS, CAPTION_MAX, ERR, KINDS, MOTIONS, OVERLAY_TYPES, PACING, SCENES_SCHEMA, SCENE_TYPES, needsAuthor, sceneSeconds, validSec } from "./scene-schema.mjs";
 
 const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+const NFC = (v) => String(v).normalize("NFC");
 const blank = (v) => !String(v ?? "").trim();
 
 /** @returns {{ kind: "url", host: string }|{ kind: "path" }} */
@@ -14,7 +16,14 @@ function classify(ref) {
   return { kind: "path" };
 }
 
-const inDir = (file, dir) => { const rel = path.relative(path.resolve(dir), path.resolve(file)); return rel !== "" && !rel.startsWith("..") && !path.isAbsolute(rel); };
+/** realpath của tệp, kể cả tệp chưa tồn tại (resolve tổ tiên gần nhất còn tồn tại rồi nối phần còn lại). */
+function real(p) {
+  const abs = path.resolve(p), rest = [];
+  for (let cur = abs; ; cur = path.dirname(cur)) {
+    try { return path.join(realpathSync(cur), ...rest.reverse()); } catch { if (path.dirname(cur) === cur) return abs; rest.push(path.basename(cur)); }
+  }
+}
+const inDir = (file, dir) => { const rel = path.relative(real(dir), real(file)); return rel !== "" && !rel.startsWith("..") && !path.isAbsolute(rel); };
 
 /**
  * @param {import("./scene-schema.mjs").SceneDoc} doc
@@ -65,21 +74,26 @@ export function validateScenes(doc, opts = {}) {
     } else if (s.type === "map" && !isObj(s.map)) err(ERR.FIELD, id, `${at}.map`, "cảnh map cần trường map");
     else if (s.type === "card" && !isObj(s.card)) err(ERR.FIELD, id, `${at}.card`, "cảnh card cần trường card");
 
-    if (s.caption != null && String(s.caption).length > CAPTION_MAX) err(ERR.CAPTION_LONG, id, `${at}.caption`, `caption ${String(s.caption).length} ký tự > ${CAPTION_MAX}`);
+    if (s.caption != null && NFC(s.caption).length > CAPTION_MAX) err(ERR.CAPTION_LONG, id, `${at}.caption`, `caption ${NFC(s.caption).length} ký tự > ${CAPTION_MAX}`);
     if (s.motion !== undefined && !MOTIONS.includes(s.motion)) err(ERR.FIELD, id, `${at}.motion`, `phải thuộc ${MOTIONS.join("|")}`);
     if (s.focus !== undefined && !(Array.isArray(s.focus) && s.focus.length === 2 && s.focus.every((x) => typeof x === "number" && x >= 0 && x <= 1))) err(ERR.FIELD, id, `${at}.focus`, "focus phải là [x,y] trong 0..1");
     if (s.overlay !== undefined && !(isObj(s.overlay) && OVERLAY_TYPES.includes(s.overlay.type))) err(ERR.FIELD, id, `${at}.overlay.type`, `phải thuộc ${OVERLAY_TYPES.join("|")}`);
 
     // thời lượng: đặt tay phải ≥ TTS thật; nhịp 5–8 s (B1-05)
-    if (s.duration_sec != null && !(typeof s.duration_sec === "number" && s.duration_sec > 0)) return err(ERR.FIELD, id, `${at}.duration_sec`, "phải là số dương hoặc null");
-    if (typeof s.duration_sec === "number" && typeof s.tts_sec === "number" && s.duration_sec < s.tts_sec - pace.tolerance) err(ERR.DURATION_SHORT, id, `${at}.duration_sec`, `${s.duration_sec} s < thời lượng TTS ${s.tts_sec.toFixed(2)} s`);
-    const d = sceneSeconds(s);
-    if (d == null || exempt.has(s.type)) return;
-    if (d > pace.maxSec + pace.tolerance || d < pace.minSec - pace.tolerance) {
-      const msg = `cảnh ${d.toFixed(1)} s ngoài nhịp ${pace.minSec}–${pace.maxSec} s`;
-      if (opts.actualDurations) err(ERR.PACING, id, `${at}.duration_sec`, msg); else warn(ERR.PACING, id, `${at}.duration_sec`, `${msg} (ước tính, chưa có TTS thật)`);
+    if (s.duration_sec != null && !validSec(s.duration_sec)) return err(ERR.FIELD, id, `${at}.duration_sec`, "phải là số hữu hạn dương hoặc null");
+    if (s.tts_sec != null && !validSec(s.tts_sec) && !opts.actualDurations) return err(ERR.FIELD, id, `${at}.tts_sec`, "phải là số hữu hạn dương hoặc null");
+    if (validSec(s.duration_sec) && validSec(s.tts_sec) && s.duration_sec < s.tts_sec - 0.001) err(ERR.DURATION_SHORT, id, `${at}.duration_sec`, `${s.duration_sec} s < thời lượng TTS ${s.tts_sec.toFixed(2)} s`);
+    if (exempt.has(s.type)) return;
+    // TTS thật: không dung sai, 5,0 ≤ giây ≤ 8,0; thiếu tts_sec hợp lệ là lỗi dù có duration_sec đặt tay
+    const exact = Boolean(opts.actualDurations), tol = exact ? 0 : pace.tolerance;
+    const outside = (d) => d > pace.maxSec + tol || d < pace.minSec - tol;
+    if (exact && !validSec(s.tts_sec)) return err(ERR.PACING, id, `${at}.tts_sec`, "chưa có thời lượng TTS thật để kiểm nhịp");
+    for (const d of exact ? [s.tts_sec, s.duration_sec].filter(validSec) : [sceneSeconds(s)].filter((x) => x != null)) {
+      if (!outside(d)) continue;
+      const msg = `cảnh ${d.toFixed(2)} s ngoài nhịp ${pace.minSec}–${pace.maxSec} s`;
+      if (exact) err(ERR.PACING, id, `${at}.duration_sec`, msg); else warn(ERR.PACING, id, `${at}.duration_sec`, `${msg} (ước tính, chưa có TTS thật)`);
+      break;
     }
   });
-  if (opts.actualDurations) doc.scenes.forEach((s, i) => { if (isObj(s) && !exempt.has(s.type) && sceneSeconds(s) == null) err(ERR.PACING, s.id ?? null, `$.scenes[${i}]`, "chưa có thời lượng TTS thật để kiểm nhịp"); });
   return { errors, warnings };
 }

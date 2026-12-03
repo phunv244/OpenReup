@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { readdir, readFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
@@ -66,7 +67,7 @@ test("trường theo loại cảnh + caption ≤ 40", () => {
   assert.ok(codes(validateScenes(doc(scene({ overlay: { type: "zzz" } })), OPTS)).includes("E_FIELD"));
 });
 
-test("B1-05: nhịp 5–8 s theo TTS thật; biên 5.0 và 8.0 đạt, 4.9/8.2 lỗi", () => {
+test("B1-05: nhịp 5–8 s theo TTS thật; biên 5.0 và 8.0 đạt, 4.9/8.2 lỗi (TTS thật không dung sai)", () => {
   const run = (sec, o) => validateScenes(doc(scene({ tts_sec: sec })), { ...OPTS, ...o });
   for (const ok of [5, 6.5, 8]) assert.deepEqual(run(ok, { actualDurations: true }).errors, [], `${ok}`);
   for (const bad of [4.5, 8.2, 12]) {
@@ -76,6 +77,51 @@ test("B1-05: nhịp 5–8 s theo TTS thật; biên 5.0 và 8.0 đạt, 4.9/8.2 l
   }
   assert.ok(codes(validateScenes(doc(scene({ tts_sec: undefined })), { ...OPTS, actualDurations: true })).includes("E_PACING"), "thiếu TTS thật khi bắt buộc");
   assert.deepEqual(validateScenes(doc({ id: "c", type: "card", narration: "x", card: { kind: "intro" }, tts_sec: 4 }), { ...OPTS, actualDurations: true }).errors, [], "thẻ chữ được miễn");
+});
+
+test("B1-05 không dung sai với TTS thật; ước tính vẫn dung sai 0,05", () => {
+  const real = (sec) => validateScenes(doc(scene({ tts_sec: sec })), { ...OPTS, actualDurations: true });
+  for (const ok of [5, 8]) assert.deepEqual(real(ok).errors, [], `${ok}`);
+  for (const bad of [4.94, 4.96, 8.04, 8.06]) assert.deepEqual(codes(real(bad)), ["E_PACING"], `${bad}`);
+  const est = (sec) => validateScenes(doc(scene({ tts_sec: sec })), OPTS).warnings.length;
+  assert.deepEqual([est(4.96), est(8.04), est(4.94), est(8.06)], [0, 0, 1, 1]);
+});
+
+test("B1-05: tts_sec NaN/âm/0/Infinity hoặc chỉ có duration_sec đặt tay → E_PACING khi có TTS thật", () => {
+  const real = (o) => codes(validateScenes(doc(scene(o)), { ...OPTS, actualDurations: true }));
+  for (const bad of [NaN, -6, 0, Infinity, "6"]) assert.deepEqual(real({ tts_sec: bad }), ["E_PACING"], String(bad));
+  assert.deepEqual(real({ tts_sec: undefined, duration_sec: 6 }), ["E_PACING"], "đặt tay không thay được TTS thật");
+  assert.deepEqual(real({ tts_sec: NaN, duration_sec: 6 }), ["E_PACING"]);
+  assert.deepEqual(real({ tts_sec: 6, duration_sec: 9 }), ["E_PACING"], "duration đặt tay ngoài nhịp");
+  assert.deepEqual(real({ tts_sec: 6, duration_sec: 7 }), []);
+  assert.ok(codes(validateScenes(doc(scene({ tts_sec: NaN })), OPTS)).includes("E_FIELD"), "không TTS thật: tts_sec hỏng là E_FIELD");
+  const out = applyTts(doc(scene({ tts_sec: undefined })), { s1: NaN });
+  assert.equal(sceneSeconds(out.scenes[0]), null, "applyTts bỏ qua NaN");
+  assert.equal(sceneSeconds({ duration_sec: NaN, tts_sec: -1 }), null);
+  assert.equal(sceneSeconds({ duration_sec: Infinity, tts_sec: 6 }), 6);
+});
+
+test("caption đếm sau chuẩn hóa NFC", () => {
+  const nfd = "ệ".normalize("NFD").repeat(40), nfd41 = "ệ".normalize("NFD").repeat(41);
+  assert.ok(nfd.length > 40);
+  assert.ok(!codes(validateScenes(doc(scene({ caption: nfd })), OPTS)).includes("E_CAPTION_LONG"));
+  assert.ok(codes(validateScenes(doc(scene({ caption: nfd41 })), OPTS)).includes("E_CAPTION_LONG"));
+});
+
+test("inDir dùng realpath: symlink ra ngoài thư mục cho phép bị chặn", async () => {
+  const root = await mkdtemp(path.join(tmpdir(), "pd-sym-"));
+  try {
+    await mkdir(`${root}/ok`); await writeFile(`${root}/ok/a.jpg`, "x");
+    await symlink("/etc/passwd", `${root}/ok/link.jpg`);
+    await symlink("/etc", `${root}/ok/dir`);
+    const lic = { license: "tự tạo" }, o = { allowedDirs: [`${root}/ok`] };
+    const run = (image, extra = {}) => codes(validateScenes(doc(scene({ image, credit: lic, ...extra })), o));
+    assert.deepEqual(run(`${root}/ok/a.jpg`), []);
+    assert.ok(run(`${root}/ok/link.jpg`).includes("E_SOURCE_BLOCKED"), "symlink tới /etc/passwd");
+    assert.ok(run(`${root}/ok/dir/passwd`).includes("E_SOURCE_BLOCKED"), "thư mục symlink");
+    assert.ok(run(`${root}/ok/a.jpg`, { file: `${root}/ok/link.jpg` }).includes("E_SOURCE_BLOCKED"), "trường file");
+    assert.deepEqual(run(`${root}/ok/chua-co.jpg`), [], "tệp chưa tồn tại trong thư mục cho phép vẫn hợp lệ");
+  } finally { await rm(root, { recursive: true, force: true }); }
 });
 
 test("E_DURATION_SHORT: duration_sec đặt tay phải ≥ TTS; rỗng thì lấy từ TTS", () => {

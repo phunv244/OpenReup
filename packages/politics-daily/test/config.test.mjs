@@ -41,8 +41,9 @@ test("edge-tts: đường dẫn config nếu tồn tại, không thì PATH; env 
   });
 });
 
-test("config mặc định không còn đường dẫn tuyệt đối của máy (/var/www/html)", async () => {
-  assert.doesNotMatch(await readFile(DEFAULT_CONFIG, "utf8"), /\/var\/www\/html/);
+test("config mặc định không còn đường dẫn tuyệt đối của máy (/var/www/html, /home)", async () => {
+  assert.doesNotMatch(await readFile(DEFAULT_CONFIG, "utf8"), /\/var\/www\/html|\/home\//);
+  assert.equal(JSON.parse(await readFile(DEFAULT_CONFIG, "utf8")).edgeTtsBin, "edge-tts");
 });
 
 test("briefDir/briefSchemaPath: ${RESEARCH_DIR} lấy từ môi trường, đường dẫn tương đối tính từ thư mục config", async () => {

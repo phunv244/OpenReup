@@ -62,9 +62,19 @@ export function buildCreditText(v) {
 }
 
 /** Hình trong script từ phần tử `topic.visuals[]` của brief (chưa tải: file = null). */
+const AUTHOR_ALIASES = { "kremlin.ru": "Kremlin.ru", "mfa.gov.ua": "Bộ Ngoại giao Ukraine", "president.gov.ua": "Văn phòng Tổng thống Ukraine", "council.gov.ru": "Hội đồng Liên bang Nga" };
+/** Tác giả để HIỂN THỊ trên hình: nếu Commons ghi tác giả là một URL thì đổi thành tên, URL thật nằm ở credits.json. */
+export function displayAuthor(author) {
+  const a = String(author ?? "").trim();
+  if (!/^(https?:\/\/)?[a-z0-9-]+(\.[a-z0-9-]+)+\/?$/i.test(a)) return a;
+  let host = "";
+  try { host = new URL(/^https?:/i.test(a) ? a : `https://${a}`).hostname.replace(/^www\./, ""); } catch { return a.replace(/^https?:\/\//i, "").replace(/[/.]/g, " ").trim(); }
+  return AUTHOR_ALIASES[host] ?? host.split(".")[0].replace(/^./, (c) => c.toUpperCase());
+}
+
 export const toScriptVisual = (v) => ({
-  id: v.id, kind: v.kind, file: null, match: v.match, author: v.author, license: v.license,
-  credit_text: buildCreditText(v), source_page: v.source_page, illustration: v.match === "illustration", depicts: v.depicts,
+  id: v.id, kind: v.kind, file: null, match: v.match, author: displayAuthor(v.author), author_raw: v.author, license: v.license,
+  credit_text: buildCreditText({ ...v, author: displayAuthor(v.author) }), source_page: v.source_page, illustration: v.match === "illustration", depicts: v.depicts,
 });
 
 /** Hình đồ họa tự tạo (không cần giấy phép ngoài), dùng cho intro/headlines/outro hoặc khi chủ đề thiếu hình. */

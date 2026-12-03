@@ -49,5 +49,14 @@ switch (mode) {
     setInterval(() => {}, 1000);
     break;
   }
+  case "nasams": { const o = validOutput(); o.segments[2].text = "Hệ thống NASAMS bị phá hủy theo một nguồn tin duy nhất."; reply(JSON.stringify(o)); break; }
+  case "grandchild": {
+    // Tiến trình cháu TÁCH NHÓM, giữ stdout của agy ~25 s: nếu runAgy chờ "close" thì mất 25 s.
+    const child = spawn(process.execPath, ["-e", "setTimeout(()=>{},25000)"], { stdio: ["ignore", "inherit", "ignore"], detached: true });
+    if (process.env.FAKE_AGY_PIDFILE) writeFileSync(process.env.FAKE_AGY_PIDFILE, String(child.pid));
+    child.unref();
+    setInterval(() => {}, 1000);
+    break;
+  }
   default: process.exit(9);
 }

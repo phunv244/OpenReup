@@ -44,7 +44,7 @@ export async function buildScript({ brief, format = "long", visualsByTopic = {},
 
   const results = await mapLimit(brief.topics, agy?.concurrency ?? 2, async (topic, i) => {
     const pool = (visualsByTopic[topic.id] ?? topic.visuals ?? []).map(toScriptVisual);
-    if (agy) return { topic, pool, ...(await writeTopic(topic, { ...agy, visuals: pool, format, rank: i + 1, corpus, briefSha: brief.sha256 })) };
+    if (agy) return { topic, pool, ...(await writeTopic(topic, { ...agy, visuals: pool, format, rank: i + 1, corpus, briefSha: brief.sha256, date: brief.date, bannedTerms: brief.exclude?.bannedTerms ?? [] })) };
     const fb = assignVisuals(topicItems(topic, i + 1, format), pool, { graphicId: `g-${topic.id}` });
     return { topic, pool, segments: fb.items, graphics: fb.graphics, mode: "template", reason: templateReason, call: null };
   });

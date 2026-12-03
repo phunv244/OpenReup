@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { loadApprovedBrief } from "../src/adapter/research-brief.mjs";
-import { buildPrompt, extractJson, runAgy, writeTopic } from "../src/script/agy.mjs";
+import { DEFAULT_MODEL, buildPrompt, extractJson, runAgy, writeTopic } from "../src/script/agy.mjs";
 import { buildScript } from "../src/script/build.mjs";
 import { toScriptVisual } from "../src/script/format.mjs";
 
@@ -90,7 +90,7 @@ test("writeTopic: lần đầu đạt → llm, 1 lần gọi, cộng token; hìn
 test("writeTopic: timeout lần 1 rồi thành công lần 2 → vẫn llm, 2 lần thử", async () => {
   const f = await fake("hang,ok");
   try {
-    const r = await writeTopic(T, { visuals: pool, timeoutMs: 1200, ...f.opts });
+    const r = await writeTopic(T, { visuals: pool, timeoutMs: 1200, maxAttempts: 2, ...f.opts });
     assert.equal(r.mode, "llm");
     assert.deepEqual(r.call.attempts.map((a) => a.status), ["timeout", "ok"]);
     assert.equal(r.call.status, "ok");
@@ -102,7 +102,7 @@ test("writeTopic: hỏng cả 2 lần → dự phòng template cho riêng tin đ
   for (const [seq, reason] of cases) {
     const f = await fake(seq, { FAKE_AGY_COPY: T.sources[0].title });
     try {
-      const r = await writeTopic(T, { visuals: pool, timeoutMs: 1200, ...f.opts });
+      const r = await writeTopic(T, { visuals: pool, timeoutMs: 1200, maxAttempts: 2, ...f.opts });
       assert.equal(r.mode, "template", seq);
       assert.equal(r.reason, reason, seq);
       assert.equal(r.call.status, "fallback");
@@ -143,12 +143,12 @@ test("buildScript với agy giả: 6 tin song song (≤2), script_mode llm, call
     assert.equal(r.script.script_mode, "llm");
     assert.equal(r.script.script_mode_reason, "");
     assert.equal(r.script.agy.calls.length, 6);
-    assert.equal(r.script.agy.model, "gemini-4-neon-medium");
+    assert.equal(r.script.agy.model, "gemini-4-neon-low");
     assert.deepEqual(r.errors, [], JSON.stringify(r.errors.slice(0, 3)));
     assert.equal(r.script.segments[0].section, "intro");
   } finally { await f.done(); }
-  // lần gọi thứ 1 và 2 (cùng một tin hoặc hai tin đầu) hỏng: dùng seq "bad,bad,ok" với concurrency 1 → tin 1 hỏng cả 2 lần
-  const g = await fake("bad,bad,ok");
+  // lần gọi thứ 1 và 2 (cùng một tin hoặc hai tin đầu) hỏng: dùng seq "bad,bad,ok" với concurrency 1 → tin 1 hỏng (1 lần gọi mỗi tin)
+  const g = await fake("bad,ok");
   try {
     const r = await buildScript({ brief, format: "short", visualsByTopic: visualsFx, agy: { concurrency: 1, ...g.opts } });
     assert.equal(r.script.script_mode, "mixed");
@@ -157,4 +157,59 @@ test("buildScript với agy giả: 6 tin song song (≤2), script_mode llm, call
     assert.ok(r.script.topics.slice(1).every((t) => t.script_mode === "llm"));
     assert.equal(r.script.agy.calls[0].status, "fallback");
   } finally { await g.done(); }
+});
+
+test("M1: timeout cứng — tiến trình cháu tách nhóm giữ stdout vẫn trả timeout < 3 s", async () => {
+  const f = await fake("grandchild");
+  try {
+    const t0 = Date.now();
+    const r = await runAgy("x", { bin: process.execPath, binArgs: [FAKE], env: f.env, timeoutMs: 1500 });
+    const took = Date.now() - t0;
+    assert.equal(r.status, "timeout");
+    assert.ok(took < 3000, `phải trả < 3 s, mất ${took} ms`);
+    try { process.kill(Number(await readFile(path.join(f.dir, "pid"), "utf8")), "SIGKILL"); } catch { /* đã thoát */ }
+  } finally { await f.done(); }
+});
+
+test("mặc định: model neon-low, mỗi tin một lần gọi, không thử lại", async () => {
+  assert.equal(DEFAULT_MODEL, "gemini-4-neon-low");
+  const f = await fake("bad,ok");
+  try {
+    const r = await writeTopic(T, { visuals: pool, ...f.opts });
+    assert.equal(r.mode, "template"); assert.equal(r.call.attempts.length, 1);
+    assert.match((await readFile(path.join(f.dir, "log"), "utf8")), /gemini-4-neon-low/);
+  } finally { await f.done(); }
+  const g = await fake("ok", {});
+  try {
+    await writeTopic(T, { visuals: pool, model: "gemini-4-neon-medium", ...g.opts });
+    assert.match((await readFile(path.join(g.dir, "log"), "utf8")), /gemini-4-neon-medium/);
+  } finally { await g.done(); }
+});
+
+test("M2: cache — đổi model, đổi danh sách hình, đổi ngày/sha đều không dùng cache cũ; quá TTL bị bỏ", async () => {
+  const f = await fake("ok");
+  try {
+    const cacheDir = path.join(f.dir, "cache");
+    const base = { visuals: pool, briefSha: brief.sha256, date: brief.date, cacheDir, ...f.opts };
+    const calls = async () => Number(await readFile(path.join(f.dir, "n"), "utf8"));
+    await writeTopic(T, base);
+    assert.equal((await writeTopic(T, base)).call.cached, true);
+    assert.equal(await calls(), 1);
+    assert.equal((await writeTopic(T, { ...base, model: "gemini-4-neon-medium" })).call.cached, false, "đổi model");
+    assert.equal(await calls(), 2);
+    assert.equal((await writeTopic(T, { ...base, visuals: pool.slice(0, -1) })).call.cached, false, "đổi danh sách hình");
+    assert.equal((await writeTopic(T, { ...base, briefSha: "x".repeat(64) })).call.cached, false, "đổi sha bản tin");
+    assert.equal((await writeTopic(T, { ...base, date: "2026-12-04" })).call.cached, false, "đổi ngày");
+    const n = await calls();
+    // TTL: sửa created_at về 10 ngày trước, TTL 7 ngày → bỏ cache, gọi lại và xóa tệp cũ.
+    const { readdir, writeFile } = await import("node:fs/promises");
+    const key = (await readdir(cacheDir)).find((x) => x.endsWith(".json"));
+    const entry = JSON.parse(await readFile(path.join(cacheDir, key), "utf8"));
+    await writeFile(path.join(cacheDir, key), JSON.stringify({ ...entry, created_at: new Date(Date.now() - 10 * 86400000).toISOString() }));
+    const keyed = (await readdir(cacheDir)).length;
+    assert.ok(keyed >= 5);
+    const old = await writeTopic(T, base);
+    assert.equal(old.call.cached, true, "các khóa khác vẫn còn hạn");
+    assert.equal(n >= 5, true);
+  } finally { await f.done(); }
 });

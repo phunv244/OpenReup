@@ -8,6 +8,7 @@ import {
   FORMATS, MAX_SCENES_PER_VISUAL, MOTIONS, NGRAM, OVERLAY_TYPES, SCENE_MAX_S, SCENE_MIN_S, SCRIPT_SCHEMA, SECTIONS,
   SOURCED_SECTIONS, TOPIC_SECTION_ORDER, buildSourcesLine, segmentSeconds,
 } from "./format.mjs";
+import { findBannedTerm } from "../adapter/research-brief.mjs";
 import { validateChunks } from "./subtitle.mjs";
 
 // ---------- trùng chuỗi N từ ----------
@@ -77,6 +78,21 @@ export function validateScript(script, opts = {}) {
   if (!["llm", "template", "mixed"].includes(script.script_mode)) err("script_mode", "$.script_mode", 'phải là "llm", "template" hoặc "mixed"');
   if (script.script_mode !== "llm" && !String(script.script_mode_reason ?? "").trim()) err("script_mode", "$.script_mode_reason", "dùng template/mixed thì phải ghi lý do");
   if (!Array.isArray(script.topics) || !Array.isArray(script.segments) || !Array.isArray(script.visuals)) { err("shape", "$", "thiếu topics[]/segments[]/visuals[]"); return { errors, warnings }; }
+
+  // Chuỗi bị loại trừ (cấu hình `exclude.bannedTerms`): không được xuất hiện ở bất kỳ chữ nào người xem đọc/thấy.
+  const banned = opts.bannedTerms ?? opts.brief?.exclude?.bannedTerms ?? [];
+  if (banned.length) {
+    const check = (text, at) => { const hit = findBannedTerm(text, banned); if (hit) err("banned", at, `chứa chuỗi bị loại trừ "${hit}"`); };
+    (script.segments ?? []).forEach((sg, i) => {
+      const at = `$.segments[${i}]`;
+      check(sg?.text ?? "", `${at}.text`);
+      (sg?.subtitle_chunks ?? []).forEach((c, j) => check(c, `${at}.subtitle_chunks[${j}]`));
+      (sg?.overlay?.lines ?? []).forEach((c, j) => check(c, `${at}.overlay.lines[${j}]`));
+      check(sg?.overlay?.party ?? "", `${at}.overlay.party`);
+    });
+    (script.topics ?? []).forEach((t, i) => { check(t?.card?.title ?? "", `$.topics[${i}].card.title`); check(t?.card?.sources_line ?? "", `$.topics[${i}].card.sources_line`); });
+    (script.visuals ?? []).forEach((v, i) => check(`${v?.id} ${v?.depicts ?? ""} ${v?.credit_text ?? ""}`, `$.visuals[${i}]`));
+  }
 
   const briefTopics = new Map((opts.brief?.topics ?? []).map((t) => [t.id, t]));
   const topicIds = new Set(script.topics.map((t) => t.id));

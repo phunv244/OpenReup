@@ -10,7 +10,7 @@ import path from "node:path";
 import { validateSchema } from "./validate.mjs";
 
 export class BriefError extends Error {
-  /** @param {"not_found"|"invalid_json"|"not_approved"|"schema"|"date_mismatch"|"refs"|"visuals"} code */
+  /** @param {"not_found"|"invalid_json"|"not_approved"|"schema"|"date_mismatch"|"refs"|"visuals"|"excluded"} code */
   constructor(code, message, details = []) {
     super(message);
     this.name = "BriefError";
@@ -66,6 +66,45 @@ export function mapVisualAsset(a) {
   return v;
 }
 
+const fold = (x) => String(x).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase();
+/** Có chứa chuỗi cấm nào không (không phân biệt hoa/thường, dấu). Trả chuỗi cấm đầu tiên khớp hoặc null. */
+export const findBannedTerm = (text, terms) => { const f = fold(text); return terms.find((t) => f.includes(fold(t))) ?? null; };
+
+/**
+ * Bộ lọc cứng: bỏ nguồn, fact/parties/quotes/analysis có source_ids nằm trong `sourceIds`, bỏ hình `visualIds`,
+ * bỏ visual_keywords/watch_next chứa chuỗi cấm. Sau đó quét toàn bộ nội dung CÒN LẠI (không tính hình đã loại):
+ * còn chuỗi cấm → ném BriefError("excluded") thay vì để lọt vào prompt/lời đọc.
+ */
+export function applyExclusions(topics, ex = {}) {
+  const sourceIds = new Set(ex.sourceIds ?? []), visualIds = new Set(ex.visualIds ?? []), terms = ex.bannedTerms ?? [];
+  if (!sourceIds.size && !visualIds.size && !terms.length) return { topics, removed: { sources: [], facts: 0, visuals: [] } };
+  const removed = { sources: [], facts: 0, visuals: [] };
+  const hasBanned = (x) => terms.length > 0 && findBannedTerm(JSON.stringify(x), terms) !== null;
+  const keepItem = (x) => !(x.source_ids ?? []).some((id) => sourceIds.has(id));
+  const out = topics.map((t) => {
+    removed.sources.push(...t.sources.filter((s) => sourceIds.has(s.id)).map((s) => s.id));
+    removed.visuals.push(...t.visuals.filter((v) => visualIds.has(v.id)).map((v) => v.id));
+    const facts = t.facts.filter(keepItem);
+    removed.facts += t.facts.length - facts.length;
+    // Hình có chuỗi cấm trong chú thích/depicts (chưa nằm trong visualIds) cũng bị loại, để không lọt vào prompt.
+    const visuals = t.visuals.filter((v) => !visualIds.has(v.id) && !hasBanned([v.depicts, v.attribution_line]));
+    removed.visuals.push(...t.visuals.filter((v) => !visualIds.has(v.id) && !visuals.includes(v)).map((v) => v.id));
+    return {
+      ...t, facts, visuals,
+      sources: t.sources.filter((s) => !sourceIds.has(s.id)),
+      parties: t.parties.filter(keepItem), quotes: t.quotes.filter(keepItem), analysis: t.analysis.filter(keepItem),
+      visualKeywords: t.visualKeywords.filter((k) => !hasBanned(k)),
+      watchNext: t.watchNext.filter((w) => !hasBanned(w)),
+    };
+  });
+  for (const t of out) {
+    const { visuals, ...readable } = t;
+    const hit = terms.length ? findBannedTerm(JSON.stringify([readable, visuals.map((v) => [v.id, v.depicts, v.author, v.license])]), terms) : null;
+    if (hit) throw new BriefError("excluded", `Tin "${t.id}" vẫn chứa chuỗi bị loại trừ "${hit}" sau khi lọc; Research cần sửa bản tin hoặc cập nhật cấu hình loại trừ.`, [t.id]);
+  }
+  return { topics: out, removed };
+}
+
 const mapTopic = (t, visuals) => ({
   id: t.id, rank: t.rank, title: t.title, shortTitle: t.short_title ?? t.title, region: t.region, trackedTheme: t.tracked_theme ?? null,
   summary: t.summary, background: t.background, parties: t.parties, facts: t.facts, significance: t.significance, watchNext: t.watch_next,
@@ -76,9 +115,10 @@ const mapTopic = (t, visuals) => ({
 
 /**
  * Đọc, kiểm và map bản tin. Ném BriefError với `code` rõ ràng; không bao giờ trả bản chưa approved.
- * @param {{ file?: string, date?: string, briefDir?: string, schemaPath: string }} opts  `file` hoặc (`briefDir` + `date`).
+ * @param {{ file?: string, date?: string, briefDir?: string, schemaPath: string, exclude?: { sourceIds?: string[], visualIds?: string[], bannedTerms?: string[] } }} opts  `file` hoặc (`briefDir` + `date`).
+ *   `exclude` (từ config): bộ lọc cứng loại nguồn/fact/hình/chuỗi cấm khỏi mọi đầu ra.
  */
-export async function loadApprovedBrief({ file, date, briefDir, schemaPath }) {
+export async function loadApprovedBrief({ file, date, briefDir, schemaPath, exclude }) {
   const briefPath = file ?? (briefDir && date ? path.join(briefDir, `${date}.json`) : null);
   if (!briefPath) throw new Error("loadApprovedBrief cần `file` hoặc cả `briefDir` và `date`");
 
@@ -146,9 +186,11 @@ export async function loadApprovedBrief({ file, date, briefDir, schemaPath }) {
   if (new Set(brief.topics.map((t) => t.id)).size !== brief.topics.length) refErrs.push("$.topics: id chủ đề bị trùng");
   if (refErrs.length) throw new BriefError("refs", `Tham chiếu nguồn sai (${refErrs.length} lỗi): ${refErrs.slice(0, 5).join("; ")}`, refErrs);
 
+  const exclusion = applyExclusions(brief.topics.map((t, i) => mapTopic(t, visualsByTopic.get(i) ?? [])), exclude);
   return {
     date: brief.date,
     briefPath,
+    exclude: { sourceIds: exclude?.sourceIds ?? [], visualIds: exclude?.visualIds ?? [], bannedTerms: exclude?.bannedTerms ?? [], removed: exclusion.removed },
     sha256: createHash("sha256").update(raw).digest("hex"),
     status,
     approvedAt: brief.verification.approved_at,
@@ -156,6 +198,6 @@ export async function loadApprovedBrief({ file, date, briefDir, schemaPath }) {
     dataCutoff: brief.data_cutoff,
     editionNote: brief.edition_note ?? "",
     disclaimer: brief.disclaimer ?? "",
-    topics: brief.topics.map((t, i) => mapTopic(t, visualsByTopic.get(i) ?? [])).sort((a, b) => a.rank - b.rank),
+    topics: exclusion.topics.sort((a, b) => a.rank - b.rank),
   };
 }

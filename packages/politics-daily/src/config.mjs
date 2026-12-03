@@ -8,6 +8,17 @@ export const DEFAULT_CONFIG = path.join(path.dirname(fileURLToPath(import.meta.u
 
 const REQUIRED = { voice: "string", rate: "string", edgeTtsBin: "string", ttsConcurrency: "number", briefDir: "string", briefSchemaPath: "string", cacheTtlDays: "number" };
 
+/** Danh sách loại trừ nội dung (tin một nguồn…). Thiếu → rỗng; sai kiểu → lỗi rõ. */
+export function normalizeExclude(ex = {}, file = "config") {
+  const out = {};
+  for (const k of ["sourceIds", "visualIds", "bannedTerms"]) {
+    const v = ex?.[k] ?? [];
+    if (!Array.isArray(v) || v.some((x) => typeof x !== "string" || !x.trim())) throw new Error(`Config dựng ${file}: exclude.${k} phải là mảng chuỗi không rỗng`);
+    out[k] = v.map((x) => x.trim());
+  }
+  return out;
+}
+
 const PATH_FIELDS = ["briefDir", "briefSchemaPath"];
 
 /** Mở rộng `${VAR}` bằng biến môi trường; biến chưa đặt thì trả null (báo muộn, đúng chỗ cần dùng, xem requireBriefPaths). */
@@ -29,7 +40,7 @@ export async function loadRenderConfig(file = process.env.POLITICS_DAILY_CONFIG 
   for (const [k, type] of Object.entries(REQUIRED)) {
     if (typeof cfg[k] !== type || (type === "string" && !cfg[k])) throw new Error(`Config dựng ${file}: thiếu hoặc sai kiểu "${k}" (cần ${type})`);
   }
-  cfg = { ...cfg, unresolved: [] };
+  cfg = { ...cfg, exclude: normalizeExclude(cfg.exclude, file), unresolved: [] };
   for (const k of PATH_FIELDS) {
     const v = expandEnv(cfg[k]);
     if (typeof v === "object") { cfg.unresolved.push(v.missing); cfg[k] = null; }

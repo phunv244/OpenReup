@@ -10,11 +10,15 @@ import path from "node:path";
 import { FORMATS, MOTIONS, OVERLAY_TYPES, TOPIC_SECTION_ORDER, buildSourcesLine, toScriptVisual } from "./format.mjs";
 import { splitSubtitle } from "./subtitle.mjs";
 import { assignVisuals, topicItems } from "./template.mjs";
+import { findBannedTerm } from "../adapter/research-brief.mjs";
 import { briefCorpus, ngramSet, findCopied, validateScript } from "./validate.mjs";
 
 export const PROMPT_VERSION = "v1";
 /** Id model của agy đã gồm mức suy luận (…-low|medium|high|xhigh); `--effort` đi kèm sẽ bị agy từ chối. */
-export const DEFAULT_MODEL = "gemini-4-neon-medium";
+export const DEFAULT_MODEL = "gemini-4-neon-low";
+/** Mỗi tin một lần gọi (Boss chốt); tin hỏng/quá giờ chỉ riêng tin đó dùng template. */
+export const DEFAULT_ATTEMPTS = 1;
+const DAY_MS = 86_400_000;
 export const HARD_TIMEOUT_MS = 180_000;
 
 /** JSON schema của đầu ra mong đợi (gửi cho `--json-schema`). */
@@ -97,13 +101,18 @@ export function runAgy(prompt, { model = DEFAULT_MODEL, timeoutMs = HARD_TIMEOUT
     try { child = spawn(bin, args, { cwd, env, stdio: ["ignore", "pipe", "pipe"], detached: true }); }
     catch (e) { return resolve({ status: "error", ms: 0, message: e.message }); }
     const killGroup = () => { try { process.kill(-child.pid, "SIGKILL"); } catch { try { child.kill("SIGKILL"); } catch { /* đã thoát */ } } };
-    const timer = setTimeout(() => { timedOut = true; killGroup(); }, timeoutMs);
+    // Hết giờ: trả kết quả NGAY, không chờ "close" (tiến trình cháu tách nhóm có thể giữ stdout rất lâu).
+    const timer = setTimeout(() => {
+      timedOut = true; killGroup();
+      child.stdout.destroy(); child.stderr.destroy(); child.unref();
+      finish({ status: "timeout", message: `quá ${timeoutMs} ms` });
+    }, timeoutMs);
     child.stdout.on("data", (d) => { if (out.length < 4_000_000) out += d; });
     child.stderr.on("data", (d) => { if (errOut.length < 20_000) errOut += d; });
     child.on("error", (e) => finish({ status: "error", message: e.code === "ENOENT" ? `không tìm thấy lệnh ${bin}` : e.message }));
     child.on("close", (code) => {
       killGroup(); // dọn tiến trình con còn sót trong nhóm
-      if (timedOut) return finish({ status: "timeout", message: `quá ${timeoutMs} ms` });
+      if (timedOut) return;
       if (code !== 0) return finish({ status: "error", message: `mã thoát ${code}: ${errOut.slice(-300).trim()}` });
       try {
         const env_ = JSON.parse(out);
@@ -133,20 +142,24 @@ export function normalizeAgySegments(data, topicId) {
 /**
  * Viết kịch bản một tin bằng agy, dự phòng template.
  * @param {any} topic  tin đã map bởi adapter
- * @param {{ visuals: any[], format?: "long"|"short", rank?: number, corpus?: string[], model?: string, timeoutMs?: number, maxAttempts?: number, bin?: string, binArgs?: string[], briefSha?: string, cacheDir?: string, run?: typeof runAgy }} o
+ * @param {{ visuals: any[], format?: "long"|"short", rank?: number, corpus?: string[], model?: string, timeoutMs?: number, maxAttempts?: number, bin?: string, binArgs?: string[], briefSha?: string, bannedTerms?: string[], date?: string, cacheTtlDays?: number, cacheDir?: string, run?: typeof runAgy }} o
  * @returns {Promise<{ segments: any[], graphics: any[], mode: "llm"|"template", reason: string, call: object }>}
  */
 export async function writeTopic(topic, o) {
-  const { visuals, format = "long", rank = topic.rank, model = DEFAULT_MODEL, timeoutMs = HARD_TIMEOUT_MS, maxAttempts = 2, run = runAgy } = o;
+  const { visuals, format = "long", rank = topic.rank, model = DEFAULT_MODEL, timeoutMs = HARD_TIMEOUT_MS, maxAttempts = DEFAULT_ATTEMPTS, run = runAgy } = o;
   const scriptVisuals = visuals.map((v) => (v.credit_text ? v : toScriptVisual(v)));
   const corpus = ngramSet(o.corpus ?? briefCorpus({ topics: [topic] }));
+  const bannedTerms = o.bannedTerms ?? [];
   const call = { topic_id: topic.id, status: "ok", ms: 0, input_tokens: 0, output_tokens: 0, thinking_tokens: 0, attempts: [], cached: false };
 
-  const cacheKey = o.cacheDir && o.briefSha ? createHash("sha1").update(`${o.briefSha}|${topic.id}|${PROMPT_VERSION}|${format}`).digest("hex") : null;
-  if (cacheKey) {
+  const cacheKey = o.cacheDir && o.briefSha ? agyCacheKey({ date: o.date, briefSha: o.briefSha, topicId: topic.id, model, format, visuals: scriptVisuals, bannedTerms }) : null;
+  const cachePath = cacheKey ? path.join(o.cacheDir, `${cacheKey}.json`) : null;
+  if (cachePath) {
     try {
-      const hit = JSON.parse(await readFile(path.join(o.cacheDir, `${cacheKey}.json`), "utf8"));
-      const check = checkAgyTopic(hit.segments, topic, scriptVisuals, format, corpus);
+      const hit = JSON.parse(await readFile(cachePath, "utf8"));
+      const ttlMs = (o.cacheTtlDays ?? 7) * DAY_MS;
+      if (!(Date.now() - Date.parse(hit.created_at) <= ttlMs)) { await rm(cachePath, { force: true }); throw new Error("hết hạn"); }
+      const check = checkAgyTopic(hit.segments, topic, scriptVisuals, format, corpus, bannedTerms);
       if (!check.reason) return { segments: hit.segments, graphics: check.graphics, mode: "llm", reason: "", call: { ...call, cached: true, status: "ok" } };
     } catch { /* không có cache hợp lệ */ }
   }
@@ -167,11 +180,11 @@ export async function writeTopic(topic, o) {
       let segments;
       try { segments = normalizeAgySegments(extractJson(r.response), topic.id); }
       catch (e) { rec.status = "bad_json"; rec.message = e.message; lastReason = "bad_json"; continue; }
-      const check = checkAgyTopic(segments, topic, scriptVisuals, format, corpus);
+      const check = checkAgyTopic(segments, topic, scriptVisuals, format, corpus, bannedTerms);
       if (check.reason) { rec.status = check.reason; rec.message = check.message; lastReason = check.reason; continue; }
       call.status = "ok";
       const graphics = check.graphics;
-      if (cacheKey) { await mkdir(o.cacheDir, { recursive: true }); await writeFile(path.join(o.cacheDir, `${cacheKey}.json`), JSON.stringify({ segments }, null, 1)); }
+      if (cacheKey) { await mkdir(o.cacheDir, { recursive: true }); await writeFile(cachePath, JSON.stringify({ created_at: new Date().toISOString(), model, segments }, null, 1)); }
       return { segments, graphics, mode: "llm", reason: "", call };
     }
     // dự phòng template cho riêng tin này
@@ -182,8 +195,18 @@ export async function writeTopic(topic, o) {
   } finally { await rm(workDir, { recursive: true, force: true }); }
 }
 
+/** Khóa cache: ngày + sha256 bản tin + tin + model + format + phiên bản prompt + hash danh sách hình (id, depicts, ghi công). */
+export function agyCacheKey({ date = "", briefSha, topicId, model, format, visuals, bannedTerms = [] }) {
+  const vh = createHash("sha256").update(JSON.stringify(visuals.map((v) => [v.id, v.depicts ?? "", v.match ?? "", v.credit_text ?? ""]))).digest("hex");
+  return createHash("sha256").update([date, briefSha, topicId, model, format, PROMPT_VERSION, vh, bannedTerms.join(",")].join("|")).digest("hex");
+}
+
 /** Kiểm đầu ra agy của một tin: cấu trúc (bad_json) hoặc trùng chuỗi 8 từ (dup8). */
-export function checkAgyTopic(segments, topic, scriptVisuals, format, corpusSet) {
+export function checkAgyTopic(segments, topic, scriptVisuals, format, corpusSet, bannedTerms = []) {
+  for (const s of segments) {
+    const hit = findBannedTerm([s.text, ...(s.overlay?.lines ?? []), s.overlay?.party ?? ""].join(" "), bannedTerms);
+    if (hit) return { reason: "banned", message: `chứa chuỗi bị loại trừ "${hit}"` };
+  }
   for (const s of segments) {
     const hits = findCopied(s.text, corpusSet);
     if (hits.length) return { reason: "dup8", message: `trùng 8 từ: "${hits[0]}"` };
@@ -191,10 +214,10 @@ export function checkAgyTopic(segments, topic, scriptVisuals, format, corpusSet)
   const withIds = segments.map((s, i) => ({ ...s, id: `x-s${String(i + 1).padStart(2, "0")}`, subtitle_chunks: [s.text] }));
   const fmt = FORMATS[format];
   // subtitle_chunks không do agy quyết định: dựng lại đúng quy tắc trước khi kiểm cấu trúc.
-  return structuralCheck(withIds, topic, scriptVisuals, format, fmt);
+  return structuralCheck(withIds, topic, scriptVisuals, format, fmt, bannedTerms);
 }
 
-function structuralCheck(segments, topic, scriptVisuals, format, fmt) {
+function structuralCheck(segments, topic, scriptVisuals, format, fmt, bannedTerms = []) {
   const segs = segments.map((s) => ({ ...s, subtitle_chunks: splitSubtitle(s.text, { maxChars: fmt.subtitleMaxChars, maxLines: fmt.subtitleMaxLines }) }));
   const used = new Set(segs.map((s) => s.visual.ref));
   const known = new Set(scriptVisuals.map((v) => v.id));
@@ -204,7 +227,7 @@ function structuralCheck(segments, topic, scriptVisuals, format, fmt) {
     topics: [{ id: topic.id, script_mode: "llm", reason: "", card: { title: topic.shortTitle, sources_line: buildSourcesLine(topic) } }],
     segments: segs, visuals: [...scriptVisuals, ...extra],
   };
-  const { errors } = validateScript(script, { brief: { topics: [topic] }, format, partial: true });
+  const { errors } = validateScript(script, { brief: { topics: [topic] }, format, partial: true, bannedTerms });
   // Thời lượng cảnh chỉ là cảnh báo ở bước này (chưa có TTS thật); mọi lỗi khác là bad_json.
   if (errors.length) return { reason: "bad_json", message: errors.slice(0, 3).map((e) => `${e.at}: ${e.message}`).join("; ") };
   return { reason: "", graphics: extra };

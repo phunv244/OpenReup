@@ -4,7 +4,7 @@ import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
 import os from "node:os";
 import path from "node:path";
-import { CREDIT_TEXT, fitBBox, loadGeo, loadPlaces, makeView, renderMap, renderMapSvg, specFromSuggestion } from "../src/media/map.mjs";
+import { CREDIT_TEXT, MAP_STYLE, fitBBox, loadGeo, loadPlaces, makeView, renderMap, renderMapSvg, specFromSuggestion } from "../src/media/map.mjs";
 
 const gaz = await loadPlaces();
 const geo = await loadGeo();
@@ -41,10 +41,12 @@ test("fitBBox/makeView: bbox bao hết điểm, tỉ lệ 16:9", () => {
   assert.ok(x1 >= 0 && x2 <= 1920 && y1 <= 1080 && y2 >= 0);
 });
 
-test("renderMapSvg: có nhãn MẪU, dòng credit, không có mũi tên", () => {
+test("renderMapSvg: có dòng BẢN ĐỒ MINH HỌA (không nhãn MẪU), credit public domain, không có mũi tên", () => {
   const { spec } = specFromSuggestion({ title_vi: "Kyiv và Kharkiv", elements: ["Kyiv: a", "Kharkiv: b"] }, gaz);
-  const { svg } = renderMapSvg(spec, { geo, sampleLabel: "MẪU" });
-  assert.match(svg, /MẪU/);
+  const { svg } = renderMapSvg(spec, { geo });
+  assert.match(svg, />BẢN ĐỒ MINH HỌA</);
+  assert.ok(!svg.includes("MẪU"));
+  assert.match(CREDIT_TEXT, /public domain/);
   assert.ok(svg.includes(CREDIT_TEXT));
   assert.ok(!/marker-end|<marker|arrow/i.test(svg));
   assert.match(svg, /viewBox="0 0 1920 1080"/);
@@ -116,15 +118,20 @@ test("mục hướng/chuyển động không vẽ: direction-not-drawn", () => {
   }
 });
 
-test("renderMap: id phải bắt đầu bằng chữ/số; nhãn MẪU không tắt được", async () => {
+test("renderMap: id phải bắt đầu bằng chữ/số; không nhãn MẪU, credit ghi Natural Earth (public domain)", { skip: !hasFfmpeg }, async () => {
   const dir = await mkdtemp(path.join(os.tmpdir(), "pd-map-"));
   try {
     await assert.rejects(() => renderMap({ title_vi: "x", elements: ["Kyiv"] }, "-bad", dir, { geo, gazetteer: gaz }));
-    const { spec } = spec1(["Kyiv: a"], "Kyiv");
-    for (const sampleLabel of [null, "", "  ", "DEMO"]) { const svg = renderMapSvg(spec, { geo, sampleLabel }).svg; assert.match(svg, />MẪU</); assert.ok(!svg.includes("DEMO")); }
-    const r = await renderMap({ title_vi: "Kyiv", elements: ["Kyiv: a"] }, "lbl", dir, { geo, gazetteer: gaz, sampleLabel: "DEMO" });
-    assert.match(await readFile(r.svg, "utf8"), />MẪU</);
+    const r = await renderMap({ title_vi: "Kyiv", elements: ["Kyiv: a"] }, "lbl", dir, { geo, gazetteer: gaz });
+    const svg = await readFile(r.svg, "utf8");
+    assert.ok(!svg.includes("MẪU") && svg.includes("BẢN ĐỒ MINH HỌA"));
+    assert.equal(r.credit.license, "Natural Earth (public domain)");
   } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test("'Hướng dẫn viên tại Kyiv' không bị tách nhầm thành 'hướng X'", () => {
+  const r = spec1(["Hướng dẫn viên tại Kyiv: a"]);
+  assert.ok(!reasons(r).some((x) => x.startsWith("direction-not-drawn")), reasons(r).join());
 });
 
 const reasons = (r) => r.unresolved.map((u) => `${u.reason}${u.part ? `:${u.part}` : ""}`);
@@ -165,4 +172,33 @@ test("chỉ có từ 'hướng' không làm mất điểm hợp lệ; 'Arrow 3'/
   assert.ok(r.spec.points.some((p) => p.id === "kyiv"));
   for (const el of ["Kharkiv: hệ thống Arrow", "Kharkiv: Arrow 3 đánh chặn", "Arrow-3 tại Kharkiv"]) assert.ok(spec1([el]).spec.points.some((p) => p.id === "kharkiv"), el);
   assert.equal(spec1(["Arrows Kyiv"]).unresolved[0].reason, "direction-not-drawn");
+});
+
+test("loadGeoVnm: đọc từ geoVnmDir của config, sha256 khớp SHA256SUMS; Hoàng Sa/Trường Sa thuộc VNM; render bản đồ Biển Đông", { skip: !process.env.RESEARCH_DIR || process.env.POLITICS_DAILY_CI === "1" }, async () => {
+  const { loadRenderConfig } = await import("../src/config.mjs");
+  const { loadGeoVnm } = await import("../src/media/map.mjs");
+  const cfg = await loadRenderConfig();
+  assert.ok(cfg.geoVnmDir && !cfg.unresolved.includes("RESEARCH_DIR"), "geoVnmDir phải lấy từ config");
+  const g = await loadGeoVnm(cfg.geoVnmDir);
+  assert.equal(g.sha256, "90067c7f246a7e85a5d501b8f3d7367ad2287816c85ebd8d44634600caf26b64");
+  assert.equal(g.features.length, 248);
+  const inBox = (f, [w, s, e, n]) => f.polygons.filter((p) => p[0].every(([x, y]) => x >= w && x <= e && y >= s && y <= n)).length;
+  const others = (box) => g.features.filter((f) => f.iso !== "VNM" && inBox(f, box) > 0).map((f) => f.iso);
+  assert.ok(inBox(g.features.find((f) => f.iso === "VNM"), [111, 15.5, 113, 17.5]) >= 7, "Hoàng Sa thuộc VNM");
+  assert.ok(inBox(g.features.find((f) => f.iso === "VNM"), [111, 6, 117, 12]) >= 12, "Trường Sa thuộc VNM");
+  assert.deepEqual(others([111, 15.5, 113, 17.5]), []); assert.deepEqual(others([111, 6, 117, 12]), []);
+  // SVG: đảo thuộc VNM được tô highlight, không ném lỗi
+  const spec = { bbox: [105, 5, 120, 21], points: [], routes: [], highlight: ["VNM"], title: "Biển Đông" };
+  const { svg } = renderMapSvg(spec, { geo: g });
+  assert.ok(svg.length > 5000);
+  assert.ok(svg.includes(MAP_STYLE.highlight), "VNM (gồm Hoàng Sa/Trường Sa) tô màu highlight");
+  // hỏng sha → E_GEO_SHA
+  const d = await mkdtemp(path.join(os.tmpdir(), "geo-"));
+  try {
+    const { writeFile, copyFile } = await import("node:fs/promises");
+    await copyFile(path.join(cfg.geoVnmDir, "ne_10m_admin_0_countries_vnm.geojson"), path.join(d, "ne_10m_admin_0_countries_vnm.geojson"));
+    await writeFile(path.join(d, "SHA256SUMS.txt"), `${"0".repeat(64)}  ne_10m_admin_0_countries_vnm.geojson\n`);
+    await assert.rejects(loadGeoVnm(d), (e) => e.code === "E_GEO_SHA");
+    await assert.rejects(loadGeoVnm(null), (e) => e.code === "E_GEO_PATH");
+  } finally { await rm(d, { recursive: true, force: true }); }
 });

@@ -63,7 +63,8 @@ test("thiếu RESEARCH_DIR: nạp config vẫn được nhưng đọc bản tin 
   await withEnv({ RESEARCH_DIR: undefined }, async () => {
     const cfg = await loadRenderConfig(DEFAULT_CONFIG);
     assert.equal(cfg.briefDir, null);
-    assert.deepEqual(cfg.unresolved, ["RESEARCH_DIR", "RESEARCH_DIR"]);
+    assert.deepEqual(cfg.unresolved, ["RESEARCH_DIR", "RESEARCH_DIR", "RESEARCH_DIR"]); // briefDir, briefSchemaPath, geoVnmDir
+    assert.equal(cfg.geoVnmDir, null);
     assert.throws(() => requireBriefPaths(cfg), /RESEARCH_DIR/);
   });
 });

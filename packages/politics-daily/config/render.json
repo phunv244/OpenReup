@@ -6,6 +6,7 @@
   "briefDir": "${RESEARCH_DIR}/03-reports/politics-daily",
   "briefSchemaPath": "${RESEARCH_DIR}/04-library/politics-daily-brief.schema.json",
   "cacheTtlDays": 7,
+  "geoVnmDir": "${RESEARCH_DIR}/04-library/natural-earth/ne_10m_admin_0_countries_vnm",
   "exclude": {
     "sourceIds": ["tin-nasams"],
     "visualIds": ["img-ukraine-front-air-defence-05", "img-ukraine-front-air-defence-06"],

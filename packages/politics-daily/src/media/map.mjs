@@ -5,11 +5,12 @@
  * Quy ước:
  *  - Không vẽ mũi tên/đường bay/tiền tuyến. Chỉ có chấm địa điểm, nước được tô sáng và tuyến nét đứt nối các điểm (nhãn "lộ trình").
  *  - Phần tử của `map_suggestions` không có trong bảng địa danh (config/geo/places.json) hoặc nhắc "mũi tên" không được đoán: ghi vào `unresolved`.
- *  - Nhãn giấy phép: Natural Earth được ghi nhận public domain nhưng team CHƯA kiểm → thẻ tín dụng ghi "chưa kiểm", cảnh gắn nhãn MẪU.
+ *  - Giấy phép: Natural Earth là public domain (Boss chốt 03/12) → credit "Natural Earth (public domain)", không nhãn MẪU; giữ dòng "BẢN ĐỒ MINH HỌA".
  *  - Không có hình ảnh dòng chữ biên tập (`note` của brief) trên hình: đó là ghi chú cho người làm, không phải chữ cho người xem.
  */
 import { execFile } from "node:child_process";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
 import path from "node:path";
 import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
@@ -27,7 +28,7 @@ export const MAP_STYLE = Object.freeze({
   creditBox: { y: 952, h: 64 },
 });
 
-export const CREDIT_TEXT = "Nền: Natural Earth (giấy phép chưa kiểm) · Vị trí minh họa";
+export const CREDIT_TEXT = "Nền: Natural Earth (public domain) · Vị trí minh họa";
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 /** Chuẩn hóa để so khớp: NFC, giữ dấu (tránh "ba lần"→Ba Lan, "bị"→Bỉ), chỉ hạ chữ thường. Tên Latin gốc (Kyiv) vốn không có dấu. */
@@ -35,15 +36,36 @@ const norm = (s) => String(s).normalize("NFC").toLowerCase();
 /** Mục mô tả hướng/chuyển động: không vẽ được bằng chấm và tuyến, ghi unresolved. */
 const DIRECTION_RE = /mũi[\s-]?tên|(?<!hệ thống\s)\barrows?\b(?![\s-]*\d)|hướng (tấn|tiến) ?công|đợt (tập kích|tấn công)|đường bay|tiền tuyến|front ?line|(uav|tên lửa|drone|missile|máy bay)[^→]*→/iu;
 /** Tiền tố đứng trước địa danh, bỏ đi khi xét ("gần Kursk" → "Kursk"). */
-const PLACE_PREFIX_RE = /^(hướng|gần|phía|thị trấn|làng|về)\s+/iu;
+const PLACE_PREFIX_RE = /^(hướng(?!\s+(dẫn|đạo|nghiệp)(?![\p{L}\p{N}]))|gần|phía|thị trấn|làng|về)\s+/iu;
 const stripPrefix = (part) => { let t = part.trim(), dir = false; for (let m; (m = PLACE_PREFIX_RE.exec(t));) { dir ||= /^hướng/iu.test(m[0]); t = t.slice(m[0].length); } return { text: t, dir }; };
 /** Mục có chữ cho thấy đây là lộ trình/chuyến đi thật (không phải hướng tiến công/đợt tập kích). */
 const ROUTE_WORD_RE = /lộ trình|chuyến thăm|hành trình|tuyến (đường|hành|bay thăm)|chuyến đi/iu;
-const SAMPLE_LABEL = "MẪU";
+const MAP_LABEL = "BẢN ĐỒ MINH HỌA"; // dòng cố định trên mọi bản đồ (Natural Earth là public domain nên không còn nhãn MẪU)
 const PART_SPLIT = /[,;→–]|\s+và\s+/u;
 const r1 = (n) => Math.round(n * 10) / 10;
 
 export async function loadGeo(file = GEO_FILE) { return JSON.parse(await readFile(file, "utf8")); }
+
+/**
+ * Nạp Natural Earth 1:10m góc nhìn Việt Nam (ne_10m_admin_0_countries_vnm, GeoJSON) về cùng dạng với `loadGeo()`.
+ * Đường dẫn lấy từ config (`geoVnmDir`), không viết cứng. Đối chiếu sha256 của GeoJSON với SHA256SUMS.txt trong thư mục: lệch → lỗi `E_GEO_SHA`.
+ * @returns {Promise<{source: string, license_status: string, sha256: string, features: {iso: string, name: string, polygons: number[][][][]}[]}>}
+ */
+export async function loadGeoVnm(dir) {
+  if (!dir) throw Object.assign(new Error("Chưa cấu hình geoVnmDir (thư mục ne_10m_admin_0_countries_vnm)"), { code: "E_GEO_PATH" });
+  const name = "ne_10m_admin_0_countries_vnm.geojson";
+  const raw = await readFile(path.join(dir, name));
+  const sha256 = createHash("sha256").update(raw).digest("hex");
+  const sums = await readFile(path.join(dir, "SHA256SUMS.txt"), "utf8");
+  const expected = sums.split("\n").map((l) => l.trim().split(/\s+/)).find((p) => p[1] === name)?.[0];
+  if (expected !== sha256) throw Object.assign(new Error(`sha256 ${name} lệch SHA256SUMS.txt (đọc ${sha256}, ghi ${expected ?? "không có"})`), { code: "E_GEO_SHA" });
+  const gj = JSON.parse(raw.toString("utf8"));
+  const features = gj.features.map((f) => ({
+    iso: f.properties.ADM0_A3, name: f.properties.NAME,
+    polygons: f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.coordinates,
+  }));
+  return { source: "Natural Earth 1:10m admin_0_countries_vnm v5.1.2", license_status: "public domain", sha256, features };
+}
 export async function loadPlaces(file = PLACES_FILE) { return JSON.parse(await readFile(file, "utf8")); }
 
 const mercY = (lat) => Math.log(Math.tan(Math.PI / 4 + (Math.max(-80, Math.min(80, lat)) * Math.PI) / 360));
@@ -90,7 +112,7 @@ export function specFromSuggestion(sug, gaz) {
     const el0 = raw.normalize("NFC");
     if (DIRECTION_RE.test(el0)) { unresolved.push({ element: raw, reason: "direction-not-drawn" }); continue; }
     // phần "hướng X": chỉ là hướng, không phải vị trí → không vẽ chấm, ghi lại
-    const dirParts = el0.split(/[,;:→–]|\s+và\s+/u).map((x) => x.trim()).filter((x) => /^hướng\s+\S/iu.test(x));
+    const dirParts = el0.split(/[,;:→–]|\s+và\s+/u).map((x) => x.trim()).filter((x) => /^hướng\s+(?!(dẫn|đạo|nghiệp)(?![\p{L}\p{N}]))\S/iu.test(x));
     let el = el0;
     for (const dp of dirParts) { el = el.replace(dp, " "); unresolved.push({ element: raw, reason: "direction-not-drawn", part: dp }); }
     const hits = find(el);
@@ -235,7 +257,7 @@ export function renderMapSvg(spec, { geo, countryLabels = {}, style = MAP_STYLE 
   const labels = placed.map((p) => `<text x="${r1(p.tx)}" y="${r1(p.ty + style.labelSize * 0.35)}" text-anchor="${p.anchor}" font-size="${style.labelSize}" font-weight="700" fill="${style.text}" stroke="${style.halo}" stroke-width="8" paint-order="stroke" stroke-linejoin="round">${esc(p.label)}</text>`);
   if ((spec.routes ?? []).length) labels.push(`<text x="${width - 48}" y="${style.creditBox.y - 24}" text-anchor="end" font-size="34" font-weight="600" fill="${style.route}" stroke="${style.halo}" stroke-width="7" paint-order="stroke">- - -  lộ trình (minh họa)</text>`);
 
-  const sample = `<text x="${width - 48}" y="96" text-anchor="end" font-size="40" font-weight="800" fill="#ffd166" stroke="${style.halo}" stroke-width="7" paint-order="stroke">${SAMPLE_LABEL}</text>`; // nhãn cố định: giấy phép Natural Earth "chưa kiểm", không tắt/đổi được
+  const sample = `<text x="${width - 48}" y="96" text-anchor="end" font-size="32" font-weight="800" fill="#ffd166" stroke="${style.halo}" stroke-width="6" paint-order="stroke">${MAP_LABEL}</text>`; // nhãn cố định: giấy phép Natural Earth "chưa kiểm", không tắt/đổi được
   const { y: cy, h: ch } = style.creditBox;
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" font-family="Noto Sans, DejaVu Sans, Liberation Sans, sans-serif">
 <rect width="${width}" height="${height}" fill="${style.sea}"/>
@@ -252,7 +274,7 @@ ${sample}
 <text x="48" y="${cy + ch / 2 + style.creditSize * 0.35}" font-size="${style.creditSize}" fill="#dbe4f3">${esc(CREDIT_TEXT)}</text>
 </svg>
 `;
-  if (textWidth(spec.title, style.titleSize) > width - 96 - 300) warnings.push({ code: "title_long", at: "title", message: "tiêu đề bản đồ có thể tràn khung; rút gọn title_vi" });
+  if (textWidth(spec.title, style.titleSize) > width - 96 - 480) warnings.push({ code: "title_long", at: "title", message: "tiêu đề bản đồ có thể tràn khung; rút gọn title_vi" });
   return { svg, bbox: view, warnings };
 }
 
@@ -279,5 +301,5 @@ export async function renderMap(sug, id, outDir, { geo, gazetteer, ffmpeg } = {}
   const svgFile = path.join(outDir, `${id}.svg`), pngFile = path.join(outDir, `${id}.png`);
   await writeFile(svgFile, svg);
   await rasterizeSvg(svgFile, pngFile, { ffmpeg });
-  return { id, svg: svgFile, png: pngFile, points: spec.points.length, routes: spec.routes.length, unresolved, warnings, credit: { license: "Natural Earth — chưa kiểm giấy phép", text: CREDIT_TEXT } };
+  return { id, svg: svgFile, png: pngFile, points: spec.points.length, routes: spec.routes.length, unresolved, warnings, credit: { license: "Natural Earth (public domain)", text: CREDIT_TEXT } };
 }

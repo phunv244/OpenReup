@@ -24,6 +24,8 @@ export function normalizeExclude(ex = {}, file = "config") {
 }
 
 const PATH_FIELDS = ["briefDir", "briefSchemaPath"];
+/** Đường dẫn không bắt buộc: có trong config thì cũng mở rộng `${VAR}` (geoVnmDir: bộ Natural Earth góc nhìn Việt Nam). */
+const OPTIONAL_PATH_FIELDS = ["geoVnmDir"];
 
 /** Mở rộng `${VAR}` bằng biến môi trường; biến chưa đặt thì trả null (báo muộn, đúng chỗ cần dùng, xem requireBriefPaths). */
 function expandEnv(value) {
@@ -45,7 +47,7 @@ export async function loadRenderConfig(file = process.env.POLITICS_DAILY_CONFIG 
     if (typeof cfg[k] !== type || (type === "string" && !cfg[k])) throw new Error(`Config dựng ${file}: thiếu hoặc sai kiểu "${k}" (cần ${type})`);
   }
   cfg = { ...cfg, exclude: normalizeExclude(cfg.exclude, file), unresolved: [] };
-  for (const k of PATH_FIELDS) {
+  for (const k of [...PATH_FIELDS, ...OPTIONAL_PATH_FIELDS.filter((x) => typeof cfg[x] === "string")]) {
     const v = expandEnv(cfg[k]);
     if (typeof v === "object") { cfg.unresolved.push(v.missing); cfg[k] = null; }
     else cfg[k] = path.resolve(path.dirname(file), v);

@@ -138,3 +138,22 @@ test("rasterize: lớp phủ SVG ra PNG 1920×1080 có kênh alpha", { skip: !ha
     assert.equal(png[25], 6, "color type RGBA");
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
+
+test("rebalanceBlock: tách run quá dài, cảnh con cùng hình (việc không gộp khác hình do toScenes, xem video-scenes.test)", () => {
+  const seg = (d, ref) => ({ duration: d, topic_id: "t", section: "body", visual: { ref } });
+  const split = rebalanceBlock([seg(4, "a"), seg(4, "a"), seg(4, "a"), seg(4, "a")]);
+  assert.equal(split.length, 2);
+  for (const x of split) assert.equal(new Set(x.segs.map((s) => s.visual.ref)).size, 1);
+});
+
+test("thiếu nguồn/tiêu đề/trích dẫn/người nói → E_SOURCE_MISSING / E_FIELD; dòng đầu trích dài → E_QUOTE_HEADER_LONG", () => {
+  assert.ok(codes(C.steadyLayer({ ...base, sources: [] })).includes("E_SOURCE_MISSING"));
+  assert.ok(codes(C.steadyLayer({ ...base, sources: ["", "  "].filter(Boolean) })).includes("E_SOURCE_MISSING"));
+  assert.ok(codes(C.titleLayer({ ...base, title: "  " })).includes("E_FIELD"));
+  const q = { ...base, speaker: "Ông A", quote: "Một câu trích ngắn.", quoteSource: "Reuters", quoteTime: "10:00" };
+  assert.deepEqual(codes(C.quoteLayer(q)), []);
+  assert.ok(codes(C.quoteLayer({ ...q, quote: "" })).includes("E_FIELD"));
+  assert.ok(codes(C.quoteLayer({ ...q, speaker: "" })).includes("E_FIELD"));
+  assert.ok(codes(C.quoteLayer({ ...q, quoteSource: "" })).includes("E_FIELD"));
+  assert.ok(codes(C.quoteLayer({ ...q, speaker: "Tổng thư ký Liên minh Châu Âu phụ trách chính sách đối ngoại và an ninh chung" })).includes("E_QUOTE_HEADER_LONG"));
+});

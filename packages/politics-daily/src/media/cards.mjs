@@ -53,11 +53,15 @@ function chip(index, region) {
   return { w, h, svg: [p.svg, rectSvg(x + 9, y + 9, 56, 56, COLOR.accent, 12), text(x + 37, mid(y + 9, 56, 40), 40, 700, COLOR.onAccent, index, { anchor: "middle" }), text(x + 81, mid(y, h, 48), 48, 700, COLOR.accent, upper(region))], boxes: [p.box], errors: [] };
 }
 
+/** Trường chữ bắt buộc: rỗng/chỉ dấu cách → E_FIELD. */
+const needText = (value, at) => (String(value ?? "").trim() ? [] : [err("E_FIELD", at, `thiếu ${at}: không được rỗng`)]);
+
 /** Thẻ tên nguồn: ≤ 3 tên rồi "+N" (đủ chỗ thì giữ nhiều tên hơn, tối đa 3). Không có chỗ cho cả tên đầu → lỗi. */
 function sourceCard(names, { x, y, size, h, maxW, pad = [20, 28] }) {
-  const list = names.filter(Boolean);
+  const list = names.map((n) => String(n ?? "").trim()).filter(Boolean);
   const fit = (k) => `${list.slice(0, k).join(" · ")}${list.length > k ? ` +${list.length - k}` : ""}`;
   const errors = [];
+  if (!list.length) return { w: 0, h, label: "", svg: [], boxes: [], errors: [err("E_SOURCE_MISSING", "sources", "thiếu tên nguồn: thẻ nguồn không được rỗng")] };
   let k = Math.min(3, list.length), label = fit(k);
   while (k > 1 && 8 + pad[0] + textWidth(label, size, 700) + pad[1] > maxW) label = fit(--k);
   const w = 8 + pad[0] + textWidth(label, size, 700) + pad[1];
@@ -132,9 +136,9 @@ export function steadyLayer(o) {
 
 /** 4 s đầu mỗi tin: thẻ tiêu đề, thẻ nguồn ở y 865 (cỡ 60), dòng gộp; phụ đề tắt. */
 export function titleLayer(o) {
-  const { line } = common(o), t = titleCard(o.index, o.region, o.title);
+  const { line } = common(o), t = titleCard(o.index, o.region, String(o.title ?? ""));
   const src = sourceCard(o.sources, { x: MARGIN_X, y: 865 - line.lift, size: 60, h: 87, maxW: 1200, pad: [24, 28] });
-  return result([t.svg, src.svg, line.svg], [...t.boxes, ...src.boxes, ...line.boxes], [...t.errors, ...src.errors, ...line.errors]);
+  return result([t.svg, src.svg, line.svg], [...t.boxes, ...src.boxes, ...line.boxes], [...needText(o.title, "title"), ...t.errors, ...src.errors, ...line.errors]);
 }
 
 /**
@@ -144,11 +148,13 @@ export function titleLayer(o) {
 export function quoteLayer(o) {
   const { line } = common(o), c = chip(o.index, o.region);
   const src = sourceCard(o.sources, { x: MARGIN_X + c.w + 16, y: MARGIN_Y, size: 56, h: 74, maxW: W - 2 * MARGIN_X - c.w - 16 });
-  const errors = [...line.errors, ...src.errors];
+  const errors = [...needText(o.quote, "quote"), ...needText(o.speaker, "speaker"), ...needText(o.quoteSource, "quoteSource"), ...line.errors, ...src.errors];
   const q = `“${String(o.quote).trim()}”`, padL = 36, padR = 32, innerW = 1400 - padL - padR;
   const { lines, overflow } = wrapLines(q, 56, 600, innerW);
   if (lines.length > LIMITS.quoteLines || overflow) errors.push(err("E_QUOTE_LONG", "quote", `câu trích ${lines.length} dòng ở 56 px (${[...o.quote].length} ký tự), quá ${LIMITS.quoteLines} dòng; chia 2 cảnh hoặc rút gọn`));
-  const head = `${upper(o.speaker)}`, tail = `· ${o.quoteSource}${o.quoteTime ? ` · ${o.quoteTime}` : ""}`, gap = 16;
+  const head = `${upper(o.speaker ?? "")}`, tail = `· ${o.quoteSource ?? ""}${o.quoteTime ? ` · ${o.quoteTime}` : ""}`, gap = 16;
+  const headW = textWidth(head, 48, 800) + gap + textWidth(tail, 48, 400);
+  if (headW > innerW) errors.push(err("E_QUOTE_HEADER_LONG", "speaker", `dòng đầu thẻ trích (người nói + nguồn + giờ) rộng ${Math.round(headW)} px, quá ${innerW} px; rút gọn tên người nói hoặc nguồn`));
   const lh = Math.round(56 * 1.3), h = 20 + 64 + lines.length * lh + 20, bottom = 831 - line.lift, y = bottom - h;
   const w = Math.min(1400, Math.max(...lines.map((l) => textWidth(l, 56, 600)), textWidth(head, 48, 800) + gap + textWidth(tail, 48, 400)) + padL + padR);
   const p = panel(MARGIN_X, y, w, h, { r: [4, 16, 16, 4] });

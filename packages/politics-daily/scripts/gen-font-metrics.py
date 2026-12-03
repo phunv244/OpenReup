@@ -5,7 +5,7 @@ from PIL import ImageFont
 import json, os
 S = 1000
 here = os.path.dirname(os.path.abspath(__file__))
-out = {"_note": "Bề rộng tiến (em) từng ký tự, đo từ Noto Sans trên máy dựng; sinh bởi scripts/gen-font-metrics.py.", "fonts": {"Noto Sans": {}}}
+out = {"_note": "Bề rộng tiến (em) của từng ký tự, đo từ Noto Sans trên máy dựng. Dùng cho scripts/ và src/media/text-metrics.mjs; sinh bằng scripts/gen-font-metrics.py.", "fonts": {"Noto Sans": {}}}
 ranges = list(range(0x20, 0x250)) + list(range(0x1E00, 0x1F00)) + list(range(0x2010, 0x2040)) + [0x2022, 0x20AB, 0xB7, 0x2026, 0x201C, 0x201D]
 for name, path in (("regular", "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf"), ("bold", "/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf")):
     f = ImageFont.truetype(path, S)

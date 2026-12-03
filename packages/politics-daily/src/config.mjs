@@ -8,13 +8,32 @@ export const DEFAULT_CONFIG = path.join(path.dirname(fileURLToPath(import.meta.u
 
 const REQUIRED = { voice: "string", rate: "string", edgeTtsBin: "string", ttsConcurrency: "number", briefDir: "string", briefSchemaPath: "string", cacheTtlDays: "number" };
 
-/** Thứ tự: tham số `file` > biến POLITICS_DAILY_CONFIG > config/render.json. Biến EDGE_TTS_BIN ghi đè edgeTtsBin. */
+const PATH_FIELDS = ["briefDir", "briefSchemaPath"];
+
+/** Mở rộng `${VAR}` bằng biến môi trường; biến chưa đặt thì trả null (báo muộn, đúng chỗ cần dùng, xem requireBriefPaths). */
+function expandEnv(value) {
+  let missing = false;
+  const out = value.replace(/\$\{([A-Z_][A-Z0-9_]*)\}/g, (_, name) => { if (!process.env[name]) { missing = name; return ""; } return process.env[name]; });
+  return missing ? { missing } : out;
+}
+
+/**
+ * Thứ tự: tham số `file` > biến POLITICS_DAILY_CONFIG > config/render.json. Biến EDGE_TTS_BIN ghi đè edgeTtsBin.
+ * briefDir/briefSchemaPath: `${RESEARCH_DIR}` lấy từ môi trường; đường dẫn tương đối tính từ thư mục chứa config.
+ * Biến chưa đặt → trường đó là null và tên biến nằm trong `cfg.unresolved`.
+ */
 export async function loadRenderConfig(file = process.env.POLITICS_DAILY_CONFIG || DEFAULT_CONFIG) {
   let cfg;
   try { cfg = JSON.parse(await readFile(file, "utf8")); }
   catch (e) { throw new Error(`Không đọc được config dựng ${file}: ${e.message}`); }
   for (const [k, type] of Object.entries(REQUIRED)) {
     if (typeof cfg[k] !== type || (type === "string" && !cfg[k])) throw new Error(`Config dựng ${file}: thiếu hoặc sai kiểu "${k}" (cần ${type})`);
+  }
+  cfg = { ...cfg, unresolved: [] };
+  for (const k of PATH_FIELDS) {
+    const v = expandEnv(cfg[k]);
+    if (typeof v === "object") { cfg.unresolved.push(v.missing); cfg[k] = null; }
+    else cfg[k] = path.resolve(path.dirname(file), v);
   }
   if (process.env.EDGE_TTS_BIN) cfg = { ...cfg, edgeTtsBin: process.env.EDGE_TTS_BIN };
   return cfg;
@@ -23,4 +42,10 @@ export async function loadRenderConfig(file = process.env.POLITICS_DAILY_CONFIG 
 /** Dùng đường dẫn trong config nếu tồn tại, không thì gọi `edge-tts` trong PATH. */
 export function resolveEdgeBin(cfg) {
   return cfg.edgeTtsBin && existsSync(cfg.edgeTtsBin) ? cfg.edgeTtsBin : "edge-tts";
+}
+
+/** Ném lỗi rõ khi cần đọc bản tin Research mà chưa cấu hình đường dẫn (thiếu biến môi trường). */
+export function requireBriefPaths(cfg) {
+  if (!cfg.briefDir || !cfg.briefSchemaPath) throw new Error(`Chưa cấu hình thư mục bản tin Research: đặt biến môi trường ${[...new Set(cfg.unresolved)].join(", ") || "RESEARCH_DIR"} hoặc sửa briefDir/briefSchemaPath trong config.`);
+  return { briefDir: cfg.briefDir, schemaPath: cfg.briefSchemaPath };
 }

@@ -54,7 +54,8 @@
     "Stepnohirsk"
    ],
    "lon": 35.27,
-   "lat": 47.6
+   "lat": 47.6,
+   "labelDir": "e"
   },
   {
    "id": "orikhiv",
@@ -63,7 +64,8 @@
     "Orikhiv"
    ],
    "lon": 35.78,
-   "lat": 47.57
+   "lat": 47.57,
+   "labelDir": "s"
   },
   {
    "id": "huliaipole",
@@ -90,7 +92,9 @@
     "Kramatorsk"
    ],
    "lon": 37.56,
-   "lat": 48.72
+   "lat": 48.72,
+   "labelDir": "w",
+   "leader": true
   },
   {
    "id": "kostiantynivka",
@@ -117,16 +121,9 @@
     "Pokrovsk"
    ],
    "lon": 37.18,
-   "lat": 48.28
-  },
-  {
-   "id": "cherkasy",
-   "label": "Cherkasy",
-   "names": [
-    "Cherkasy"
-   ],
-   "lon": 32.06,
-   "lat": 49.44
+   "lat": 48.28,
+   "labelDir": "e",
+   "leader": true
   },
   {
    "id": "benghazi",
@@ -144,7 +141,8 @@
     "Brussels"
    ],
    "lon": 4.35,
-   "lat": 50.85
+   "lat": 50.85,
+   "labelDir": "w"
   },
   {
    "id": "gulf-finland",
@@ -225,7 +223,8 @@
     "Kaliningrad"
    ],
    "lon": 20.51,
-   "lat": 54.71
+   "lat": 54.71,
+   "labelSize": 28
   },
   {
    "id": "hormuz",
@@ -282,7 +281,8 @@
     "Beijing"
    ],
    "lon": 116.4,
-   "lat": 39.9
+   "lat": 39.9,
+   "labelDir": "n"
   },
   {
    "id": "tianjin",

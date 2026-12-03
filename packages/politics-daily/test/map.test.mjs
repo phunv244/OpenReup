@@ -202,3 +202,128 @@ test("loadGeoVnm: đọc từ geoVnmDir của config, sha256 khớp SHA256SUMS; 
     await assert.rejects(loadGeoVnm(null), (e) => e.code === "E_GEO_PATH");
   } finally { await rm(d, { recursive: true, force: true }); }
 });
+
+// ───────── Designer addendum D8: bản đồ cắt giữa hai thanh, nhãn, tông màu, Biển Đông ─────────
+import { steadyLayer, MAP_INSET } from "../src/media/cards.mjs";
+import { SCS_GROUPS } from "../src/media/map.mjs";
+
+const mapOf = (title, elements, extra = {}) => { const { spec } = specFromSuggestion({ title_vi: title, elements }, gaz); return renderMapSvg({ ...spec, ...extra }, { geo }); };
+
+test("thanh credit 72 px, thanh tiêu đề 140 px, bản đồ cắt trong khoảng giữa", () => {
+  assert.equal(MAP_STYLE.creditBox.h, 72);
+  assert.equal(MAP_STYLE.creditBox.y + MAP_STYLE.creditBox.h, 1080);
+  const { svg } = mapOf("Kyiv", ["Kyiv: a"]);
+  assert.match(svg, /translate\(0 140\)" clip-path="url\(#mapclip\)"/);
+  assert.match(svg, /<clipPath id="mapclip"><rect x="0" y="0" width="1920" height="868"\/>/);
+  assert.match(svg, /<rect x="0" y="1008" width="1920" height="72"/);
+});
+
+test("tiêu đề > 56 ký tự hoặc sát nhãn BẢN ĐỒ MINH HỌA (< 64 px) bị từ chối, không cắt", () => {
+  const { spec } = specFromSuggestion({ title_vi: "Kyiv", elements: ["Kyiv: a"] }, gaz);
+  assert.throws(() => renderMapSvg({ ...spec, title: "a".repeat(57) }, { geo }), { code: "E_MAP_TITLE_LONG" });
+  assert.throws(() => renderMapSvg({ ...spec, title: "W".repeat(56) }, { geo }), { code: "E_MAP_TITLE_GAP" });
+  assert.doesNotThrow(() => renderMapSvg({ ...spec, title: "Biên giới Estonia–Nga và các nước Baltic" }, { geo }));
+});
+
+test("nhãn Bắc Kinh ở phía trên chấm, không bị tuyến nét đứt cắt", () => {
+  const { svg } = mapOf("Lộ trình chuyến thăm của ông Kim", ["Bình Nhưỡng → Bắc Kinh"]);
+  const dot = /<circle cx="([\d.]+)" cy="([\d.]+)"[^>]*r="11"/g;
+  const dots = [...svg.matchAll(dot)].map((m) => [+m[1], +m[2]]);
+  const t = /<text x="([\d.]+)" y="([\d.]+)"[^>]*>Bắc Kinh</.exec(svg);
+  assert.ok(t && dots.some(([x, y]) => Math.abs(x - +t[1]) < 160 && +t[2] < y - 10), "nhãn nằm trên chấm");
+});
+
+test("Kramatorsk: nhãn bên trái chấm, có đường dẫn", () => {
+  const { svg } = mapOf("Mặt trận", ["Donbas: Sloviansk, Kramatorsk, Kostiantynivka, Dobropillia, Pokrovsk"]);
+  const t = /<text x="([\d.]+)" y="([\d.]+)" text-anchor="(\w+)"[^>]*>Kramatorsk</.exec(svg);
+  assert.ok(t && t[3] === "end", "nhãn neo bên phải chữ = nằm phía trái chấm");
+  assert.ok((svg.match(/<line /g) ?? []).length >= 1);
+});
+
+test("hai điểm sát nhau (Tallinn/Viimsi, Hormuz/Musandam): nhãn không chồng nhau", () => {
+  for (const [title, el] of [["Estonia", "Tallinn, Viimsi"], ["Hormuz", "Eo Hormuz, Musandam"]]) {
+    const { spec } = specFromSuggestion({ title_vi: title, elements: [el] }, gaz);
+    const { svg, warnings } = renderMapSvg(spec, { geo });
+    assert.deepEqual(warnings.filter((w) => w.code === "label_overlap"), [], title);
+    const lab = spec.points.map((p) => new RegExp(`<text x="([\\d.]+)" y="([\\d.]+)" text-anchor="(\\w+)"[^>]*>${p.label}<`).exec(svg)).map((m) => ({ x: +m[1], y: +m[2], a: m[3] }));
+    assert.equal(lab.length, 2);
+    assert.ok(Math.abs(lab[0].x - lab[1].x) > 40 || Math.abs(lab[0].y - lab[1].y) > 45, `${title}: nhãn tách nhau`);
+  }
+});
+
+test("tông màu: nước trong tiêu đề khác nước chỉ có ở các mục; nước ngữ cảnh tô nhạt", () => {
+  const { spec } = specFromSuggestion({ title_vi: "Biên giới Estonia–Nga", elements: ["Narva: a", "Latvia", "Lithuania", "Ukraine"] }, gaz);
+  assert.equal(spec.tints.EST, 0); assert.equal(spec.tints.LVA, 1); assert.equal(spec.tints.LTU, 1);
+  const { svg } = renderMapSvg({ ...spec, bbox: [15, 44, 45, 62] }, { geo });
+  assert.ok(svg.includes(MAP_STYLE.tints[0].fill) && svg.includes(MAP_STYLE.tints[1].fill));
+  assert.ok(svg.includes(MAP_STYLE.context.fill), "Ukraine/Nga (ngữ cảnh) tô nhạt");
+});
+
+test("Biển Đông: vòng cam + nhãn Hoàng Sa/Trường Sa (Việt Nam); thiếu dữ liệu VNM thì ném lỗi", () => {
+  const sq = (w, s, e, n) => [[[w, s], [e, s], [e, n], [w, n], [w, s]]];
+  const vnmGeo = { features: [...geo.features, { iso: "VNM", name: "Vietnam", polygons: [sq(111.2, 16.4, 111.8, 16.8), sq(113.5, 9.5, 114.5, 10.2)] }] };
+  const { spec } = specFromSuggestion({ title_vi: "Biển Đông", elements: ["Kyiv: a"] }, gaz);
+  const scs = { ...spec, points: [], bbox: [105, 5, 120, 21] };
+  const ok = renderMapSvg(scs, { geo: vnmGeo });
+  assert.match(ok.svg, /Hoàng Sa \(Việt Nam\)</); assert.match(ok.svg, /Trường Sa \(Việt Nam\)</);
+  assert.equal((ok.svg.match(/<ellipse /g) ?? []).length, 2);
+  assert.ok(ok.svg.includes(MAP_STYLE.ring));
+  assert.throws(() => renderMapSvg(scs, { geo }), (e) => e.code === "E_GEO_VNM");
+  assert.throws(() => renderMapSvg(scs, { geo, vnmError: Object.assign(new Error("x"), { code: "E_GEO_PATH" }) }), (e) => e.code === "E_GEO_PATH");
+  assert.equal((renderMapSvg(scs, { geo, geoVnm: vnmGeo }).svg.match(/<ellipse /g) ?? []).length, 2, "geoVnm riêng đủ để vẽ vòng");
+  assert.ok(!renderMapSvg({ ...spec }, { geo: vnmGeo }).svg.includes("Hoàng Sa"), "bản đồ ngoài Biển Đông không có vòng");
+});
+
+test("cảnh bản đồ: lớp phủ chỉ có chip, thẻ nguồn, phụ đề y 880–987 và giờ cập nhật trong thanh credit; không khung credit/huy hiệu trùng", () => {
+  const o = { index: 3, region: "Ukraine", sources: ["AP", "NPR", "TASS"], time: "09:30", creditText: "Nền: Natural Earth (public domain)", label: "BẢN ĐỒ MINH HỌA", subtitle: "Phụ đề thử ở cảnh bản đồ", inset: MAP_INSET };
+  const r = steadyLayer(o);
+  assert.ok(!r.svg.includes("BẢN ĐỒ MINH HỌA") && !r.svg.includes("Natural Earth"), "không lặp huy hiệu/credit đã nướng trong PNG");
+  assert.match(r.svg, /Cập nhật 09:30/);
+  assert.match(r.svg, /text-anchor="end"[^>]*>Cập nhật 09:30/);
+  for (const b of r.boxes) assert.ok(b.y >= MAP_STYLE.topBar && b.y + b.h <= MAP_STYLE.creditBox.y, `hộp ${JSON.stringify(b)} chạm thanh`);
+  const sub = r.boxes.at(-1);
+  assert.ok(sub.y >= 880 && sub.y + sub.h <= 987 + 0.5, `phụ đề y ${sub.y}–${sub.y + sub.h}`);
+  const chipBottom = Math.max(...r.boxes.slice(0, -1).map((b) => b.y + b.h));
+  assert.ok(chipBottom <= MAP_STYLE.safe.y0, `chip/thẻ nguồn đáy ${chipBottom} phải ≤ ${MAP_STYLE.safe.y0}`);
+  assert.deepEqual(steadyLayer({ ...o, time: "9h" }).errors.map((e) => e.code), ["E_TIME"]);
+});
+
+test("mọi điểm và nhãn nằm trong vùng an toàn y 240–870, không nằm dưới hộp phủ (chip/phụ đề)", () => {
+  for (const els of [["Kyiv: a", "Kharkiv: b", "Zaporizhzhia: c"], ["Kramatorsk: a", "Pokrovsk: b", "Huliaipole: c", "Orikhiv: d", "Stepnohirsk: e", "Zaporizhzhia: f"], ["Tallinn: a", "Viimsi: b", "Narva: c", "Kaliningrad: d"]]) {
+    const { spec } = specFromSuggestion({ title_vi: "Thử vùng an toàn", elements: els }, gaz);
+    const { svg } = renderMapSvg(spec, { geo });
+    const ys = [...svg.matchAll(/<circle cx="[\d.]+" cy="([\d.]+)" r="11"/g)].map((m) => +m[1] + MAP_STYLE.topBar);
+    assert.equal(ys.length, spec.points.length);
+    assert.ok(ys.length >= 2 && ys.every((y) => y - 11 >= MAP_STYLE.safe.y0 && y + 11 <= MAP_STYLE.safe.y1), `chấm ${ys}`);
+    for (const m of svg.matchAll(/<text x="[\d.]+" y="([\d.]+)" text-anchor="\w+" font-size="(\d+)" font-weight="700" fill="#ffffff"/g)) {
+      const base = +m[1] + MAP_STYLE.topBar, size = +m[2];
+      assert.ok(base - size >= MAP_STYLE.safe.y0 - 2 && base + size * 0.3 <= MAP_STYLE.safe.y1 + 2, `nhãn đáy ${base}`);
+    }
+  }
+});
+
+test("loadGeoVnm: thiếu thư mục/SHA256SUMS → E_GEO_PATH; chấp nhận dòng 'sha *tên'", async () => {
+  const { loadGeoVnm } = await import("../src/media/map.mjs");
+  await assert.rejects(loadGeoVnm("/nonexistent-geo-vnm"), (e) => e.code === "E_GEO_PATH");
+  await assert.rejects(loadGeoVnm(null), (e) => e.code === "E_GEO_PATH");
+  const { writeFile } = await import("node:fs/promises");
+  const { createHash } = await import("node:crypto");
+  const d = await mkdtemp(path.join(os.tmpdir(), "geo-"));
+  try {
+    const body = JSON.stringify({ type: "FeatureCollection", features: [{ type: "Feature", properties: { ADM0_A3: "VNM", NAME: "Vietnam" }, geometry: { type: "Polygon", coordinates: [[[0, 0], [1, 0], [1, 1], [0, 0]]] } }] });
+    await writeFile(path.join(d, "ne_10m_admin_0_countries_vnm.geojson"), body);
+    await assert.rejects(loadGeoVnm(d), (e) => e.code === "E_GEO_PATH", "thiếu SHA256SUMS.txt");
+    await writeFile(path.join(d, "SHA256SUMS.txt"), `${createHash("sha256").update(body).digest("hex")} *ne_10m_admin_0_countries_vnm.geojson\n`);
+    assert.equal((await loadGeoVnm(d)).features[0].iso, "VNM");
+  } finally { await rm(d, { recursive: true, force: true }); }
+});
+
+test("renderMap: bản đồ Biển Đông mà geoVnmDir hỏng → ném lỗi (không chỉ cảnh báo); bản đồ ngoài Biển Đông vẫn vẽ", { skip: !hasFfmpeg }, async () => {
+  const out = await mkdtemp(path.join(os.tmpdir(), "map-"));
+  try {
+    const scsGaz = { ...gaz, places: [...gaz.places, { id: "tp1", label: "Cam Ranh", names: ["Cam Ranh"], lon: 109.2, lat: 11.9 }, { id: "tp2", label: "Pagasa", names: ["Pagasa"], lon: 114.3, lat: 11.0 }] };
+    await assert.rejects(renderMap({ title_vi: "Biển Đông", elements: ["Cam Ranh: a", "Pagasa: b"] }, "scs", out, { geo, gazetteer: scsGaz, geoVnmDir: "/nonexistent-geo-vnm" }), (e) => e.code === "E_GEO_PATH");
+    const r = await renderMap({ title_vi: "Kyiv", elements: ["Kyiv: a", "Kharkiv: b"] }, "t1", out, { geo, gazetteer: gaz, geoVnmDir: "/nonexistent-geo-vnm" });
+    assert.ok((await stat(r.svg)).size > 0);
+  } finally { await rm(out, { recursive: true, force: true }); }
+});

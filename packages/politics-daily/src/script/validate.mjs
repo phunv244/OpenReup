@@ -1,0 +1,214 @@
+/**
+ * Bộ kiểm kịch bản v2. Trả { errors, warnings }, mỗi mục { code, at, message }.
+ * - `errors` chặn dựng. Các luật về thời lượng (cảnh 5–8 s, tổng thời lượng) chỉ là lỗi khi có thời lượng TTS thật
+ *   (`opts.actualDurations = true`); còn dùng số ước tính thì chỉ là cảnh báo vì sai số ước tính lớn.
+ * - Kiểm tham chiếu với brief khi truyền `opts.brief` (topics đã map bởi adapter).
+ */
+import {
+  FORMATS, MAX_SCENES_PER_VISUAL, MOTIONS, NGRAM, OVERLAY_TYPES, SCENE_MAX_S, SCENE_MIN_S, SCRIPT_SCHEMA, SECTIONS,
+  SOURCED_SECTIONS, TOPIC_SECTION_ORDER, buildSourcesLine, segmentSeconds,
+} from "./format.mjs";
+import { validateChunks } from "./subtitle.mjs";
+
+// ---------- trùng chuỗi N từ ----------
+const tokenize = (text) => String(text).normalize("NFC").toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter(Boolean);
+
+/** Tập các chuỗi n từ liên tiếp (đã chuẩn hóa chữ thường, bỏ dấu câu) của nhiều văn bản. */
+export function ngramSet(texts, n = NGRAM) {
+  const set = new Set();
+  for (const t of texts) { const w = tokenize(t); for (let i = 0; i + n <= w.length; i++) set.add(w.slice(i, i + n).join(" ")); }
+  return set;
+}
+
+/** Các chuỗi n từ của `text` trùng với `corpusSet`. Dùng ngramSet(corpus) tính trước cho nhiều câu. */
+export function findCopied(text, corpusSet, n = NGRAM) {
+  const w = tokenize(text);
+  const hits = [];
+  for (let i = 0; i + n <= w.length; i++) { const g = w.slice(i, i + n).join(" "); if (corpusSet.has(g)) hits.push(g); }
+  return hits;
+}
+
+/** Văn bản nguồn để so trùng: tiêu đề mọi nguồn trong brief (+ văn bản thô nếu có). */
+export const briefCorpus = (brief, extra = []) => [...brief.topics.flatMap((t) => t.sources.map((s) => s.title)), ...extra];
+
+// ---------- cảnh ----------
+/**
+ * Gom các câu liền nhau cùng tin + cùng hình thành cảnh. Trả [{ topic_id, ref, segIds, start, end, dur }].
+ * @param {import("./format.mjs").Segment[]} segments
+ */
+export function buildScenes(segments) {
+  const scenes = [];
+  let t = 0;
+  for (const s of segments) {
+    const d = segmentSeconds(s);
+    const last = scenes.at(-1);
+    const same = last && last.topic_id === s.topic_id && last.ref === s.visual?.ref && (s.topic_id !== null || last.section === s.section);
+    if (same) {
+      last.segIds.push(s.id); last.end = t + d; last.dur = last.end - last.start;
+    } else scenes.push({ topic_id: s.topic_id, section: s.section, ref: s.visual?.ref, segIds: [s.id], start: t, end: t + d, dur: d });
+    t += d;
+  }
+  return scenes;
+}
+
+export const totalSeconds = (segments) => segments.reduce((a, s) => a + segmentSeconds(s), 0);
+
+const partyKey = (name) => String(name).replace(/\(.*?\)/g, "").normalize("NFC").toLowerCase().trim();
+const samePartyName = (a, b) => { const x = partyKey(a), y = partyKey(b); return !!x && !!y && (x.includes(y) || y.includes(x)); };
+const URL_RE = /https?:\/\/|www\.|\b[a-z0-9-]+\.(?:com|org|net|vn|gov|wikimedia)\b/i;
+const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+
+/**
+ * @param {any} script  script.json v2
+ * @param {{ brief?: { topics: any[] }, corpus?: string[], actualDurations?: boolean, format?: "long"|"short", partial?: boolean }} [opts]
+ *   `partial`: kịch bản của một tin (chưa có intro/headlines/outro, chưa kiểm tổng thời lượng).
+ */
+export function validateScript(script, opts = {}) {
+  const errors = [], warnings = [];
+  const err = (code, at, message) => errors.push({ code, at, message });
+  const warn = (code, at, message) => warnings.push({ code, at, message });
+  const timing = (code, at, message) => (opts.actualDurations ? err : warn)(code, at, message);
+
+  if (!isObj(script)) { err("shape", "$", "script phải là object"); return { errors, warnings }; }
+  if (script.schema !== SCRIPT_SCHEMA) err("schema", "$.schema", `phải là "${SCRIPT_SCHEMA}"`);
+  const format = opts.format ?? script.format;
+  const fmt = FORMATS[format];
+  if (!fmt) { err("format", "$.format", `phải là ${Object.keys(FORMATS).join("|")}`); return { errors, warnings }; }
+  if (!["llm", "template", "mixed"].includes(script.script_mode)) err("script_mode", "$.script_mode", 'phải là "llm", "template" hoặc "mixed"');
+  if (script.script_mode !== "llm" && !String(script.script_mode_reason ?? "").trim()) err("script_mode", "$.script_mode_reason", "dùng template/mixed thì phải ghi lý do");
+  if (!Array.isArray(script.topics) || !Array.isArray(script.segments) || !Array.isArray(script.visuals)) { err("shape", "$", "thiếu topics[]/segments[]/visuals[]"); return { errors, warnings }; }
+
+  const briefTopics = new Map((opts.brief?.topics ?? []).map((t) => [t.id, t]));
+  const topicIds = new Set(script.topics.map((t) => t.id));
+  script.topics.forEach((t, i) => {
+    const at = `$.topics[${i}]`;
+    if (!["llm", "template"].includes(t.script_mode)) err("script_mode", `${at}.script_mode`, 'phải là "llm" hoặc "template"');
+    if (t.script_mode === "template" && !String(t.reason ?? "").trim()) err("script_mode", `${at}.reason`, "tin dùng template phải ghi lý do");
+    const bt = briefTopics.get(t.id);
+    if (opts.brief && !bt) err("topic_ref", at, `tin "${t.id}" không có trong brief`);
+    if (!String(t.card?.title ?? "").trim()) err("card", `${at}.card.title`, "thiếu tiêu đề thẻ");
+    const line = String(t.card?.sources_line ?? "");
+    if (!/ · cập nhật \d{2}:\d{2} \d{2}\/\d{2} \(giờ VN\)$/.test(line)) err("card", `${at}.card.sources_line`, 'phải có dạng "<đầu báo> · … · cập nhật HH:mm dd/MM (giờ VN)"');
+    else if (bt && line !== buildSourcesLine(bt)) err("card", `${at}.card.sources_line`, `không khớp updated_at/nguồn của brief (cần "${buildSourcesLine(bt)}")`);
+  });
+
+  // hình
+  const visuals = new Map();
+  script.visuals.forEach((v, i) => {
+    const at = `$.visuals[${i}]`;
+    if (visuals.has(v.id)) err("visual", `${at}.id`, `trùng id "${v.id}"`);
+    visuals.set(v.id, v);
+    if (!["image", "video", "graphic"].includes(v.kind)) err("visual", `${at}.kind`, "phải là image|video|graphic");
+    const credit = String(v.credit_text ?? "");
+    if (!credit.trim()) err("credit", `${at}.credit_text`, "thiếu ghi công");
+    else {
+      if (URL_RE.test(credit)) err("credit", `${at}.credit_text`, "ghi công không được chứa URL (URL để trong credits.json)");
+      if (v.kind !== "graphic" && !credit.includes(String(v.author ?? "\0"))) err("credit", `${at}.credit_text`, `thiếu tên tác giả "${v.author}"`);
+      if (v.kind !== "graphic" && !credit.includes(String(v.license ?? "\0"))) err("credit", `${at}.credit_text`, `thiếu giấy phép "${v.license}"`);
+      if (v.illustration && !credit.includes("Ảnh minh họa")) err("credit", `${at}.credit_text`, 'hình minh họa phải ghi "Ảnh minh họa"');
+    }
+    if (v.kind !== "graphic" && !String(v.source_page ?? "").trim()) err("credit", `${at}.source_page`, "thiếu source_page (để ghi vào credits.json)");
+  });
+
+  // câu
+  const ids = new Set();
+  const corpus = opts.corpus ? ngramSet(opts.corpus) : null;
+  script.segments.forEach((s, i) => {
+    const at = `$.segments[${i}]${s?.id ? `(${s.id})` : ""}`;
+    if (!isObj(s)) return err("shape", at, "phải là object");
+    if (!s.id || ids.has(s.id)) err("segment", `${at}.id`, "thiếu hoặc trùng id");
+    ids.add(s.id);
+    if (!SECTIONS.includes(s.section)) err("section", `${at}.section`, `phải thuộc ${SECTIONS.join("|")}`);
+    if (!String(s.text ?? "").trim()) err("segment", `${at}.text`, "câu rỗng");
+    const perTopic = !["intro", "headlines", "outro"].includes(s.section);
+    if (perTopic && !topicIds.has(s.topic_id)) err("topic_ref", `${at}.topic_id`, `tin "${s.topic_id}" không có trong topics[]`);
+    if (!perTopic && s.topic_id !== null) err("topic_ref", `${at}.topic_id`, "intro/headlines/outro có topic_id = null");
+
+    // mỗi câu đúng 1 hình, hình phải tồn tại
+    if (!isObj(s.visual) || typeof s.visual.ref !== "string") err("visual_ref", `${at}.visual.ref`, "mỗi câu phải có đúng 1 visual.ref (chuỗi)");
+    else {
+      if (!visuals.has(s.visual.ref)) err("visual_ref", `${at}.visual.ref`, `hình "${s.visual.ref}" không có trong visuals[]`);
+      if (!MOTIONS.includes(s.visual.motion)) err("motion", `${at}.visual.motion`, `phải thuộc ${MOTIONS.join("|")}`);
+      const f = s.visual.focus;
+      if (f !== undefined && !(Array.isArray(f) && f.length === 2 && f.every((x) => typeof x === "number" && x >= 0 && x <= 1))) err("motion", `${at}.visual.focus`, "focus phải là [x,y] trong 0..1");
+      if (s.visual.alt !== undefined && !(Array.isArray(s.visual.alt) && s.visual.alt.every((r) => visuals.has(r)))) err("visual_ref", `${at}.visual.alt`, "alt chứa hình không tồn tại");
+    }
+    // lớp chữ
+    if (!isObj(s.overlay) || !OVERLAY_TYPES.includes(s.overlay.type)) err("overlay", `${at}.overlay.type`, `phải thuộc ${OVERLAY_TYPES.join("|")}`);
+    else if (s.overlay.lines !== undefined && !(Array.isArray(s.overlay.lines) && s.overlay.lines.every((l) => typeof l === "string" && l.trim()))) err("overlay", `${at}.overlay.lines`, "lines phải là mảng chuỗi không rỗng");
+    if (s.section === "parties" && !String(s.overlay?.party ?? "").trim()) err("parties", `${at}.overlay.party`, "câu thuộc parties phải có overlay.party");
+    // nguồn
+    const bt = briefTopics.get(s.topic_id);
+    if (!Array.isArray(s.source_ids)) err("sources", `${at}.source_ids`, "phải là mảng");
+    else {
+      if (SOURCED_SECTIONS.includes(s.section) && s.source_ids.length === 0) err("sources", `${at}.source_ids`, `phần "${s.section}" phải có ít nhất 1 nguồn`);
+      if (bt) { const have = new Set(bt.sources.map((x) => x.id)); s.source_ids.filter((x) => !have.has(x)).forEach((x) => err("sources", `${at}.source_ids`, `nguồn "${x}" không có trong tin ${bt.id}`)); }
+    }
+    // phụ đề
+    if (typeof s.text === "string") validateChunks(s.text, s.subtitle_chunks, { maxChars: fmt.subtitleMaxChars, maxLines: fmt.subtitleMaxLines }).forEach((m) => err("subtitle", `${at}.subtitle_chunks`, m));
+    // trùng chuỗi 8 từ với nguồn (trừ trích dẫn được đánh dấu)
+    if (corpus && !s.quote && typeof s.text === "string") { const hits = findCopied(s.text, corpus); if (hits.length) err("dup8", `${at}.text`, `trùng chuỗi ${NGRAM} từ với tiêu đề nguồn: "${hits[0]}"`); }
+  });
+
+  // thứ tự phần + parties
+  checkOrder(script.segments, format, err, !!opts.partial);
+  for (const [tid, bt] of briefTopics) {
+    if (!topicIds.has(tid)) continue;
+    const spoken = script.segments.filter((s) => s.topic_id === tid && s.section === "parties").map((s) => s.overlay?.party ?? "");
+    if (format === "long" && bt.parties.length >= 2) bt.parties.filter((p) => !spoken.some((x) => samePartyName(x, p.name))).forEach((p) => err("parties", `topic:${tid}`, `thiếu bên "${p.name}" trong phần parties`));
+  }
+
+  // cảnh: nhịp 5–8 s, mỗi hình tối đa 2 cảnh/tin
+  const scenes = buildScenes(script.segments);
+  const seenTopicScene = new Map();
+  scenes.forEach((sc, i) => {
+    const prev = scenes[i - 1];
+    if (sc.dur > SCENE_MAX_S + 0.05) timing("scene_long", `scene@${sc.segIds[0]}`, `cảnh ${sc.dur.toFixed(1)} s > ${SCENE_MAX_S} s: tách ở ranh giới subtitle_chunks và dùng visual.alt`);
+    if (sc.dur < SCENE_MIN_S - 0.05 && prev && prev.topic_id === sc.topic_id && sc.topic_id !== null) {
+      // Chỉ là lỗi khi thật sự gộp được vào cảnh trước mà không vượt 8 s; nếu không thì chỉ cảnh báo.
+      if (prev.dur + sc.dur <= SCENE_MAX_S) timing("scene_short", `scene@${sc.segIds[0]}`, `cảnh ${sc.dur.toFixed(1)} s < ${SCENE_MIN_S} s: giữ hình của câu trước (gộp được: ${(prev.dur + sc.dur).toFixed(1)} s)`);
+      else warn("scene_short", `scene@${sc.segIds[0]}`, `cảnh ${sc.dur.toFixed(1)} s < ${SCENE_MIN_S} s nhưng gộp với cảnh trước sẽ vượt ${SCENE_MAX_S} s`);
+    }
+    const v = visuals.get(sc.ref);
+    if (sc.topic_id !== null && v && v.kind !== "graphic") {
+      const k = `${sc.topic_id}|${sc.ref}`;
+      const n = (seenTopicScene.get(k) ?? 0) + 1;
+      seenTopicScene.set(k, n);
+      if (n === MAX_SCENES_PER_VISUAL + 1) err("visual_reuse", `scene@${sc.segIds[0]}`, `hình "${sc.ref}" dùng quá ${MAX_SCENES_PER_VISUAL} cảnh trong tin ${sc.topic_id}`);
+    }
+  });
+
+  // tổng thời lượng theo format
+  const total = totalSeconds(script.segments);
+  if (!opts.partial && (total < fmt.minSec || total > fmt.maxSec)) timing("duration", "$", `tổng ${total.toFixed(0)} s ngoài khoảng ${fmt.minSec}–${fmt.maxSec} s của format ${format}`);
+
+  return { errors, warnings };
+}
+
+function checkOrder(segments, format, err, partial) {
+  const order = (s) => TOPIC_SECTION_ORDER.indexOf(s);
+  const seq = segments.map((s) => s.section);
+  const first = seq.findIndex((x) => x !== "intro" && x !== "headlines");
+  if (seq.includes("intro") && seq.indexOf("intro") !== 0) err("order", "$.segments", "intro phải đứng đầu");
+  if (format === "long" && !partial && !seq.includes("headlines")) err("order", "$.segments", "bản long phải có phần headlines liệt kê các tin");
+  if (seq.includes("outro") && seq.lastIndexOf("outro") !== seq.length - 1) err("order", "$.segments", "outro phải đứng cuối");
+  if (seq.slice(0, first).some((x) => x === "outro") || seq.some((x, i) => (x === "intro" || x === "headlines") && i > first && first >= 0)) err("order", "$.segments", "intro/headlines phải đứng trước các tin");
+  let cur = null, last = -1;
+  for (const s of segments) {
+    if (s.topic_id === null) continue;
+    if (s.topic_id !== cur) { cur = s.topic_id; last = -1; if (s.section !== "title") err("order", `${s.id}`, `tin ${cur} phải mở đầu bằng title`); }
+    const o = order(s.section);
+    if (o < 0) { err("order", s.id, `phần "${s.section}" không thuộc một tin`); continue; }
+    if (o < last) err("order", s.id, `phần "${s.section}" sai thứ tự (title → body → background → parties → analysis → watch_next)`);
+    last = Math.max(last, o);
+    if (format === "short" && !["title", "body"].includes(s.section)) err("order", s.id, "bản short chỉ gồm title và body");
+  }
+  if (format === "short") {
+    const perTopic = new Map();
+    for (const s of segments) if (s.section === "body") perTopic.set(s.topic_id, (perTopic.get(s.topic_id) ?? 0) + 1);
+    for (const [t, n] of perTopic) if (n > 2) err("order", `topic:${t}`, "bản short mỗi tin chỉ 1–2 câu body");
+  }
+  const reopened = new Set();
+  let prev = null;
+  for (const s of segments) { if (s.topic_id !== null && s.topic_id !== prev) { if (reopened.has(s.topic_id)) err("order", s.id, `tin ${s.topic_id} xuất hiện rời rạc`); reopened.add(s.topic_id); } if (s.topic_id !== null) prev = s.topic_id; }
+}

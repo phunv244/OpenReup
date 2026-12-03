@@ -544,3 +544,12 @@ test("applyWordBudget: câu rào đón 'trái ngược/mâu thuẫn/khác nhau g
   const r = applyWordBudget(items, 0);
   assert.deepEqual(r.items.map((x) => x.unit), ["u0", "u1", "u2", "u3", "u4", "u5"]);
 });
+
+test("assignVisuals: không đổi hình giữa câu khi còn cách cắt ở ranh giới câu", () => {
+  const mk = (text) => ({ section: "body", topic_id: "t", text, source_ids: [], overlay: { type: "none" } });
+  // 3 câu, mỗi câu 2 đoạn ≈ 3,6 s; cắt cảnh sau đoạn 1 của câu (giữa câu) làm cảnh 3,6 s, bị phạt; cắt ở hết câu cho cảnh 7,2 s hợp khung
+  const items = ["Một đoạn đầu của câu thứ nhất gồm khá nhiều chữ,", "một đoạn sau của câu thứ nhất cũng gồm khá nhiều chữ.", "Một đoạn đầu của câu thứ hai gồm khá nhiều chữ,", "một đoạn sau của câu thứ hai cũng gồm khá nhiều chữ.", "Một đoạn đầu của câu thứ ba gồm khá nhiều chữ,", "một đoạn sau của câu thứ ba cũng gồm khá nhiều chữ."].map(mk);
+  const durations = items.map(() => 3.6);
+  const { items: out } = assignVisuals(items, [], { durations });
+  out.forEach((x, i) => { if (i && !/[.!?…]$/.test(out[i - 1].text)) assert.equal(x.visual.ref, out[i - 1].visual.ref, `đổi hình giữa câu tại ${i}`); });
+});

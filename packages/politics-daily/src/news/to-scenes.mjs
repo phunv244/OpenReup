@@ -9,6 +9,10 @@ import { MAX_SCENES_PER_VISUAL, graphicVisual } from "../script/format.mjs";
 
 /** Khoảng lặng cuối cảnh tối đa (s); cảnh có lời ngắn hơn (5 − PAD_MAX_SEC) s thì gộp vào cảnh liền kề cùng phần. */
 export const PAD_MAX_SEC = 2.5;
+/** Phạt khi đổi cảnh giữa một câu (≈ 2 s lệch khỏi khung cảnh); nhỏ hơn mọi vi phạm khung 5–8 s nên không làm cảnh vượt 8 s. */
+const MID_SENTENCE_CUT = 6;
+/** Đoạn có chữ mà không kết bằng dấu kết câu (. ! ? …): cắt cảnh ngay sau nó là cắt giữa câu. */
+const midSentence = (text) => typeof text === "string" && text.trim() !== "" && !/[.!?…]["”')\]]?$/.test(text.trim());
 
 const KIND_TYPE = { image: "image", video: "video", graphic: "card", map: "map" };
 /** Mục kịch bản có thẻ riêng; mục còn lại dùng thẻ đồ họa thay hình. */
@@ -69,7 +73,8 @@ export function rebalanceBlock(segs, { minSec = PACING.minSec, maxSec = PACING.m
     for (let j = i; j >= 1; j--) {
       sum += segs[j - 1].duration;
       if (sum > maxSec * 2 && j < i) break;
-      const c = dp[j - 1] + (sum < minSec ? (minSec - sum) * 1 : sum > maxSec ? 1000 + (sum - maxSec) * 10 : 0) + 0.01;
+      // đổi cảnh/hình ngay sau đoạn chưa kết câu (giữa câu) bị phạt nhẹ: chỉ cắt khi cần để đủ khung 5–8 s
+      const c = dp[j - 1] + (sum < minSec ? (minSec - sum) * 1 : sum > maxSec ? 1000 + (sum - maxSec) * 10 : 0) + 0.01 + (j > 1 && midSentence(segs[j - 2].text) ? MID_SENTENCE_CUT : 0);
       if (c < dp[i]) { dp[i] = c; cut[i] = j - 1; }
     }
   }

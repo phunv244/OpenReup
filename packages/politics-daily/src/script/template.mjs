@@ -6,6 +6,8 @@ import { MAX_SCENES_PER_VISUAL, SCENE_MAX_S, SCENE_MIN_S, estimateSeconds, graph
 import { splitClauses, splitSentences } from "./subtitle.mjs";
 import { scanCopied, quotesOf } from "./validate.mjs";
 
+/** Phạt (đơn vị như `cost`) khi đổi hình giữa một câu; ≈ 2 s lệch khỏi khung cảnh 5–8 s. */
+export const MID_SENTENCE_CUT = 20;
 const MOTION_CYCLE = ["zoom_in", "pan_l", "zoom_out", "pan_r"];
 const STOP = new Set(["của", "và", "các", "những", "một", "trong", "với", "cho", "được", "bị", "tại", "từ", "này", "đó", "khi", "đã", "sẽ", "như", "cũng", "nhiều", "hình", "ảnh", "cảnh"]);
 const toks = (s) => new Set(String(s).normalize("NFC").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length >= 3 && !STOP.has(w)));
@@ -113,6 +115,9 @@ export const outroItems = (format) => splitSentences(format === "long"
 
 const uniq = (a) => [...new Set(a)];
 
+const SENTENCE_STOP = /[.!?…]["”')\]]?$/;
+/** Câu kết bằng dấu chấm câu (không tính dấu phẩy/chấm phẩy). */
+export const endsSentence = (t) => SENTENCE_STOP.test(String(t).trim());
 const UNVERIFIED = /chưa (?:được )?(?:kiểm chứng|xác nhận|có (?:bên thứ ba )?xác nhận)/iu;
 
 /**
@@ -172,7 +177,8 @@ export function assignVisuals(items, visuals, { graphicId = "g-topic", durations
     for (let j = i; j >= 1; j--) {
       sum += d[j - 1];
       if (sum > SCENE_MAX_S * 2 && j < i) break;
-      const c = dp[j - 1] + cost(sum) + 0.01;
+      // cắt hình ngay sau một đoạn chưa kết câu (đổi hình giữa câu) bị phạt; chỉ chấp nhận khi cảnh quá dài
+      const c = dp[j - 1] + cost(sum) + 0.01 + (j > 1 && !endsSentence(items[j - 2].text) ? MID_SENTENCE_CUT : 0);
       if (c < dp[i]) { dp[i] = c; cut[i] = j - 1; }
     }
   }

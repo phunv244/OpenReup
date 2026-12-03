@@ -1,0 +1,148 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "file:///var/www/html/Research/04-library/politics-daily-brief.schema.json",
+  "title": "Bản tin chính trị thế giới hằng ngày (Research → OpenReup)",
+  "description": "Mỗi file là một bản tin trong ngày gồm 5–7 chủ đề nóng. Mỗi dữ kiện đều dẫn về source_ids trong mảng sources của chủ đề đó. Văn bản tiếng Việt, do team viết lại, không chép nguyên văn bài báo.",
+  "type": "object",
+  "required": ["schema_version", "date", "timezone", "language", "generated_at", "data_cutoff", "verification", "topics"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "const": "1.0" },
+    "date": { "type": "string", "format": "date", "description": "Ngày của bản tin (YYYY-MM-DD) theo giờ Việt Nam" },
+    "timezone": { "const": "Asia/Ho_Chi_Minh" },
+    "language": { "const": "vi" },
+    "generated_at": { "type": "string", "format": "date-time" },
+    "data_cutoff": { "type": "string", "format": "date-time", "description": "Tin đăng sau thời điểm này chưa được đưa vào" },
+    "edition_note": { "type": "string" },
+    "verification": {
+      "type": "object",
+      "required": ["status"],
+      "additionalProperties": false,
+      "properties": {
+        "status": { "enum": ["draft", "fact_checked", "approved"], "description": "draft = Research Lead viết; fact_checked = Data Analyst đã kiểm chéo; approved = Research Lead nghiệm thu. OpenReup chỉ nên dựng video từ bản approved." },
+        "written_by": { "type": "string" },
+        "checked_by": { "type": "string" },
+        "checked_at": { "type": "string", "format": "date-time" },
+        "approved_at": { "type": "string", "format": "date-time" },
+        "notes": { "type": "string" }
+      }
+    },
+    "hotness_method": { "type": "string", "description": "Cách tính điểm độ nóng dùng trong bản tin" },
+    "topics": {
+      "type": "array",
+      "minItems": 5,
+      "maxItems": 7,
+      "items": { "$ref": "#/$defs/topic" }
+    },
+    "disclaimer": { "type": "string" }
+  },
+  "$defs": {
+    "topic": {
+      "type": "object",
+      "required": ["id", "rank", "title", "region", "summary", "background", "parties", "facts", "significance", "watch_next", "hotness", "visual_keywords", "sources", "updated_at"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+        "rank": { "type": "integer", "minimum": 1, "maximum": 7 },
+        "title": { "type": "string", "maxLength": 120, "description": "Tiêu đề trung lập" },
+        "short_title": { "type": "string", "maxLength": 60, "description": "Tiêu đề ngắn cho chữ trên màn hình" },
+        "region": { "type": "string" },
+        "tracked_theme": { "type": "string", "description": "Chủ đề theo dõi thường trực, ví dụ russia-ukraine, middle-east, us-china" },
+        "summary": { "type": "string", "description": "Tóm tắt 2–3 câu" },
+        "background": { "type": "string" },
+        "parties": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["name", "position", "source_ids"],
+            "additionalProperties": false,
+            "properties": {
+              "name": { "type": "string" },
+              "position": { "type": "string", "description": "Lập trường / tuyên bố, ghi rõ là của bên đó" },
+              "source_ids": { "$ref": "#/$defs/sourceIds" }
+            }
+          }
+        },
+        "facts": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["text", "status", "source_ids"],
+            "additionalProperties": false,
+            "properties": {
+              "text": { "type": "string" },
+              "status": { "enum": ["confirmed", "claimed", "disputed"], "description": "confirmed = ≥2 nguồn độc lập; claimed = tuyên bố của một bên; disputed = các nguồn mâu thuẫn" },
+              "attributed_to": { "type": "string", "description": "Bắt buộc khi status = claimed" },
+              "figures": { "type": "string", "description": "Con số / khoảng số liệu và ai đưa ra" },
+              "as_of": { "type": "string", "format": "date-time" },
+              "source_ids": { "$ref": "#/$defs/sourceIds" }
+            },
+            "if": { "properties": { "status": { "const": "claimed" } } },
+            "then": { "required": ["attributed_to"] }
+          }
+        },
+        "significance": { "type": "string" },
+        "watch_next": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+        "hotness": {
+          "type": "object",
+          "required": ["score", "distinct_outlets", "items_last_12h", "items_prev_24h", "impact"],
+          "additionalProperties": false,
+          "properties": {
+            "score": { "type": "number", "minimum": 0, "maximum": 100 },
+            "distinct_outlets": { "type": "integer", "minimum": 0 },
+            "items_last_12h": { "type": "integer", "minimum": 0 },
+            "items_prev_24h": { "type": "integer", "minimum": 0 },
+            "impact": { "type": "integer", "minimum": 1, "maximum": 5, "description": "Tầm ảnh hưởng toàn cầu, chấm theo thang trong SKILL.md" }
+          }
+        },
+        "visual_keywords": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 5,
+          "items": { "type": "string", "pattern": "^[A-Za-z0-9 .,'()-]+$" },
+          "description": "3–5 từ khóa tiếng Anh để tìm hình trong các nguồn visual_sources của politics-sources.json"
+        },
+        "visual_credits": {
+          "type": "array",
+          "description": "Do bên dựng video điền khi đã chọn hình",
+          "items": {
+            "type": "object",
+            "required": ["source_id", "file_url", "license", "attribution"],
+            "additionalProperties": false,
+            "properties": {
+              "source_id": { "type": "string" },
+              "file_url": { "type": "string", "format": "uri" },
+              "license": { "type": "string" },
+              "attribution": { "type": "string" },
+              "is_illustration": { "type": "boolean" }
+            }
+          }
+        },
+        "sources": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "type": "object",
+            "required": ["id", "outlet", "tier", "title", "url", "published_at", "accessed_at"],
+            "additionalProperties": false,
+            "properties": {
+              "id": { "type": "string" },
+              "outlet": { "type": "string" },
+              "tier": { "type": "integer", "minimum": 1, "maximum": 4 },
+              "title": { "type": "string", "description": "Tiêu đề gốc của bài" },
+              "url": { "type": "string", "format": "uri" },
+              "published_at": { "type": ["string", "null"], "format": "date-time" },
+              "accessed_at": { "type": "string", "format": "date-time" },
+              "language": { "type": "string" },
+              "access_note": { "type": "string", "description": "Ví dụ: chỉ đọc được tiêu đề qua Google News" }
+            }
+          }
+        },
+        "updated_at": { "type": "string", "format": "date-time" }
+      }
+    },
+    "sourceIds": { "type": "array", "minItems": 1, "items": { "type": "string" } }
+  }
+}

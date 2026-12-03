@@ -1,0 +1,215 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+import { loadApprovedBrief } from "../src/adapter/research-brief.mjs";
+import { buildCreditText, buildSourcesLine, formatUpdatedVN, graphicVisual, toScriptVisual } from "../src/script/format.mjs";
+import { buildScript } from "../src/script/build.mjs";
+import { splitSentences, splitSubtitle, validateChunks, wrapLines } from "../src/script/subtitle.mjs";
+import { findCopied, ngramSet, validateScript } from "../src/script/validate.mjs";
+
+const FX = new URL("./fixtures/", import.meta.url).pathname;
+const brief = await loadApprovedBrief({ file: `${FX}brief-approved.json`, schemaPath: `${FX}brief.schema.json` });
+const visualsFx = JSON.parse(await readFile(`${FX}visuals-ukraine.fixture.json`, "utf8"));
+const T = brief.topics[0];
+
+// ---- subtitle ----
+test("subtitle: cắt theo câu rồi mệnh đề, không vắt câu, vừa khung 42/28 ký tự", () => {
+  const text = "Mặt tiền Đại sứ quán Đức ở trung tâm Kyiv bị hư hại, không ai bị thương. Số người chết tăng dần theo giờ.";
+  for (const maxChars of [42, 28]) {
+    const chunks = splitSubtitle(text, { maxChars });
+    assert.deepEqual(validateChunks(text, chunks, { maxChars }), []);
+    for (const c of chunks) { assert.equal(splitSentences(c).length, 1); assert.ok(wrapLines(c, maxChars).length <= 2); }
+  }
+  assert.equal(splitSubtitle(text, { maxChars: 42 }).length, 2);
+  assert.deepEqual(splitSubtitle(text, { maxChars: 28 }), ["Mặt tiền Đại sứ quán Đức ở trung tâm Kyiv bị hư hại,", "không ai bị thương.", "Số người chết tăng dần theo giờ."]);
+});
+
+test("subtitle: câu dài không dấu phẩy vẫn được cắt theo từ, và validateChunks bắt chunk vắt câu / sai nội dung / quá dòng", () => {
+  const long = "Một câu rất dài không hề có dấu ngắt nào cả nhưng vẫn phải được chia nhỏ thành nhiều phần vừa khung hiển thị trên màn hình điện thoại dọc";
+  const chunks = splitSubtitle(long, { maxChars: 28 });
+  assert.ok(chunks.length >= 2);
+  assert.deepEqual(validateChunks(long, chunks, { maxChars: 28 }), []);
+  const two = "Câu một kết thúc. Câu hai bắt đầu.";
+  assert.match(validateChunks(two, [two], { maxChars: 42 }).join(), /vắt qua nhiều câu/);
+  assert.match(validateChunks(two, ["Câu một kết thúc."], { maxChars: 42 }).join(), /không khớp/);
+  assert.match(validateChunks(long, [long], { maxChars: 28 }).join(), /dòng/);
+  assert.match(validateChunks("x", [], { maxChars: 28 }).join(), /rỗng/);
+});
+
+// ---- format helpers ----
+test("giờ cập nhật lấy từ updated_at theo giờ VN; dòng nguồn có tên đầu báo", () => {
+  assert.equal(formatUpdatedVN("2026-12-03T11:15:00+07:00"), "11:15 03/12");
+  assert.equal(formatUpdatedVN("2026-12-03T00:15:00Z"), "07:15 03/12");
+  const line = buildSourcesLine(T);
+  assert.match(line, /^BBC News · .* · cập nhật 11:15 03\/12 \(giờ VN\)$/);
+});
+
+test("ghi công = tác giả + giấy phép, không URL; hình minh họa có chữ 'Ảnh minh họa'", () => {
+  const v = { kind: "image", match: "event", author: "Jane Doe", license: "CC BY 4.0" };
+  assert.equal(buildCreditText(v), "Ảnh: Jane Doe · CC BY 4.0");
+  assert.equal(buildCreditText({ ...v, kind: "video" }), "Video: Jane Doe · CC BY 4.0");
+  assert.match(buildCreditText({ ...v, match: "illustration" }), /^Ảnh minh họa · Jane Doe · CC BY 4\.0$/);
+  assert.doesNotMatch(buildCreditText({ ...v, author: "A" }), /https?:/);
+});
+
+// ---- trùng 8 từ ----
+test("dup8: bắt chuỗi 8 từ liên tiếp trùng tiêu đề nguồn, bỏ qua dấu câu/hoa thường; 7 từ thì không", () => {
+  const set = ngramSet(["Rubio claims Trump ‘not desperate’ to schedule meeting with Kim Jong-un"]);
+  assert.equal(findCopied("Ông nói: rubio claims trump not desperate to schedule meeting", set).length, 1);
+  assert.equal(findCopied("rubio claims trump not desperate to schedule", set).length, 0);
+});
+
+// ---- validateScript ----
+const mkSeg = (id, section, text, ref, extra = {}) => ({
+  id, topic_id: ["intro", "headlines", "outro"].includes(section) ? null : "t", section, text, source_ids: ["s1"], visual: { ref, motion: "zoom_in", focus: [0.5, 0.5] },
+  overlay: { type: "none" }, subtitle_chunks: splitSubtitle(text, { maxChars: 42 }), ...extra,
+});
+const miniBrief = { topics: [{ id: "t", sources: [{ id: "s1", outlet: "BBC", title: "Một tiêu đề nguồn khá là dài để thử nghiệm kiểm tra trùng chuỗi tám từ" }, { id: "s2", outlet: "AP", title: "x" }], parties: [{ name: "Bên A (ghi chú)" }, { name: "Bên B" }], updatedAt: "2026-12-03T11:15:00+07:00" }] };
+const vis = (id, over = {}) => ({ id, kind: "image", file: null, match: "event", author: "An", license: "CC BY 4.0", credit_text: "Ảnh: An · CC BY 4.0", source_page: "https://commons.wikimedia.org/wiki/File:x.jpg", illustration: false, ...over });
+const goodScript = () => ({
+  schema: "openreup.politics-script/2", date: "2026-12-03", format: "short", script_mode: "template", script_mode_reason: "thử nghiệm",
+  topics: [{ id: "t", script_mode: "template", reason: "thử nghiệm", card: { title: "Tin T", sources_line: "BBC · AP · cập nhật 11:15 03/12 (giờ VN)" } }],
+  segments: [mkSeg("t-s1", "title", "Tin số một.", "v1", { source_ids: [] }), mkSeg("t-s2", "body", "Đây là câu thân bài đầu tiên của tin thử nghiệm.", "v1", { duration: 6 }), mkSeg("t-s3", "body", "Câu thứ hai nói thêm một chút diễn biến.", "v1", { duration: 3 })],
+  visuals: [vis("v1")],
+});
+const codes = (r) => r.errors.map((e) => e.code);
+const check = (s, o = {}) => validateScript(s, { brief: miniBrief, format: "short", ...o });
+
+test("validateScript: script hợp lệ không có lỗi", () => {
+  const s = goodScript();
+  assert.deepEqual(check(s).errors, []);
+});
+
+test("validateScript: mỗi câu đúng 1 hình, hình phải tồn tại, motion/focus/overlay hợp lệ", () => {
+  for (const [mut, code] of [
+    [(s) => { s.segments[1].visual.ref = "khong-co"; }, "visual_ref"],
+    [(s) => { s.segments[1].visual = { ref: ["v1", "v2"], motion: "zoom_in" }; }, "visual_ref"],
+    [(s) => { delete s.segments[1].visual; }, "visual_ref"],
+    [(s) => { s.segments[1].visual.motion = "xoay"; }, "motion"],
+    [(s) => { s.segments[1].visual.focus = [2, 0]; }, "motion"],
+    [(s) => { s.segments[1].overlay.type = "nhay"; }, "overlay"],
+    [(s) => { s.segments[1].source_ids = ["nguồn-lạ"]; }, "sources"],
+    [(s) => { s.segments[1].source_ids = []; }, "sources"],
+  ]) { const s = goodScript(); mut(s); assert.ok(codes(check(s)).includes(code), `${code}: ${JSON.stringify(check(s).errors)}`); }
+});
+
+test("validateScript: ghi công không URL, đủ tác giả + giấy phép; minh họa có chữ; thiếu source_page", () => {
+  const cases = [
+    [{ credit_text: "Ảnh: An · CC BY 4.0 https://commons.wikimedia.org/x" }, /URL/],
+    [{ credit_text: "Ảnh: An" }, /giấy phép/],
+    [{ credit_text: "Ảnh: Ai đó · CC BY 4.0" }, /tác giả/],
+    [{ illustration: true }, /minh họa/],
+    [{ source_page: "" }, /source_page/],
+  ];
+  for (const [over, re] of cases) { const s = goodScript(); s.visuals = [vis("v1", over)]; assert.match(check(s).errors.map((e) => e.message).join("|"), re); }
+});
+
+test("validateScript: sources_line phải khớp updated_at/nguồn; thẻ phải có tiêu đề; template phải ghi lý do", () => {
+  let s = goodScript(); s.topics[0].card.sources_line = "BBC · cập nhật 10:00 03/12 (giờ VN)";
+  assert.match(check(s).errors.map((e) => e.message).join(), /không khớp updated_at/);
+  s = goodScript(); s.topics[0].card.sources_line = "BBC";
+  assert.ok(codes(check(s)).includes("card"));
+  s = goodScript(); s.topics[0].reason = ""; assert.ok(codes(check(s)).includes("script_mode"));
+  s = goodScript(); s.script_mode_reason = ""; assert.ok(codes(check(s)).includes("script_mode"));
+});
+
+test("validateScript: phụ đề cắt sai (vắt câu/không khớp) bị chặn", () => {
+  const s = goodScript(); s.segments[1].text = "Câu một. Câu hai.";
+  s.segments[1].subtitle_chunks = ["Câu một. Câu hai."];
+  assert.match(check(s).errors.map((e) => e.message).join(), /vắt qua nhiều câu/);
+});
+
+test("validateScript: trùng chuỗi 8 từ với nguồn bị chặn, trích dẫn đánh dấu thì được", () => {
+  const corpus = [miniBrief.topics[0].sources[0].title];
+  const s = goodScript(); s.segments[1].text = "Một tiêu đề nguồn khá là dài để thử nghiệm kiểm tra"; s.segments[1].subtitle_chunks = splitSubtitle(s.segments[1].text, { maxChars: 42 });
+  assert.ok(codes(check(s, { corpus })).includes("dup8"));
+  s.segments[1].quote = true;
+  assert.ok(!codes(check(s, { corpus })).includes("dup8"));
+});
+
+test("validateScript: thứ tự phần và parties", () => {
+  let s = goodScript(); s.segments.push(mkSeg("t-s4", "background", "Bối cảnh.", "v1")); s.format = "long";
+  assert.ok(codes(validateScript(s, { brief: miniBrief, format: "short" })).includes("order"), "short chỉ title/body");
+  s = goodScript(); [s.segments[1], s.segments[2]] = [s.segments[2], s.segments[1]];
+  assert.deepEqual(check(s).errors.filter((e) => e.code === "order"), [], "hai body hoán đổi vẫn hợp lệ");
+  s = goodScript(); s.segments.unshift(s.segments.splice(1, 1)[0]);
+  assert.ok(codes(check(s)).includes("order"), "tin phải mở bằng title");
+  // long: parties phải có overlay.party và đủ các bên
+  const long = (segs) => ({ ...goodScript(), format: "long", segments: segs });
+  const base = [mkSeg("i", "intro", "Xin chào.", "v1", { source_ids: [] }), mkSeg("h", "headlines", "Điểm tin.", "v1", { source_ids: [], topic_id: null }),
+    mkSeg("a", "title", "Tin.", "v1", { source_ids: [] }), mkSeg("b", "body", "Thân bài.", "v1")];
+  const p1 = mkSeg("p1", "parties", "Phía A nói gì đó.", "v1", { overlay: { type: "lower_third", party: "Bên A" } });
+  const noParty = mkSeg("p2", "parties", "Phía B nói gì đó.", "v1");
+  assert.ok(check(long([...base, p1, noParty]), { format: "long" }).errors.some((e) => e.code === "parties" && /overlay\.party/.test(e.message)));
+  const onlyA = check(long([...base, p1, mkSeg("o", "outro", "Hết.", "v1", { source_ids: [] })]), { format: "long" });
+  assert.ok(onlyA.errors.some((e) => e.code === "parties" && /Bên B/.test(e.message)), "thiếu bên B");
+  assert.ok(!onlyA.errors.some((e) => /Bên A/.test(e.message)), "tên có ghi chú trong ngoặc vẫn khớp");
+  const full = check(long([...base, p1, mkSeg("p3", "parties", "Phía B nói gì đó.", "v1", { overlay: { type: "lower_third", party: "Bên B" } }), mkSeg("o", "outro", "Hết.", "v1", { source_ids: [] })]), { format: "long" });
+  assert.deepEqual(full.errors.filter((e) => e.code === "parties" || e.code === "order"), []);
+});
+
+test("validateScript: cảnh 5–8 s — lỗi với thời lượng TTS thật, chỉ cảnh báo với số ước tính", () => {
+  const s = goodScript();
+  s.segments[1].duration = 9; s.segments[2].duration = 2; // cùng hình v1 → cảnh 11 s (title ~1 s ước tính)
+  assert.ok(!codes(check(s)).includes("scene_long"), "ước tính: không phải lỗi");
+  assert.ok(check(s).warnings.some((w) => w.code === "scene_long"));
+  assert.ok(codes(check(s, { actualDurations: true })).includes("scene_long"));
+  // cảnh ngắn gộp được vào cảnh trước (≤ 8 s) → lỗi khi có số đo thật
+  const t = goodScript(); t.visuals.push(vis("v2"));
+  t.segments[0].duration = 0.5; t.segments[1].duration = 5.5; t.segments[2].duration = 2; t.segments[2].visual.ref = "v2";
+  assert.ok(codes(check(t, { actualDurations: true })).includes("scene_short"));
+  t.segments[1].duration = 7.5; // gộp sẽ vượt 8 s → chỉ cảnh báo
+  assert.ok(!codes(check(t, { actualDurations: true })).includes("scene_short"));
+});
+
+test("validateScript: mỗi hình tối đa 2 cảnh/tin (đồ họa tự tạo được miễn)", () => {
+  const s = goodScript(); s.visuals.push(vis("v2"));
+  const seg = (id, ref) => mkSeg(id, "body", "Câu thân bài.", ref, { duration: 6 });
+  s.segments = [mkSeg("a", "title", "Tin.", "v1", { source_ids: [], duration: 6 }), seg("b", "v2"), seg("c", "v1"), seg("d", "v2")];
+  assert.ok(!codes(check(s)).includes("visual_reuse"), "mỗi hình 2 cảnh vẫn được");
+  s.segments.push(seg("e", "v1"));
+  assert.ok(codes(check(s)).includes("visual_reuse"), "v1 lần thứ 3 bị chặn");
+  s.visuals[0] = { ...s.visuals[0], kind: "graphic" };
+  assert.ok(!codes(check(s)).includes("visual_reuse"), "đồ họa tự tạo được miễn");
+});
+
+// ---- ghép cả bản tin từ brief thật (template) ----
+test("buildScript template từ bản tin approved thật: short hợp lệ, long chỉ còn lỗi dup8 có thật của Research", async () => {
+  const short = await buildScript({ brief, format: "short", templateReason: "thử nghiệm" });
+  assert.deepEqual(short.errors, []);
+  assert.equal(short.script.script_mode, "template");
+  assert.equal(short.script.topics.length, 6);
+  assert.equal(short.script.agy, null);
+  assert.ok(short.script.segments.every((s) => s.visual.ref && s.subtitle_chunks.length));
+  assert.deepEqual([...new Set(short.script.segments.map((s) => s.section))].sort(), ["body", "intro", "outro", "title"]);
+
+  const long = await buildScript({ brief, format: "long", visualsByTopic: visualsFx, templateReason: "thử nghiệm" });
+  assert.ok(long.errors.length > 0 && long.errors.every((e) => e.code === "dup8"), JSON.stringify(long.errors.filter((e) => e.code !== "dup8")));
+  assert.ok(long.errors.every((e) => /t5-/.test(e.at)), "dup8 nằm ở tin 5: lời của Research gần trùng tiêu đề VnExpress");
+  const sections = long.script.segments.map((s) => s.section);
+  assert.equal(sections[0], "intro"); assert.equal(sections.at(-1), "outro");
+  assert.ok(sections.includes("headlines"));
+  assert.ok(long.script.visuals.some((v) => v.id === "v-kyiv-embassy"), "dùng hình của brief/fixture");
+  const t1 = long.script.segments.filter((s) => s.topic_id === T.id);
+  assert.ok(new Set(t1.map((s) => s.visual.ref)).size >= 4, "hình chọn theo nội dung, nhiều hơn 1 hình/tin");
+  for (const p of T.parties) assert.ok(t1.some((s) => s.section === "parties" && s.overlay.party), p.name);
+});
+
+test("buildScript: bản long ước tính 8–15 phút", async () => {
+  const { script } = await buildScript({ brief, format: "long", templateReason: "thử nghiệm" });
+  const total = script.segments.reduce((a, s) => a + s.text.split(/\s+/).length / 2.7, 0);
+  assert.ok(total >= 480 && total <= 900, `ước tính ${Math.round(total)} s`);
+});
+
+test("validateScript: tổng thời lượng theo format (số đo thật): long 8–15 phút, short 60–120 s", () => {
+  const s = goodScript();
+  s.segments.forEach((x, i) => { x.duration = 10; });
+  assert.ok(codes(check(s, { actualDurations: true })).includes("duration"), "30 s < 60 s");
+  s.segments.forEach((x) => { x.duration = 30; });
+  assert.ok(!codes(check(s, { actualDurations: true })).includes("duration"), "90 s trong khoảng");
+  s.segments.forEach((x) => { x.duration = 50; });
+  assert.ok(codes(check(s, { actualDurations: true })).includes("duration"), "150 s > 120 s");
+  const long = { ...goodScript(), format: "long" };
+  long.segments.forEach((x) => { x.duration = 100; });
+  assert.ok(codes(validateScript(long, { brief: miniBrief, format: "long", actualDurations: true })).includes("duration"), "300 s < 480 s");
+});

@@ -1,0 +1,95 @@
+/**
+ * Ghép script.json v2 cho cả bản tin: intro/headlines/outro bằng template, từng tin bằng agy (song song, tối đa `concurrency`)
+ * hoặc template. Chưa có thời lượng TTS thật: `segments[].duration` được gán sau khi TTS xong rồi kiểm lại với `actualDurations`.
+ */
+import {
+  FORMATS, SCRIPT_SCHEMA, buildSourcesLine, graphicVisual, toScriptVisual,
+} from "./format.mjs";
+import { writeTopic, DEFAULT_MODEL } from "./agy.mjs";
+import { splitSubtitle } from "./subtitle.mjs";
+import { assignVisuals, headlineItems, introItems, outroItems, topicItems } from "./template.mjs";
+import { briefCorpus, validateScript } from "./validate.mjs";
+
+const pad = (n) => String(n).padStart(2, "0");
+
+/** Chạy `fn` cho từng phần tử với tối đa `limit` việc song song, giữ nguyên thứ tự kết quả. */
+async function mapLimit(list, limit, fn) {
+  const out = new Array(list.length);
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(limit, list.length) }, async () => {
+    while (next < list.length) { const i = next++; out[i] = await fn(list[i], i); }
+  }));
+  return out;
+}
+
+/**
+ * @param {{ brief: any, format?: "long"|"short", visualsByTopic?: Record<string, any[]>, agy?: null | { model?: string, timeoutMs?: number, concurrency?: number, bin?: string, binArgs?: string[], cacheDir?: string, run?: Function },
+ *   templateReason?: string, rawCorpus?: string[] }} o
+ *   `agy: null` = không gọi agy (toàn bộ template, lý do `templateReason`).
+ */
+export async function buildScript({ brief, format = "long", visualsByTopic = {}, agy = null, templateReason = "agy tắt theo cấu hình", rawCorpus = [] }) {
+  const fmt = FORMATS[format];
+  if (!fmt) throw new Error(`format không hợp lệ: ${format}`);
+  const corpus = briefCorpus(brief, rawCorpus);
+  const topicsOut = [];
+  const calls = [];
+  const segments = [];
+  const visuals = new Map();
+  const addVisual = (v) => { if (visuals.has(v.id) && visuals.get(v.id) !== v && visuals.get(v.id).source_page !== v.source_page) throw new Error(`id hình trùng giữa các tin: ${v.id}`); visuals.set(v.id, v); };
+
+  const intro = introItems(brief, format);
+  assignVisuals(intro, [], { graphicId: "g-intro" }).graphics.forEach(addVisual);
+  const headlines = format === "long" ? headlineItems(brief) : [];
+  if (headlines.length) assignVisuals(headlines, [], { graphicId: "g-headlines" }).graphics.forEach(addVisual);
+
+  const results = await mapLimit(brief.topics, agy?.concurrency ?? 2, async (topic, i) => {
+    const pool = (visualsByTopic[topic.id] ?? topic.visuals ?? []).map(toScriptVisual);
+    if (agy) return { topic, pool, ...(await writeTopic(topic, { ...agy, visuals: pool, format, rank: i + 1, corpus, briefSha: brief.sha256 })) };
+    const fb = assignVisuals(topicItems(topic, i + 1, format), pool, { graphicId: `g-${topic.id}` });
+    return { topic, pool, segments: fb.items, graphics: fb.graphics, mode: "template", reason: templateReason, call: null };
+  });
+
+  const topicSegs = [];
+  results.forEach((r, i) => {
+    const { topic } = r;
+    r.pool.forEach(addVisual);
+    r.graphics.forEach(addVisual);
+    if (r.call) calls.push(r.call);
+    topicsOut.push({ id: topic.id, script_mode: r.mode, reason: r.reason, card: { title: topic.shortTitle, sources_line: buildSourcesLine(topic) } });
+    r.segments.forEach((s, j) => topicSegs.push({ ...s, id: `t${i + 1}-s${pad(j + 1)}` }));
+  });
+  // Các tin xếp liền nhau; intro/headlines trước, outro cuối.
+  const outro = outroItems(format);
+  assignVisuals(outro, [], { graphicId: "g-outro" }).graphics.forEach(addVisual);
+  const globals = (items, prefix) => items.map((s, j) => ({ ...s, id: `${prefix}-s${pad(j + 1)}` }));
+  for (const s of [...globals(intro, "intro"), ...globals(headlines, "hl"), ...topicSegs, ...globals(outro, "outro")]) {
+    segments.push({ ...s, subtitle_chunks: splitSubtitle(s.text, { maxChars: fmt.subtitleMaxChars, maxLines: fmt.subtitleMaxLines }) });
+  }
+
+  const modes = new Set(topicsOut.map((t) => t.script_mode));
+  const script_mode = modes.size === 1 ? [...modes][0] : "mixed";
+  const reasons = topicsOut.filter((t) => t.script_mode === "template").map((t) => `${t.id}: ${t.reason}`);
+  const used = new Set(segments.flatMap((s) => [s.visual.ref, ...(s.visual.alt ?? [])]));
+  const script = {
+    schema: SCRIPT_SCHEMA, date: brief.date, format,
+    brief: { path: brief.briefPath, sha256: brief.sha256, status: brief.status, approved_at: brief.approvedAt },
+    script_mode, script_mode_reason: script_mode === "llm" ? "" : reasons.join("; ") || templateReason,
+    agy: agy ? { model: agy.model ?? DEFAULT_MODEL, calls } : null,
+    topics: topicsOut, segments, visuals: [...visuals.values()].filter((v) => used.has(v.id)),
+  };
+  const { errors, warnings } = validateScript(script, { brief, format, corpus });
+  return { script, errors, warnings };
+}
+
+/** script.md: bản đọc nhanh cho người duyệt. */
+export function scriptToMarkdown(script) {
+  const L = [`# Kịch bản ${script.date} (${script.format}) — ${script.script_mode}`, ""];
+  if (script.script_mode_reason) L.push(`> Lý do dùng template: ${script.script_mode_reason}`, "");
+  let cur = Symbol();
+  for (const s of script.segments) {
+    const key = s.topic_id ?? s.section;
+    if (key !== cur) { cur = key; const t = script.topics.find((x) => x.id === s.topic_id); L.push(`## ${t ? t.card.title : s.section}`, t ? `_${t.card.sources_line}_` : "", ""); }
+    L.push(`- \`${s.id}\` [${s.section}] ${s.text}  ← ${s.visual.ref} (${s.visual.motion})`);
+  }
+  return L.join("\n") + "\n";
+}

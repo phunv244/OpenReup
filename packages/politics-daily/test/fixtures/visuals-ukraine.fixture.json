@@ -1,0 +1,84 @@
+{
+ "ukraine-russia-strikes-dec2": [
+  {
+   "id": "v-kyiv-embassy",
+   "kind": "image",
+   "file_url": "https://upload.wikimedia.org/wikipedia/commons/fixture/v-kyiv-embassy.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:v-kyiv-embassy",
+   "license": "CC BY-SA 4.0",
+   "author": "Tác giả thử nghiệm",
+   "depicts": "Mặt tiền Đại sứ quán Đức ở Kyiv bị hư hại sau vụ tấn công bằng UAV",
+   "match": "event"
+  },
+  {
+   "id": "v-kharkiv-bus",
+   "kind": "image",
+   "file_url": "https://upload.wikimedia.org/wikipedia/commons/fixture/v-kharkiv-bus.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:v-kharkiv-bus",
+   "license": "CC BY-SA 4.0",
+   "author": "Tác giả thử nghiệm",
+   "depicts": "Bến xe buýt ở Kharkiv sau đòn tên lửa, lực lượng cứu hộ làm việc",
+   "match": "event"
+  },
+  {
+   "id": "v-opera-kyiv",
+   "kind": "image",
+   "file_url": "https://upload.wikimedia.org/wikipedia/commons/fixture/v-opera-kyiv.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:v-opera-kyiv",
+   "license": "CC BY-SA 4.0",
+   "author": "Tác giả thử nghiệm",
+   "depicts": "Nhà hát Opera Quốc gia Ukraine ở trung tâm Kyiv",
+   "match": "place"
+  },
+  {
+   "id": "v-kyiv-skyline",
+   "kind": "image",
+   "file_url": "https://upload.wikimedia.org/wikipedia/commons/fixture/v-kyiv-skyline.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:v-kyiv-skyline",
+   "license": "CC BY-SA 4.0",
+   "author": "Tác giả thử nghiệm",
+   "depicts": "Toàn cảnh thủ đô Kyiv nhìn từ bờ sông Dnipro",
+   "match": "place"
+  },
+  {
+   "id": "v-zelensky",
+   "kind": "image",
+   "file_url": "https://upload.wikimedia.org/wikipedia/commons/fixture/v-zelensky.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:v-zelensky",
+   "license": "CC BY-SA 4.0",
+   "author": "Tác giả thử nghiệm",
+   "depicts": "Tổng thống Zelensky phát biểu trước báo chí",
+   "match": "person"
+  },
+  {
+   "id": "v-air-defense",
+   "kind": "video",
+   "file_url": "https://upload.wikimedia.org/wikipedia/commons/fixture/v-air-defense.webm",
+   "source_page": "https://commons.wikimedia.org/wiki/File:v-air-defense",
+   "license": "CC BY-SA 4.0",
+   "author": "Tác giả thử nghiệm",
+   "depicts": "Hệ thống phòng không Ukraine bắn đánh chặn UAV ban đêm",
+   "match": "context"
+  },
+  {
+   "id": "v-energy-grid",
+   "kind": "image",
+   "file_url": "https://upload.wikimedia.org/wikipedia/commons/fixture/v-energy-grid.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:v-energy-grid",
+   "license": "CC BY-SA 4.0",
+   "author": "Tác giả thử nghiệm",
+   "depicts": "Trạm biến áp và đường dây điện của lưới điện Ukraine mùa đông",
+   "match": "context"
+  },
+  {
+   "id": "v-map-ukraine",
+   "kind": "image",
+   "file_url": "https://upload.wikimedia.org/wikipedia/commons/fixture/v-map-ukraine.jpg",
+   "source_page": "https://commons.wikimedia.org/wiki/File:v-map-ukraine",
+   "license": "CC BY-SA 4.0",
+   "author": "Tác giả thử nghiệm",
+   "depicts": "Bản đồ Ukraine đánh dấu Kyiv, Kharkiv, Sumy và Odesa",
+   "match": "illustration"
+  }
+ ]
+}

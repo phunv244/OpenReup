@@ -52,3 +52,27 @@ test("cảnh trên bản tin thật 03/12: 0 E_VISUAL_REUSE (long/short) ở 0,3
     }
   }
 });
+
+test("template trên bản tin thật 03/12: cả 2 fact disputed được đọc nguyên văn ở long và short; số segment không dấu chấm câu in ra", { skip }, async () => {
+  const brief = await load();
+  const norm = (s) => s.replace(/\s+/g, " ").trim();
+  const disputed = brief.topics.flatMap((t) => t.facts.filter((f) => f.status === "disputed").map((f) => ({ topic: t.id, f })));
+  assert.deepEqual(disputed.map((d) => d.topic), ["ukraine-russia-strikes-dec2", "ukraine-peace-talks-prisoner-swap"]);
+  for (const format of ["long", "short"]) {
+    const { script, errors } = await buildScript({ brief, format });
+    assert.deepEqual(errors.filter((e) => ["order", "dup8", "sources", "subtitle"].includes(e.code)), [], format);
+    for (const { topic, f } of disputed) {
+      const said = norm(script.segments.filter((s) => s.topic_id === topic).map((s) => s.text).join(" "));
+      assert.ok(said.includes(norm(f.text)), `${format} ${topic}: thiếu "${f.text}"`);
+      if (f.figures) {
+        const need = format === "long" ? norm(f.figures) : norm(f.figures).split(/(?<=\.)\s+(?=\p{Lu})/u).at(-1);
+        assert.ok(said.includes(need), `${format} ${topic}: thiếu "${need}"`);
+        assert.match(need, /chưa kiểm chứng/);
+      }
+      const seg = script.segments.filter((s) => s.topic_id === topic && s.disputed);
+      assert.ok(seg.length && seg.every((s) => s.source_ids.length), `${format} ${topic}: câu disputed phải có nguồn`);
+    }
+    const noStop = script.segments.filter((s) => !/[.!?…]["”')\]]?$/.test(s.text.trim()));
+    console.log(`# ${format}: ${noStop.length}/${script.segments.length} segment không kết bằng dấu chấm câu (hard=${noStop.filter((s) => !/[,;:–—]$/.test(s.text.trim())).length})`);
+  }
+});

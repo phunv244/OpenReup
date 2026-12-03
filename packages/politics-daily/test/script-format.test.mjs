@@ -4,7 +4,7 @@ import test from "node:test";
 import { loadApprovedBrief } from "../src/adapter/research-brief.mjs";
 import { buildCreditText, buildSourcesLine, formatUpdatedVN, graphicVisual, toScriptVisual } from "../src/script/format.mjs";
 import { buildScript } from "../src/script/build.mjs";
-import { pickShortCut, dropCopied, dropCopiedShort, speechUnits, splitForSpeech, splitWords, topicItems } from "../src/script/template.mjs";
+import { applyWordBudget, assignVisuals, pickShortCut, dropCopied, dropCopiedShort, speechUnits, splitForSpeech, splitWords, topicItems } from "../src/script/template.mjs";
 import { splitSentences, splitSubtitle, validateChunks, wrapLines } from "../src/script/subtitle.mjs";
 import { findCopied, ngramSet, scanCopied, validateScript } from "../src/script/validate.mjs";
 
@@ -506,4 +506,41 @@ test("S2: 'sau khi', 'từ khi', 'trước khi', 'khi đó', 'song phương', 's
     const k = pickShortCut(L("Tổng thống Mỹ tuyên bố sẽ áp thuế mới lên hàng nhập khẩu từ châu Âu,", "bắt đầu từ tuần sau theo văn phòng báo chí,", w), 2);
     assert.ok(k.extended || k.unsafe, w);
   }
+});
+
+// ---- câu disputed (Tester A3-01) ----
+const DISP_TEXT = "Số người chết được cập nhật tăng dần và khác nhau giữa các nguồn.";
+const DISP_FIG = "Reuters: ≥21 (15:39 giờ VN 2/12, chỉ tiêu đề); BBC: ≥25 (07:15 giờ VN 3/12). Tất cả dẫn lời quan chức Ukraine, chưa kiểm chứng độc lập.";
+const dispTopic = (extra = {}) => ({ ...mkTopic("Một câu tóm tắt ngắn gọn về sự kiện."), shortTitle: "Tin D", facts: [{ text: DISP_TEXT, status: "disputed", figures: DISP_FIG, source_ids: ["s1"] }, { text: "Một fact khác đã xác nhận.", status: "confirmed", source_ids: ["s2"] }], ...extra });
+const spoken = (items, only) => items.filter(only ?? (() => true)).map((x) => x.text).join(" ");
+
+test("topicItems: câu disputed lấy nguyên văn text + figures (long), text + câu 'chưa kiểm chứng' cuối (short); không đưa fact khác", () => {
+  const long = topicItems(dispTopic(), 1, "long"), short = topicItems(dispTopic(), 1, "short");
+  const L = spoken(long, (x) => x.disputed), S = spoken(short, (x) => x.disputed);
+  assert.ok(L.includes(DISP_TEXT) && L.includes("Reuters: ≥21 (15:39 giờ VN 2/12, chỉ tiêu đề); BBC: ≥25 (07:15 giờ VN 3/12).") && L.includes("chưa kiểm chứng độc lập."));
+  assert.ok(S.includes(DISP_TEXT) && S.includes("Tất cả dẫn lời quan chức Ukraine, chưa kiểm chứng độc lập.") && !S.includes("Reuters"));
+  assert.ok(!L.includes("fact khác") && long.filter((x) => x.disputed).every((x) => x.section === "body" && x.source_ids.join() === "s1"));
+  assert.equal(topicItems(mkTopic("Một câu ngắn."), 1, "long").filter((x) => x.disputed).length, 0);
+});
+
+test("câu disputed không bao giờ bị bỏ: applyWordBudget ngân sách 0, dropCopied trùng nguồn, dropCopiedShort", () => {
+  const items = topicItems(dispTopic({ background: "Bối cảnh khá dài để bị bỏ khi vượt ngân sách của tin này." }), 1, "long");
+  const r = applyWordBudget(items, 0);
+  assert.ok(r.items.filter((x) => x.disputed).length === items.filter((x) => x.disputed).length);
+  assert.ok(r.budgetDropped.every((d) => !d.text.includes("khác nhau giữa các nguồn")));
+  // trùng ≥ 8 từ với nguồn: câu disputed vẫn được giữ (validator báo dup8 để Research sửa)
+  const corpus = ngramSet([DISP_TEXT]);
+  const kept = dropCopied(topicItems(dispTopic(), 1, "long"), corpus, dispTopic());
+  assert.ok(spoken(kept.items).includes(DISP_TEXT));
+  const sh = dropCopiedShort(topicItems(dispTopic(), 1, "short"), NOCOPY, dispTopic());
+  assert.ok(spoken(sh.items, (x) => x.disputed).includes("chưa kiểm chứng độc lập."));
+  assert.ok(sh.items.filter((x) => x.section === "body" && !x.disputed).length <= 2);
+  assert.ok(sh.items.at(-1).disputed, "câu disputed đứng sau các câu body thường");
+});
+
+test("applyWordBudget: câu rào đón 'trái ngược/mâu thuẫn/khác nhau giữa' ở phần parties/analysis không bị bỏ", () => {
+  const it = (section, text, unit, extra = {}) => ({ section, topic_id: "t", text, source_ids: [], overlay: { type: "none" }, unit, ...extra });
+  const items = [it("title", "Tin số 1: Một.", "u0"), it("body", "Nội dung chính.", "u1"), it("analysis", "Nhận định đầu tiên khá dài dòng văn tự.", "u2"), it("analysis", "Hai bên đưa số liệu trái ngược nhau về vụ này.", "u3"), it("analysis", "Các nguồn mâu thuẫn về số người chết trong vụ này.", "u4"), it("analysis", "Con số khác nhau giữa các nguồn tin tức.", "u5"), it("analysis", "Một câu nhận định thường có thể bỏ được.", "u6")];
+  const r = applyWordBudget(items, 0);
+  assert.deepEqual(r.items.map((x) => x.unit), ["u0", "u1", "u2", "u3", "u4", "u5"]);
 });

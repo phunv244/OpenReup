@@ -312,7 +312,7 @@ function checkOrder(segments, format, err, partial, extended = new Set(), unsafe
   }
   if (format === "short") {
     const perTopic = new Map();
-    for (const s of segments) if (s.section === "body") perTopic.set(s.topic_id, (perTopic.get(s.topic_id) ?? 0) + 1);
+    for (const s of segments) if (s.section === "body" && !s.disputed) perTopic.set(s.topic_id, (perTopic.get(s.topic_id) ?? 0) + 1);
     for (const [t, n] of perTopic) {
       if (unsafe.has(t)) continue; // đã báo short_unsafe_cut; không báo thêm lỗi order trùng
       if (n > 3) err("order", `topic:${t}`, "bản short mỗi tin tối đa 3 đoạn body (2, hoặc 3 khi phải giữ mệnh đề điều kiện/giới hạn của câu dẫn)");

@@ -113,6 +113,21 @@ export const outroItems = (format) => splitSentences(format === "long"
 
 const uniq = (a) => [...new Set(a)];
 
+const UNVERIFIED = /chưa (?:được )?(?:kiểm chứng|xác nhận|có (?:bên thứ ba )?xác nhận)/iu;
+
+/**
+ * Các câu của fact `status: "disputed"` đưa vào lời đọc, lấy NGUYÊN VĂN từ brief (`text`, rồi `figures` nếu có), không viết lại.
+ * Bản long đọc cả `text` và `figures`; bản short chỉ đọc `text` và câu cuối của `figures` nếu câu đó nói rõ "chưa kiểm chứng/xác nhận".
+ * @returns {{ text: string, source_ids: string[] }[]}  mỗi phần tử là một câu (chưa chia đoạn nói)
+ */
+export function disputedSentences(topic, format) {
+  return topic.facts.filter((f) => f.status === "disputed").flatMap((f) => {
+    const lines = [...splitSentences(f.text), ...splitSentences(f.figures ?? "")];
+    const keep = format === "short" ? [...splitSentences(f.text), ...splitSentences(f.figures ?? "").filter((x, i, a) => i === a.length - 1 && UNVERIFIED.test(x))] : lines;
+    return keep.map((text) => ({ text: ensureStop(text), source_ids: f.source_ids }));
+  });
+}
+
 /** Các câu (chưa gắn hình) của một tin theo template. */
 export function topicItems(topic, rank, format) {
   const tid = topic.id;
@@ -123,11 +138,13 @@ export function topicItems(topic, rank, format) {
   const mk = (section, text, source_ids, overlay = { type: "none" }, unit = `u${unitNo++}`) => ({ section, topic_id: tid, text, source_ids, overlay, unit });
   const add = (section, text, ids, overlay, max) => speechUnits(text, max).flatMap((chunks) => { const u = `u${unitNo++}`; return chunks.map((t) => mk(section, t, ids, overlay, u)); });
   const items = [mk("title", ensureStop(`Tin số ${rank}: ${topic.shortTitle}`), [], { type: "lower_third", lines: [topic.title] })];
+  // Câu disputed: section "body" nhưng gắn `disputed` — không tính vào giới hạn đoạn body của short, không bị bỏ khi chép nguồn/vượt ngân sách.
+  const disputed = () => disputedSentences(topic, format).flatMap((d) => speechUnits(d.text).flatMap((chunks) => { const u = `u${unitNo++}`; return chunks.map((t) => ({ ...mk("body", t, d.source_ids.length ? d.source_ids : factIds, undefined, u), disputed: true })); }));
   if (format === "short") {
     const body = speechUnits(topic.summary).flatMap((chunks) => { const u = `u${unitNo++}`; return chunks.map((t) => mk("body", t, factIds, undefined, u)); });
-    return [...items, ...body]; // bản short: toàn bộ các câu body; dropCopiedShort() chọn nguyên câu cho tới khi đủ 2 đoạn
+    return [...items, ...body, ...disputed()]; // bản short: toàn bộ các câu body; dropCopiedShort() chọn nguyên câu cho tới khi đủ 2 đoạn (câu disputed luôn giữ)
   }
-  items.push(...add("body", topic.summary, factIds));
+  items.push(...add("body", topic.summary, factIds), ...disputed());
   items.push(...add("background", topic.background, baseIds));
   for (const p of topic.parties) {
     const name = partyShortName(p.name);
@@ -195,7 +212,8 @@ function dropRaw(items, corpusSet, topic) {
   const dropped = [];
   for (;;) {
     const { hits } = scanCopied(cur.map((x) => x.text), corpusSet, { quotes: quotesOf(topic) });
-    const hit = hits.find((h) => cur[h.segs[0]].section !== "title");
+    // title không bị bỏ; câu disputed không bao giờ tự bỏ (nếu trùng nguồn thì validator báo dup8 để Research sửa)
+    const hit = hits.find((h) => cur[h.segs[0]].section !== "title" && !h.segs.some((i) => cur[i].disputed));
     if (!hit) break;
     const units = new Set(hit.segs.map((i) => cur[i].unit));
     const gone = cur.filter((x) => units.has(x.unit));
@@ -225,7 +243,7 @@ export const BUDGET_DROP_ORDER = ["background", "watch_next", "analysis", "parti
 /** Phần có thể bỏ TRỌN (không giữ câu đầu) khi vượt ngân sách; các phần còn lại luôn giữ ≥ 1 câu (parties: mỗi bên ≥ 1 câu). */
 const DROPPABLE_WHOLE = new Set(["background", "watch_next"]);
 /** Câu rào đón/tranh chấp (chưa xác nhận, cáo buộc, phủ nhận, chưa phải…): không bỏ để khỏi biến lời cáo buộc thành sự thật. */
-const CAVEAT = /(?<![\p{L}\p{N}])(chưa|không xác nhận|cáo buộc|phủ nhận|bác bỏ|tranh cãi|khẳng định không|theo tuyên bố)(?![\p{L}\p{N}])/iu;
+const CAVEAT = /(?<![\p{L}\p{N}])(chưa|không xác nhận|cáo buộc|phủ nhận|bác bỏ|tranh cãi|trái ngược|mâu thuẫn|khác nhau giữa|khẳng định không|theo tuyên bố)(?![\p{L}\p{N}])/iu;
 
 /**
  * Ngân sách từ theo tin (bản long): bỏ NGUYÊN câu (unit), từ cuối lên đầu, theo `BUDGET_DROP_ORDER`, dừng ngay khi tổng ≤ `budget`.
@@ -256,7 +274,7 @@ export function applyWordBudget(items, budget) {
     }
     for (const u of unitsOf(section).reverse()) {
       if (total() <= budget) break;
-      if (!protectedUnits.has(u) && !CAVEAT.test(cur.filter((x) => x.unit === u).map((x) => x.text).join(" "))) dropUnit(u);
+      if (!protectedUnits.has(u) && !cur.some((x) => x.unit === u && x.disputed) && !CAVEAT.test(cur.filter((x) => x.unit === u).map((x) => x.text).join(" "))) dropUnit(u);
     }
     if (total() <= budget) break;
   }
@@ -312,8 +330,9 @@ export function pickShortCut(lead, maxChunks = 2) {
 export function dropCopiedShort(items, corpusSet, topic, maxChunks = 2) {
   const r = dropRaw(items, corpusSet, topic);
   const head = r.items.filter((x) => x.section !== "body");
+  const disputed = r.items.filter((x) => x.section === "body" && x.disputed);
   const units = [];
-  for (const x of r.items) if (x.section === "body") { if (units.at(-1)?.[0].unit === x.unit) units.at(-1).push(x); else units.push([x]); }
+  for (const x of r.items) if (x.section === "body" && !x.disputed) { if (units.at(-1)?.[0].unit === x.unit) units.at(-1).push(x); else units.push([x]); }
   // ưu tiên câu dẫn (câu đầu còn sót sau khi bỏ câu chép): vừa thì giữ trọn, quá dài thì cắt ở ranh giới mệnh đề rồi kết dấu chấm;
   // các câu sau chỉ thêm khi còn chỗ. Câu dẫn chỉ mất khi chính nó bị dropRaw loại (chép nguyên văn).
   const body = [];
@@ -333,5 +352,5 @@ export function dropCopiedShort(items, corpusSet, topic, maxChunks = 2) {
     }
   }
   // giữ nguyên vị trí tương đối: phần đầu (title) trước, body sau
-  return { items: stripUnit([...head, ...body]), dropped: r.dropped, thin: !body.length, cut, unsafe, extended };
+  return { items: stripUnit([...head, ...body, ...disputed]), dropped: r.dropped, thin: !body.length, cut, unsafe, extended };
 }

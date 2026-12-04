@@ -1,0 +1,142 @@
+{
+  "schema": "openreup.scenes/1",
+  "aspect": "16:9",
+  "kind": "history",
+  "voice": "vi-VN-NamMinhNeural",
+  "scenes": [
+    {
+      "id": "s1",
+      "type": "image",
+      "narration": "Một eo biển chỗ hẹp nhất chỉ khoảng 700 mét, nhưng có thể quyết định tàu chiến nào được vào Biển Đen. Và vì nó, chiến tranh có thể lan ra.",
+      "image": "https://upload.wikimedia.org/wikipedia/commons/f/fd/ISS-65_Istanbul%2C_Turkey%2C_split_by_the_Golden_Horn_and_the_Bosphorus_Strait.jpg",
+      "credit": {
+        "author": "NASA",
+        "license": "Public domain",
+        "source_page": "https://commons.wikimedia.org/wiki/File:ISS-65_Istanbul,_Turkey,_split_by_the_Golden_Horn_and_the_Bosphorus_Strait.jpg"
+      },
+      "motion": "zoom_in"
+    },
+    {
+      "id": "s2",
+      "type": "map",
+      "narration": "Biển Đen đang nóng trở lại: tàu thương mại bị tấn công, và Thổ Nhĩ Kỳ, nước giữ eo biển, cảnh báo cả Nga lẫn Ukraine.",
+      "map": {
+        "spec": {
+          "title": "Biển Đen và eo Bosphorus",
+          "bbox": [
+            26,
+            40,
+            42,
+            47.5
+          ],
+          "points": [
+            {
+              "id": "ist",
+              "label": "Istanbul",
+              "lon": 28.97,
+              "lat": 41.01
+            },
+            {
+              "id": "sev",
+              "label": "Sevastopol",
+              "lon": 33.52,
+              "lat": 44.62
+            },
+            {
+              "id": "ode",
+              "label": "Odesa",
+              "lon": 30.72,
+              "lat": 46.48
+            }
+          ],
+          "highlight": [
+            "TUR"
+          ],
+          "tints": {
+            "UKR": 1,
+            "RUS": 0
+          }
+        }
+      },
+      "credit": {
+        "license": "Natural Earth (public domain)"
+      }
+    },
+    {
+      "id": "s3a",
+      "type": "image",
+      "narration": "Năm 1915, liên quân Anh, Pháp cùng quân Úc và New Zealand đánh vào Constantinople để mở đường tiếp tế cho Nga.",
+      "image": "https://upload.wikimedia.org/wikipedia/commons/6/69/1915_Map_of_the_Dardanelles%2C_Sea_of_Marmara_and_Bosporus.jpg",
+      "credit": {
+        "author": "G.W. Bacon & Co.",
+        "license": "Public domain",
+        "source_page": "https://commons.wikimedia.org/wiki/File:1915_Map_of_the_Dardanelles,_Sea_of_Marmara_and_Bosporus.jpg"
+      }
+    },
+    {
+      "id": "s3b",
+      "type": "image",
+      "narration": "Chiến dịch Dardanelles thất bại sau gần một năm, hàng chục nghìn người thiệt mạng.",
+      "image": "https://upload.wikimedia.org/wikipedia/commons/1/18/The_theatre_of_war_in_Western_Asia_Minor_%285003809%29.jpg",
+      "credit": {
+        "author": "Không rõ (bản đồ 1915)",
+        "license": "Public domain",
+        "source_page": "https://commons.wikimedia.org/wiki/File:The_theatre_of_war_in_Western_Asia_Minor_(5003809).jpg"
+      }
+    },
+    {
+      "id": "s4",
+      "type": "image",
+      "narration": "Ngày 20/7/1936, tại Montreux, các nước ký công ước trao cho Thổ Nhĩ Kỳ quyền kiểm soát eo biển. Thời bình, tàu thương mại đi lại tự do. Khi có chiến tranh, Ankara được hạn chế tàu chiến.",
+      "image": "https://upload.wikimedia.org/wikipedia/commons/7/7e/1901_maps_of_The_Dardanelles_and_the_Troad_and_The_Bosphorus_and_Constantinople.jpg",
+      "credit": {
+        "author": "Edward Stanford",
+        "license": "Public domain",
+        "source_page": "https://commons.wikimedia.org/wiki/File:1901_maps_of_The_Dardanelles_and_the_Troad_and_The_Bosphorus_and_Constantinople.jpg"
+      },
+      "caption": "1936"
+    },
+    {
+      "id": "s5",
+      "type": "image",
+      "narration": "Cuối tháng 2/2022, khi chiến tranh Ukraine nổ ra, Ankara viện dẫn công ước này để hạn chế tàu chiến qua eo. Mỗi lần Biển Đen nóng lên, eo biển lại thành tâm điểm.",
+      "image": "https://upload.wikimedia.org/wikipedia/commons/4/49/Istanbul_Bosporus_ISS-1.jpg",
+      "credit": {
+        "author": "NASA",
+        "license": "Public domain",
+        "source_page": "https://commons.wikimedia.org/wiki/File:Istanbul_Bosporus_ISS-1.jpg"
+      },
+      "motion": "zoom_out"
+    },
+    {
+      "id": "s6",
+      "type": "map",
+      "narration": "Một đường nước nhỏ, một thỏa thuận gần trăm năm tuổi, được cho là góp phần giữ cho cuộc chiến đỡ lan rộng. Muốn nghe bản đầy đủ, xem tập dài trên kênh.",
+      "map": {
+        "spec": {
+          "title": "Eo Bosphorus: cửa vào Biển Đen",
+          "bbox": [
+            27,
+            40.2,
+            31,
+            42.2
+          ],
+          "points": [
+            {
+              "id": "ist",
+              "label": "Istanbul",
+              "lon": 28.97,
+              "lat": 41.01
+            }
+          ],
+          "highlight": [
+            "TUR"
+          ]
+        }
+      },
+      "credit": {
+        "license": "Natural Earth (public domain)"
+      }
+    }
+  ]
+}

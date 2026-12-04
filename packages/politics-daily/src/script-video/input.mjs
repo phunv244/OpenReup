@@ -1,0 +1,52 @@
+/**
+ * script_to_video: chuẩn hoá + kiểm đầu vào → { doc, opts }. Thuần (chỉ đọc doc_path nếu có), lỗi ném ScriptVideoError(code).
+ * Lược đồ cảnh giữ nguyên openreup.scenes/1; kind chỉ history|video; M1 chỉ 16:9.
+ */
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { SCENES_SCHEMA } from "../video/scene-schema.mjs";
+
+export class ScriptVideoError extends Error {
+  constructor(code, message, details = []) { super(message); this.name = "ScriptVideoError"; this.code = code; this.details = details; }
+}
+export const DEFAULTS = Object.freeze({ voice: "vi-VN-NamMinhNeural", rate: "+0%", pacing: Object.freeze({ minSec: 3, maxSec: 20 }), concurrency: 1, kind: "history" });
+const KINDS_OK = ["history", "video"];
+const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+const nfc = (v) => (typeof v === "string" ? v.normalize("NFC") : v);
+
+/** Ngày hôm nay theo giờ Việt Nam, YYYY-MM-DD. */
+export const todayVN = (now = new Date()) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Ho_Chi_Minh" }).format(now);
+
+/** @param {object} raw  { doc | doc_path, aspect?, voice?, rate?, pacing?: {min_sec,max_sec}, concurrency?, job_id? } */
+export async function normalizeInput(raw, { allowedDirs = [], now = new Date() } = {}) {
+  const bad = (code, msg, details) => { throw new ScriptVideoError(code, msg, details); };
+  if (!isObj(raw)) bad("E_ARG", "đầu vào phải là object");
+  if ((raw.doc == null) === (raw.doc_path == null)) bad("E_ARG", "cần đúng một trong doc hoặc doc_path");
+  let doc = raw.doc;
+  if (raw.doc_path != null) {
+    const p = path.resolve(String(raw.doc_path));
+    if (!/\.json$/i.test(p) || !allowedDirs.some((d) => { const r = path.relative(path.resolve(d), p); return r && !r.startsWith("..") && !path.isAbsolute(r); })) bad("E_ARG", "doc_path phải là tệp .json trong thư mục cho phép");
+    try { doc = JSON.parse(await readFile(p, "utf8")); } catch (e) { bad("E_ARG", `không đọc được doc_path: ${e.message}`); }
+  }
+  if (!isObj(doc) || !Array.isArray(doc.scenes) || !doc.scenes.length) bad("E_DOC", "doc phải có scenes không rỗng");
+  const aspect = raw.aspect ?? doc.aspect ?? "16:9";
+  if (aspect !== "16:9") bad("E_ARG", `aspect "${aspect}" chưa hỗ trợ (M1 chỉ 16:9; 9:16 ở M2)`);
+  const kind = doc.kind ?? DEFAULTS.kind;
+  if (!KINDS_OK.includes(kind)) bad("E_ARG", `kind phải thuộc ${KINDS_OK.join("|")}, nhận "${kind}"`);
+  const voice = raw.voice ?? doc.voice ?? DEFAULTS.voice;
+  if (typeof voice !== "string" || !/^[A-Za-z]{2,3}-[A-Za-z]{2,4}-[A-Za-z0-9]+Neural$/.test(voice)) bad("E_ARG", `voice không hợp lệ "${voice}"`);
+  const rate = raw.rate ?? DEFAULTS.rate;
+  if (typeof rate !== "string" || !/^[+-]\d{1,3}%$/.test(rate)) bad("E_ARG", `rate phải dạng +10% hoặc -5%, nhận "${rate}"`);
+  const p = raw.pacing ?? {}, minSec = p.min_sec ?? DEFAULTS.pacing.minSec, maxSec = p.max_sec ?? DEFAULTS.pacing.maxSec;
+  if (![minSec, maxSec].every((x) => typeof x === "number" && Number.isFinite(x) && x > 0) || minSec >= maxSec) bad("E_ARG", `pacing cần 0 < min_sec < max_sec, nhận ${minSec}/${maxSec}`);
+  const concurrency = raw.concurrency ?? DEFAULTS.concurrency;
+  if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > 4) bad("E_ARG", `concurrency phải là số nguyên 1–4, nhận ${concurrency}`);
+  const jobId = raw.job_id ?? `s2v-${now.toISOString().replace(/\D/g, "").slice(0, 14)}`;
+  if (typeof jobId !== "string" || !/^[A-Za-z0-9_-]{1,64}$/.test(jobId)) bad("E_ARG", `job_id không hợp lệ "${jobId}" (A-Z a-z 0-9 _ -, ≤ 64)`);
+
+  const scenes = doc.scenes.map((s) => (isObj(s) ? { ...s, narration: nfc(s.narration), caption: nfc(s.caption) ?? s.caption } : s));
+  return {
+    doc: { ...doc, schema: doc.schema ?? SCENES_SCHEMA, aspect, kind, voice, date: doc.date ?? todayVN(now), scenes },
+    opts: { voice, rate, pacing: { minSec, maxSec }, concurrency, jobId },
+  };
+}

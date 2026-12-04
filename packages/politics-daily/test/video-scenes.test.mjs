@@ -180,7 +180,7 @@ test("luật riêng của tin: hình dùng quá 2 cảnh/tin → E_VISUAL_REUSE;
   assert.deepEqual(codes(r2), ["E_SOURCE_IDS"]);
 });
 
-test("ranh giới import: video/, media/, render/, tts.mjs không import adapter/, script/, news/", async () => {
+test("ranh giới import: video/, media/, render/, tts.mjs không import adapter/, script/, news/, script-video/", async () => {
   const files = [];
   const walk = async (dir) => { for (const e of await readdir(dir, { withFileTypes: true }).catch(() => [])) { const p = path.join(dir, e.name); if (e.isDirectory()) await walk(p); else if (/\.(mjs|jsx?)$/.test(e.name)) files.push(p); } };
   for (const d of ["src/video", "src/media", "render"]) await walk(path.join(ROOT, d));
@@ -192,7 +192,7 @@ test("ranh giới import: video/, media/, render/, tts.mjs không import adapter
     for (const m of src.matchAll(re)) {
       if (!m[1].startsWith(".")) continue;
       const target = path.relative(path.join(ROOT, "src"), path.resolve(path.dirname(f), m[1]));
-      assert.ok(!/^(adapter|script|news)(\/|$)/.test(target), `${path.relative(ROOT, f)} import ${m[1]}`);
+      assert.ok(!/^(adapter|script|news|script-video)(\/|$)/.test(target), `${path.relative(ROOT, f)} import ${m[1]}`);
     }
   }
 });

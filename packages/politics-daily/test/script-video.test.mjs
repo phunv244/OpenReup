@@ -1,0 +1,235 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { mkdtemp, readFile, readdir, stat, utimes, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { promisify } from "node:util";
+import { genericLayer, mapCovering } from "../src/media/cards.mjs";
+import { planSceneOverlays } from "../src/video/overlay-generic.mjs";
+import { renderScenesVideo, sampleTreeMem } from "../src/video/render.mjs";
+import { SAMPLE_RATE } from "../src/video/audio.mjs";
+import { ScriptVideoError, normalizeInput } from "../src/script-video/input.mjs";
+import { normalizeClip, prepareMedia } from "../src/script-video/media.mjs";
+import { scriptToVideo } from "../src/script-video/run.mjs";
+import { narrateScenes, splitSentences } from "../src/script-video/narrate.mjs";
+
+const run = promisify(execFile);
+const tmp = () => mkdtemp(path.join(os.tmpdir(), "s2v-"));
+const rejectsCode = (p, code) => assert.rejects(p, (e) => e instanceof ScriptVideoError && e.code === code, code);
+const okDoc = () => ({ scenes: [{ id: "s1", type: "card", narration: "Xin chào.", card: { kind: "title", title: "Tiêu đề" } }] });
+
+test("normalizeInput: mặc định history, giọng Nam Minh, nhịp 3–20, concurrency 1, ngày YYYY-MM-DD, NFC", async () => {
+  const { doc, opts } = await normalizeInput({ doc: { scenes: [{ ...okDoc().scenes[0], narration: "Tiếng" }] }, job_id: "j1" });
+  assert.equal(doc.kind, "history"); assert.equal(doc.aspect, "16:9"); assert.equal(doc.voice, "vi-VN-NamMinhNeural");
+  assert.match(doc.date, /^\d{4}-\d{2}-\d{2}$/); assert.equal(doc.schema, "openreup.scenes/1");
+  assert.deepEqual(opts, { voice: "vi-VN-NamMinhNeural", rate: "+0%", pacing: { minSec: 3, maxSec: 20 }, concurrency: 1, jobId: "j1" });
+  assert.equal(doc.scenes[0].narration, doc.scenes[0].narration.normalize("NFC"));
+});
+
+test("normalizeInput: đầu vào hỏng → đúng mã lỗi", async () => {
+  await rejectsCode(normalizeInput(null), "E_ARG");
+  await rejectsCode(normalizeInput({}), "E_ARG");
+  await rejectsCode(normalizeInput({ doc: okDoc(), doc_path: "/x.json" }), "E_ARG");
+  await rejectsCode(normalizeInput({ doc: { scenes: [] } }), "E_DOC");
+  await rejectsCode(normalizeInput({ doc: okDoc(), aspect: "9:16" }), "E_ARG");
+  await rejectsCode(normalizeInput({ doc: { ...okDoc(), kind: "news" } }), "E_ARG");
+  await rejectsCode(normalizeInput({ doc: okDoc(), voice: "x; rm -rf" }), "E_ARG");
+  await rejectsCode(normalizeInput({ doc: okDoc(), rate: "fast" }), "E_ARG");
+  await rejectsCode(normalizeInput({ doc: okDoc(), pacing: { min_sec: 9, max_sec: 3 } }), "E_ARG");
+  await rejectsCode(normalizeInput({ doc: okDoc(), concurrency: 5 }), "E_ARG");
+  await rejectsCode(normalizeInput({ doc: okDoc(), job_id: "../x" }), "E_ARG");
+  await rejectsCode(normalizeInput({ doc_path: "/etc/passwd.json" }, { allowedDirs: ["/tmp/none"] }), "E_ARG");
+});
+
+test("normalizeInput: doc_path trong thư mục cho phép được đọc", async () => {
+  const dir = await tmp(), f = path.join(dir, "d.json");
+  await writeFile(f, JSON.stringify(okDoc()));
+  const { doc } = await normalizeInput({ doc_path: f }, { allowedDirs: [dir] });
+  assert.equal(doc.scenes.length, 1);
+});
+
+test("splitSentences: tách theo dấu kết câu, giữ số thập phân", () => {
+  assert.deepEqual(splitSentences("Năm 1936, Montreux. Giá 3.5 triệu! Có thật không? Hết"), ["Năm 1936, Montreux.", "Giá 3.5 triệu!", "Có thật không?", "Hết"]);
+});
+
+const seg = (text, duration) => ({ id: "x", text, duration });
+const sc = (id, type, start, dur, extra = {}) => ({ id, type, narration: "Lời.", duration_sec: dur, tts_sec: dur, meta: { audio_start: start, segments: [seg("Câu một của cảnh.", dur / 2), seg("Câu hai dài hơn một chút.", dur / 2)] }, ...extra });
+const plan = () => planSceneOverlays({ scenes: [
+  sc("a", "image", 0, 6, { image: "https://upload.wikimedia.org/x.jpg", file: "/t/a.jpg", credit: { author: "Nguyễn A", license: "CC BY-SA 4.0", source_page: "https://commons.wikimedia.org/wiki/File:A.jpg" }, caption: "1936" }),
+  sc("b", "map", 6, 6, { map: { file: "/t/b.png" }, credit: { license: "Natural Earth (public domain)" } }),
+  sc("c", "video", 12, 6, { file: "/t/c.mp4", credit: { license: "Public domain", credit_text: "Video: NASA (PD)" } }),
+  sc("d", "card", 18, 4, { card: { kind: "title", title: "Kết" } }),
+] });
+
+test("planSceneOverlays: mọi cảnh ảnh/clip có dòng ghi công ở MỌI lớp; chú thích hiện; không lỗi", () => {
+  const p = plan();
+  assert.deepEqual(p.errors, []);
+  const byId = Object.fromEntries(p.scenes.map((s) => [s.id, s]));
+  for (const id of ["a", "c"]) {
+    assert.ok(byId[id].layers.length >= 2, `${id} có phụ đề theo câu`);
+    for (const l of byId[id].layers) assert.match(l.svg, id === "a" ? /Ảnh: Nguyễn A · CC BY-SA 4\.0/ : /Video: NASA \(PD\)/);
+    for (const l of byId[id].layers) assert.match(l.svg, id === "a" ? /ẢNH TƯ LIỆU/ : /VIDEO TƯ LIỆU/);
+  }
+  for (const l of byId.a.layers) assert.match(l.svg, />1936</);
+  assert.equal(p.totalFrames, 22 * 30);
+  // lớp phủ phủ kín cảnh, không chồng nhau
+  for (const s of p.scenes) { assert.equal(s.layers[0].from, 0); assert.equal(s.layers.at(-1).to, s.frames); }
+});
+
+test("planSceneOverlays: cảnh map không lớp nào che MAP_SAFE và không có credit/nhãn trùng; cảnh thiếu credit báo E_CREDIT_MISSING", () => {
+  const mapScene = plan().scenes.find((s) => s.id === "b");
+  for (const l of mapScene.layers) { assert.doesNotMatch(l.svg, /BẢN ĐỒ MINH HỌA|Natural Earth/); }
+  const r = genericLayer({ subtitle: "Phụ đề bản đồ.", caption: "Biển Đen", inset: { top: 92 }, creditText: "", label: "BẢN ĐỒ MINH HỌA" });
+  assert.deepEqual(mapCovering(r.boxes), []);
+  assert.deepEqual(r.errors, []);
+  const bad = planSceneOverlays({ scenes: [sc("z", "image", 0, 6, { file: "/t/z.jpg" })] });
+  assert.ok(bad.errors.some((e) => e.code === "E_CREDIT_MISSING" && e.scene_id === "z"));
+  assert.ok(planSceneOverlays({ scenes: [] }, { width: 1080, height: 1920 }).errors.some((e) => e.code === "E_PLAN"));
+});
+
+test("genericLayer: chú thích/credit quá dài → lỗi, không cắt chữ", () => {
+  assert.ok(genericLayer({ creditText: "x".repeat(200), label: "ẢNH TƯ LIỆU" }).errors.some((e) => e.code === "E_CREDIT_LONG"));
+  assert.ok(genericLayer({ creditText: "Ảnh: A", label: "ẢNH TƯ LIỆU", caption: "Chú thích rất dài ".repeat(8) }).errors.some((e) => e.code === "E_CAPTION_LONG"));
+});
+
+test("renderScenesVideo: validateOpts.pacing và planner được dùng; mặc định vẫn là nhịp 5–8 s", async () => {
+  const doc = { schema: "openreup.scenes/1", aspect: "16:9", kind: "history", voice: "v", date: "2026-12-04", scenes: [{ id: "s1", type: "card", narration: "Lời.", card: { kind: "title" }, duration_sec: 3, tts_sec: 3, meta: { audio_start: 0 } }] };
+  const base = { audio: "/x.wav", outRoot: await tmp(), jobId: "t" };
+  await assert.rejects(renderScenesVideo(doc, {}, base), (e) => e.code === "E_DOC" && /E_PACING/.test(e.message));
+  const calls = [];
+  await assert.rejects(renderScenesVideo(doc, { k: 1 }, { ...base, validateOpts: { pacing: { minSec: 3, maxSec: 20 } }, planner: (d, c) => { calls.push(c); return { scenes: [{ id: "s1", frames: 90, from: 0, layers: [], type: "card" }], errors: [{ scene_id: null, code: "E_X", message: "dừng ở planner" }] }; } }), (e) => e.code === "E_PLAN");
+  assert.deepEqual(calls, [{ k: 1 }]);
+});
+
+test("sampleTreeMem: trả { rssMB, swapMB } số không âm", async () => {
+  const m = sampleTreeMem(50);
+  await new Promise((r) => setTimeout(r, 120));
+  const { rssMB, swapMB } = await m.stop();
+  assert.ok(rssMB > 10); assert.ok(swapMB >= 0);
+});
+
+const hasFfmpeg = await run("ffmpeg", ["-hide_banner", "-encoders"]).then((r) => /libvpx-vp9/.test(r.stdout) && /libx264/.test(r.stdout), () => false);
+
+test("normalizeClip: .webm → mp4 H.264, dùng lại bản mới (mtime), lỗi chuyển → E_FILE kèm visual_ref", { skip: !hasFfmpeg && "thiếu ffmpeg libvpx-vp9/libx264" }, async () => {
+  const dir = await tmp(), src = path.join(dir, "clip.webm");
+  await run("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "testsrc=s=640x360:d=2:r=30", "-c:v", "libvpx-vp9", "-b:v", "200k", src]);
+  const out = await normalizeClip(src, { mediaDir: dir, ref: "s014" });
+  assert.equal(out, path.join(dir, "s014.mp4"));
+  const probe = JSON.parse((await run("ffprobe", ["-v", "error", "-show_entries", "stream=codec_name,width,height", "-of", "json", out])).stdout).streams[0];
+  assert.deepEqual([probe.codec_name, probe.width, probe.height], ["h264", 1920, 1080]);
+  const m1 = (await stat(out)).mtimeMs;
+  await normalizeClip(src, { mediaDir: dir, ref: "s014", convert: async () => { throw new Error("không được gọi"); } });
+  assert.equal((await stat(out)).mtimeMs, m1);
+  await utimes(src, new Date(), new Date(Date.now() + 5000));
+  await rejectsCode(normalizeClip(src, { mediaDir: dir, ref: "s014", convert: async () => { throw new Error("hỏng"); } }), "E_FILE");
+  await assert.rejects(normalizeClip(src, { mediaDir: dir, ref: "s014", convert: async () => { throw new Error("hỏng"); } }), (e) => e.details[0].visual_ref === "s014");
+  assert.equal(await normalizeClip(path.join(dir, "a.mp4"), { mediaDir: dir, ref: "x" }), path.join(dir, "a.mp4"));
+});
+
+test("prepareMedia: URL → tệp qua resolver, map → PNG + credit Natural Earth, clip .webm cục bộ → mp4", async () => {
+  const work = await tmp(), local = await tmp();
+  const webm = path.join(local, "v.webm"); await writeFile(webm, "x");
+  const doc = { scenes: [
+    { id: "a", type: "image", image: "https://upload.wikimedia.org/wikipedia/commons/a/ab/A.jpg", credit: { author: "Tác giả", license: "CC BY 4.0", source_page: "https://commons.wikimedia.org/wiki/File:A.jpg" } },
+    { id: "m", type: "map", map: { spec: { title: "Biển Đen", bbox: [26, 40, 42, 47.5], points: [{ id: "ist", label: "Istanbul", lon: 28.97, lat: 41.01 }] } } },
+    { id: "v", type: "video", image: webm, credit: { license: "tự tạo" } },
+    { id: "c", type: "card", card: { kind: "title" } },
+  ] };
+  let seen;
+  const deps = {
+    geo: { features: [] },
+    resolve: async (assets, o) => { seen = assets; await writeFile(path.join(o.mediaDir, `${assets[0].id}.jpg`), "j"); return { files: new Map([[assets[0].id, path.join(o.mediaDir, `${assets[0].id}.jpg`)]]), credits: [{ id: assets[0].id, credit_text: "Ảnh: Tác giả · CC BY 4.0" }], report: { warnings: [] } }; },
+    rasterize: async (svg, png) => { assert.match(await readFile(svg, "utf8"), /<svg/); await writeFile(png, "p"); },
+    convert: async (src, out) => { await writeFile(out, "m"); },
+  };
+  const r = await prepareMedia(doc, { workDir: work, allowedDirs: [local], deps });
+  assert.equal(seen.length, 1); assert.equal(seen[0].kind, "image"); assert.match(seen[0].id, /^[a-z0-9-]+$/);
+  const by = Object.fromEntries(r.doc.scenes.map((s) => [s.id, s]));
+  assert.match(by.a.file, /\.jpg$/); assert.match(by.m.map.file, /m-map\.png$/); assert.match(by.v.file, /\.mp4$/);
+  assert.equal(by.m.credit.license, "Natural Earth (public domain)"); assert.match(by.m.credit.credit_text, /Natural Earth/);
+  assert.ok(r.credits.some((c) => c.scene_id === "a") && r.credits.some((c) => c.scene_id === "m"));
+  assert.ok(r.allowedDirs.some((d) => d.endsWith(path.join("media"))));
+});
+
+test("narrateScenes: thời lượng thật gắn vào cảnh, cảnh ngắn được đệm tới minSec, mốc audio_start liên tục", { skip: !hasFfmpeg && "thiếu ffmpeg" }, async () => {
+  const out = await tmp();
+  const synth = async (list, { dir }) => Promise.all(list.map(async (s, i) => {
+    const file = path.join(dir, `${i}-${s.id.replace("#", "_")}.wav`), sec = 1 + (i % 2) * 0.5;
+    await run("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", `anullsrc=r=${SAMPLE_RATE}:cl=mono`, "-t", String(sec), file]).catch(async () => { await run("mkdir", ["-p", dir]); await run("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", `anullsrc=r=${SAMPLE_RATE}:cl=mono`, "-t", String(sec), file]); });
+    return { id: s.id, file, dur: sec };
+  }));
+  const doc = { schema: "openreup.scenes/1", aspect: "16:9", kind: "history", voice: "v", date: "2026-12-04", scenes: [
+    { id: "s1", type: "card", narration: "Câu một. Câu hai.", card: { kind: "title" } },
+    { id: "s2", type: "card", narration: "Chỉ một câu.", card: { kind: "title" }, duration_sec: 6 },
+  ] };
+  const r = await narrateScenes(doc, { voice: "v", rate: "+0%", concurrency: 1, outDir: out, minSec: 3, synth });
+  const [a, b] = r.doc.scenes;
+  assert.ok(Math.abs(a.tts_sec - 3) < 0.01); assert.ok(Math.abs(b.tts_sec - 6) < 0.01);
+  assert.equal(a.meta.audio_start, 0); assert.ok(Math.abs(b.meta.audio_start - a.meta.audio_end) < 1e-9);
+  assert.equal(a.meta.segments.length, 2); assert.ok(b.meta.pad_sec > 0);
+  assert.ok(Math.abs(r.master.totalSec - (a.tts_sec + b.tts_sec)) < 0.01);
+  assert.ok((await readdir(out)).includes("master_audio.wav"));
+});
+
+test("ranh giới: script-video không import news/ (narrate viết riêng)", async () => {
+  for (const f of ["input", "media", "narrate", "run", "cli"]) {
+    const src = await readFile(new URL(`../src/script-video/${f}.mjs`, import.meta.url), "utf8");
+    assert.doesNotMatch(src, /from\s+["'][^"']*\/news\//, `${f}.mjs import news/`);
+  }
+});
+
+test("chunkSubtitlePhrases: không ngắt giữa tên riêng/từ ghép, mỗi mảnh vừa một dòng", async () => {
+  const { chunkSubtitlePhrases } = await import("../src/video/subtitle-phrase.mjs");
+  const { SUBTITLE_MAX_W, subtitleWidth, chunkSubtitle } = await import("../src/video/overlay-plan.mjs");
+  const cases = [
+    ["Biển Đen đang nóng trở lại: tàu thương mại bị tấn công, và Thổ Nhĩ Kỳ, nước giữ eo biển, cảnh báo cả Nga lẫn Ukraine.", ["thương mại", "Thổ Nhĩ Kỳ", "Biển Đen", "tấn công"]],
+    ["Ngày 20/7/1936, tại Montreux, các nước ký công ước trao cho Thổ Nhĩ Kỳ quyền kiểm soát eo biển.", ["công ước", "Thổ Nhĩ Kỳ", "kiểm soát"]],
+    ["Cuối tháng 2/2022, khi chiến tranh Ukraine nổ ra, Ankara viện dẫn công ước này để hạn chế tàu chiến qua eo.", ["viện dẫn", "nổ ra", "công ước"]],
+    ["Năm 1915, quân đội New Zealand cùng đồng minh đổ bộ lên bán đảo Gallipoli và gặp sức kháng cự dữ dội của phòng tuyến Ottoman suốt nhiều tháng liền, khiến chiến dịch kéo dài hơn dự tính của Bộ Tư lệnh Anh.", ["New Zealand", "quân đội", "đồng minh", "Bộ Tư lệnh Anh"]],
+  ];
+  for (const [text, keep] of cases) {
+    const parts = chunkSubtitlePhrases(text);
+    assert.equal(parts.join(" "), text, "ghép lại phải đúng nguyên văn");
+    for (const p of parts) assert.ok(subtitleWidth(p) <= SUBTITLE_MAX_W, `mảnh quá rộng: ${p}`);
+    for (const k of keep) {
+      // cụm phải nằm trọn trong một mảnh
+      assert.ok(parts.some((p) => p.includes(k)), `cụm "${k}" bị tách: ${JSON.stringify(parts)}`);
+    }
+  }
+  assert.ok(chunkSubtitlePhrases(cases[2][0]).length >= 3, "câu dài phải chia nhiều khung");
+  // bản tin D9 không đổi: chunkSubtitle vẫn là hàm cũ
+  assert.deepEqual(chunkSubtitle("một hai ba"), ["một hai ba"]);
+});
+
+test("chunkSubtitlePhrases: 4 câu phụ đề không ngắt sai cụm nghĩa (lượng từ, động từ + bổ ngữ, chủ ngữ + vị ngữ)", async () => {
+  const { chunkSubtitlePhrases } = await import("../src/video/subtitle-phrase.mjs");
+  const { SUBTITLE_MAX_W, subtitleWidth } = await import("../src/video/overlay-plan.mjs");
+  const cases = [
+    ["Chiến dịch Dardanelles thất bại sau gần một năm, hàng chục nghìn người thiệt mạng.", ["gần một năm", "hàng chục nghìn"]],
+    ["Một đường nước nhỏ, một thỏa thuận gần trăm năm tuổi, được cho là góp phần giữ cho cuộc chiến đỡ lan rộng.", ["gần trăm năm tuổi", "giữ cho cuộc chiến"]],
+    ["Cuối tháng 2/2022, khi chiến tranh Ukraine nổ ra, Ankara viện dẫn công ước này để hạn chế tàu chiến qua eo.", ["Ukraine nổ ra"]],
+    ["Một eo biển chỗ hẹp nhất chỉ khoảng 700 mét, nhưng có thể quyết định tàu chiến nào được vào Biển Đen.", ["chỉ khoảng 700 mét"]],
+  ];
+  for (const [text, keep] of cases) {
+    const parts = chunkSubtitlePhrases(text);
+    assert.equal(parts.join(" "), text);
+    for (const p of parts) assert.ok(subtitleWidth(p) <= SUBTITLE_MAX_W, `mảnh quá rộng: ${p}`);
+    for (const k of keep) assert.ok(parts.some((p) => p.includes(k)), `cụm "${k}" bị tách: ${JSON.stringify(parts)}`);
+    for (const p of parts.slice(0, -1)) assert.ok(!/(^| )(gần|khoảng|hơn|chỉ|hàng|mỗi|các|những|một|vài|nhiều|giữ|trao)$/i.test(p), `mảnh kết thúc sai: ${p}`);
+  }
+});
+
+test("scriptToVideo: caption quá dài → E_PLAN kèm details, trước khi gọi resolve hay TTS", async () => {
+  const doc = { schema: "openreup.scenes/1", aspect: "16:9", kind: "history", scenes: [{ id: "s1", type: "image", narration: "Xin chào các bạn.", image: "https://upload.wikimedia.org/wikipedia/commons/a/a1/X.jpg", credit: { author: "A", license: "Public domain", source_page: "https://commons.wikimedia.org/wiki/File:X.jpg" }, caption: "W".repeat(40) }] };
+  let called = 0;
+  const out = await tmp();
+  await assert.rejects(
+    scriptToVideo({ doc }, { outRoot: out, deps: { config: {}, resolve: async () => { called++; throw new Error("không được gọi"); }, narrate: async () => { called++; throw new Error("không được gọi"); } } }),
+    (e) => e instanceof ScriptVideoError && e.code === "E_PLAN" && e.details.some((d) => d.code === "E_CAPTION_LONG"),
+  );
+  assert.equal(called, 0);
+  await assert.rejects(stat(path.join(out, "_s2v", "s2v-x")), /ENOENT/);
+  assert.deepEqual(await readdir(out), [], "chưa tạo thư mục việc");
+});
+

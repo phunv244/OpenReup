@@ -2,7 +2,7 @@
  * script_to_video: chuẩn hoá + kiểm đầu vào → { doc, opts }. Thuần (chỉ đọc doc_path nếu có), lỗi ném ScriptVideoError(code).
  * Lược đồ cảnh giữ nguyên openreup.scenes/1; kind chỉ history|video; M1 chỉ 16:9.
  */
-import { readFile } from "node:fs/promises";
+import { readFile, realpath } from "node:fs/promises";
 import path from "node:path";
 import { SCENES_SCHEMA } from "../video/scene-schema.mjs";
 
@@ -12,6 +12,19 @@ export class ScriptVideoError extends Error {
 export const DEFAULTS = Object.freeze({ voice: "vi-VN-NamMinhNeural", rate: "+0%", pacing: Object.freeze({ minSec: 3, maxSec: 20 }), concurrency: 1, kind: "history" });
 const KINDS_OK = ["history", "video"];
 const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+
+/** realpath của đường dẫn có thể chưa tồn tại: phân giải tổ tiên gần nhất đã có rồi nối phần còn lại (như validate.mjs). */
+async function realpathLoose(p) {
+  let cur = path.resolve(p), rest = "";
+  for (;;) {
+    try { return path.join(await realpath(cur), rest); } catch (e) {
+      if (e.code !== "ENOENT" && e.code !== "ENOTDIR") throw e;
+      const up = path.dirname(cur);
+      if (up === cur) return path.resolve(p);
+      rest = path.join(path.basename(cur), rest); cur = up;
+    }
+  }
+}
 const nfc = (v) => (typeof v === "string" ? v.normalize("NFC") : v);
 
 /** Ngày hôm nay theo giờ Việt Nam, YYYY-MM-DD. */
@@ -24,9 +37,12 @@ export async function normalizeInput(raw, { allowedDirs = [], now = new Date() }
   if ((raw.doc == null) === (raw.doc_path == null)) bad("E_ARG", "cần đúng một trong doc hoặc doc_path");
   let doc = raw.doc;
   if (raw.doc_path != null) {
-    const p = path.resolve(String(raw.doc_path));
-    if (!/\.json$/i.test(p) || !allowedDirs.some((d) => { const r = path.relative(path.resolve(d), p); return r && !r.startsWith("..") && !path.isAbsolute(r); })) bad("E_ARG", "doc_path phải là tệp .json trong thư mục cho phép");
-    try { doc = JSON.parse(await readFile(p, "utf8")); } catch (e) { bad("E_ARG", `không đọc được doc_path: ${e.message}`); }
+    const p = await realpathLoose(String(raw.doc_path)); // realpath: symlink trỏ ra ngoài vùng cho phép bị chặn (nhất quán với validate.mjs)
+    const roots = await Promise.all(allowedDirs.map((d) => realpathLoose(d)));
+    if (!/\.json$/i.test(p) || !roots.some((d) => { const r = path.relative(d, p); return r && !r.startsWith("..") && !path.isAbsolute(r); })) bad("E_ARG", "doc_path phải là tệp .json trong thư mục cho phép");
+    let text;
+    try { text = await readFile(p, "utf8"); } catch (e) { bad("E_ARG", `không đọc được doc_path (${e.code ?? "lỗi đọc"})`); }
+    try { doc = JSON.parse(text); } catch { bad("E_ARG", "doc_path không phải JSON hợp lệ"); } // không đưa thông điệp của JSON.parse: nó trích nội dung tệp
   }
   if (!isObj(doc) || !Array.isArray(doc.scenes) || !doc.scenes.length) bad("E_DOC", "doc phải có scenes không rỗng");
   const aspect = raw.aspect ?? doc.aspect ?? "16:9";

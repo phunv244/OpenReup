@@ -405,3 +405,26 @@ test("prepareMedia: clip .webm cục bộ trong allowedDirs → mp4 qua convert 
   assert.equal(r.doc.scenes[0].file, path.join(work, "media", "v-v.mp4"));
   await stat(r.doc.scenes[0].file);
 });
+
+test("normalizeInput: doc_path đi qua realpath — symlink ra ngoài bị chặn, tệp thật trong vùng đọc được, lỗi JSON không lộ nội dung", async () => {
+  const dir = await tmp(), outside = await tmp();
+  const secret = path.join(outside, "secret.json"); await writeFile(secret, '{"scenes": [BÍ-MẬT-XYZ');
+  const link = path.join(dir, "link.json"); await symlink(secret, link);
+  await rejectsCode(normalizeInput({ doc_path: link }, { allowedDirs: [dir] }), "E_ARG");
+  await assert.rejects(normalizeInput({ doc_path: link }, { allowedDirs: [dir] }), (e) => !/BÍ-MẬT/.test(e.message) && /thư mục cho phép/.test(e.message));
+  // symlink thư mục cũng bị chặn
+  const dlink = path.join(dir, "d"); await symlink(outside, dlink);
+  await writeFile(path.join(outside, "ok.json"), JSON.stringify(okDoc()));
+  await rejectsCode(normalizeInput({ doc_path: path.join(dlink, "ok.json") }, { allowedDirs: [dir] }), "E_ARG");
+  // đối chứng: tệp thật trong vùng + symlink trỏ tới tệp trong cùng vùng
+  const real = path.join(dir, "real.json"); await writeFile(real, JSON.stringify(okDoc()));
+  assert.equal((await normalizeInput({ doc_path: real }, { allowedDirs: [dir] })).doc.scenes.length, 1);
+  const inner = path.join(dir, "inner.json"); await symlink(real, inner);
+  assert.equal((await normalizeInput({ doc_path: inner }, { allowedDirs: [dir] })).doc.scenes.length, 1);
+  // thư mục cho phép bản thân là symlink: tệp trong đó vẫn đọc được (cả hai vế đều qua realpath)
+  const alias = path.join(await tmp(), "alias"); await symlink(dir, alias);
+  assert.equal((await normalizeInput({ doc_path: path.join(alias, "real.json") }, { allowedDirs: [alias] })).doc.scenes.length, 1);
+  // JSON hỏng trong vùng cho phép: thông báo không chứa nội dung tệp
+  const bad = path.join(dir, "bad.json"); await writeFile(bad, '{"scenes": [BÍ-MẬT-XYZ');
+  await assert.rejects(normalizeInput({ doc_path: bad }, { allowedDirs: [dir] }), (e) => e.code === "E_ARG" && !/BÍ-MẬT|XYZ/.test(e.message));
+});

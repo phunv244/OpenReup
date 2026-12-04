@@ -1,0 +1,16 @@
+/** Node 3 · Ảnh/nguồn: ảnh nằm trong assets/ của dự án → tài liệu cảnh input/doc.json (chỉ ảnh cục bộ, không tải mạng). */
+import { writeFileSync } from "node:fs";
+import path from "node:path";
+import { buildSceneDoc, parseScript } from "../doc-builder.mjs";
+import { listAssets } from "../repo.mjs";
+
+export default {
+  id: "assets", label: "Ảnh / nguồn", kind: "sync",
+  run({ dir, project, script }) {
+    const images = listAssets(project.id).map((a) => path.join(dir, "assets", a.name));
+    const { paragraphs } = parseScript(script);
+    const doc = buildSceneDoc(paragraphs, images, { voice: project.settings.voice });
+    writeFileSync(path.join(dir, "input", "doc.json"), JSON.stringify(doc, null, 2));
+    return { detail: { images: images.length, scenes: doc.scenes.length } };
+  },
+};

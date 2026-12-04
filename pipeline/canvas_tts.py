@@ -1,0 +1,59 @@
+"""Node "Đọc lời" của canvas: VieNeu TTS cục bộ → wav 48 kHz mono vào cache của script_to_video (khoá sha1(voice|rate|text)[:16]).
+Dùng: python pipeline/canvas_tts.py <sentences.json> <cache_dir> <voice> [rate]
+sentences.json: [{"id": "...", "text": "..."}]. Lỗi: in @@ERROR {code,message} ra stderr, thoát 1."""
+import hashlib, json, subprocess, sys, tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+
+def fail(code, message):
+    print("@@ERROR " + json.dumps({"code": code, "message": message}, ensure_ascii=False), file=sys.stderr, flush=True)
+    sys.exit(1)
+
+
+def main(argv):
+    if len(argv) < 4:
+        fail("E_ARG", "usage: canvas_tts.py <sentences.json> <cache_dir> <voice> [rate] [key_voice]")
+    items = json.loads(Path(argv[1]).read_text("utf8"))
+    cache = Path(argv[2]); cache.mkdir(parents=True, exist_ok=True)
+    voice, rate = argv[3], (argv[4] if len(argv) > 4 else "+0%")
+    key_voice = argv[5] if len(argv) > 5 else voice  # M1 chỉ nhận tên giọng edge: khoá cache dùng tên đó
+    from pipeline.common import FFMPEG_BIN
+    try:
+        from pipeline.tts import VieNeuEngine
+        eng = VieNeuEngine(voice)
+    except Exception as e:  # thiếu gói vieneu, giọng sai
+        fail("E_TTS_ENGINE", str(e))
+    todo = []
+    for it in items:
+        key = hashlib.sha1(f"{key_voice}|{rate}|{it['text']}".encode()).hexdigest()[:16]
+        wav = cache / f"{key}.wav"
+        if not wav.exists():
+            todo.append((it, wav))
+    print(f"@@PROGRESS {json.dumps({'pct': 2, 'label': f'VieNeu: {len(todo)}/{len(items)} câu cần đọc', 'eta': None, 'stage': 1})}", flush=True)
+    try:
+        for i, (it, wav) in enumerate(todo):
+            with tempfile.TemporaryDirectory() as td:
+                mp3 = Path(td) / "a.mp3"
+                if not eng.synth_mp3(it["text"], mp3):
+                    fail("E_TTS_EMPTY", f"VieNeu không tạo được âm thanh cho câu {it['id']}")
+                tmp = wav.with_suffix(".part.wav")
+                subprocess.run([FFMPEG_BIN, "-y", "-v", "error", "-i", str(mp3), "-ar", "48000", "-ac", "1", "-f", "wav", str(tmp)], check=True)
+                tmp.rename(wav)
+            pct = 2 + int(96 * (i + 1) / max(len(todo), 1))
+            print(f"@@PROGRESS {json.dumps({'pct': pct, 'label': f'Đọc câu {i + 1}/{len(todo)}', 'eta': None, 'stage': 1})}", flush=True)
+    except SystemExit:
+        raise
+    except Exception as e:
+        fail("E_TTS_RUN", f"{type(e).__name__}: {e}")
+    finally:
+        try:
+            VieNeuEngine.unload()
+        except Exception:
+            pass
+    print("@@RESULT " + json.dumps({"sentences": len(items), "synthesized": len(todo), "voice": voice}, ensure_ascii=False), flush=True)
+
+
+main(sys.argv)

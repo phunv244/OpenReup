@@ -19,6 +19,7 @@ import sourcesModule from "./modules/sources/index.mjs";
 import resourcesModule from "./modules/resources/index.mjs";
 import aiModule from "./modules/ai/index.mjs";
 import threadsModule from "./modules/threads/index.mjs";
+import canvasModule from "./modules/canvas/index.mjs";
 import videoModule from "./modules/video/index.mjs";
 
 /** Danh sách module của server. Thứ tự nạp do loader sắp theo deps. */
@@ -31,6 +32,7 @@ export const MODULES = [
   aiModule,
   threadsModule,
   videoModule,
+  canvasModule,
   // /api/functions: dựng từ hàm do mọi module khai (ctx.functions()), thứ tự theo FUNCTIONS trong routes/functions.mjs.
   { name: "functions", routes: (app, ctx) => functionRoutes(app, ctx.functions(), ctx.listen) },
 ];

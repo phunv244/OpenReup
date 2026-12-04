@@ -9,6 +9,7 @@ Tài liệu chuẩn hóa toàn bộ **Skill / Rule / Tool** và **Code Mode SDK*
 | Thành phần | Đường dẫn | Quy tắc bắt buộc |
 |---|---|---|
 | Subpackage cô lập | `packages/threads/` (`@openreup/threads`) | Cô lập Remotion 4.0.547 + React 18 khỏi Next.js 16 + React 19; mọi đường dẫn đều resolve động qua `src/paths.ts` (0 path hardcode). |
+| Lõi dựng cảnh (gói thứ hai) | `packages/politics-daily/` | Lõi `openreup.scenes/1` (Remotion **4.0.484**, khác `packages/threads` 4.0.547; không trộn hai gói). Ranh giới import: lõi `src/video/`, `src/media/`, `render/`, `tts.mjs` không import `adapter/`, `script/`, `news/`, `script-video/` (test `video-scenes.test.mjs`). `script_to_video` đi qua hàng đợi chung `spawnTask`, chạy tuần tự với dub/threads; server chỉ ghi `input.json` rồi gọi CLI, không import gói này. |
 | Backend Plugin | `server/modules/threads/` | Đủ 5 file (`index.mjs`, `routes.mjs`, `service.mjs`, `repo.mjs`, `functions.mjs`), đăng ký vào `server/app.mjs` và `server/routes/functions.mjs`. |
 | Cơ sở dữ liệu | `data/openreup.db` (`node:sqlite` WAL) | Bảng `threads_jobs` dùng chung kết nối SQLite WAL với `OpenReup`. |
 | Hàng đợi GPU | `server/lib/tasks.mjs` (`spawnTask`) | **1 GPU Queue duy nhất** toàn hệ thống; bỏ hoàn toàn sidecar `:23334`. |
@@ -40,6 +41,17 @@ Chuẩn stdout:
 - File xuất: `SAVED_FILE:::downloads/threads/<filename>.mp4`
 - Kết quả JSON: `@@RESULT {"ok":true,"data":{...}}`
 
+### CLI `script-video` (`packages/politics-daily/src/script-video/cli.mjs`)
+
+`node packages/politics-daily/src/script-video/cli.mjs <input.json> [outRoot=downloads] [allowedDir...]` (server gọi qua `spawnTask("script_to_video", …)`).
+- Đầu vào `input.json`: `{ doc | doc_path, aspect?, voice?, rate?, pacing?{min_sec,max_sec}, concurrency?, job_id? }` (xem §3).
+- Stdout: `@@PROGRESS {pct,label,eta,stage}`, `SAVED_FILE:::downloads/<kind>/<ngày>-<job_id>/video.mp4`, dòng cuối `@@RESULT {mp4,out_dir,duration_sec,width,height,credits,warnings,timings,mem,build_report}`.
+- Lỗi: in `@@ERROR {"code","message","details"}` ra stderr, thoát mã `1` (thiếu tham số: `2`). Mã: `E_ARG`, `E_DOC`, `E_SOURCE_BLOCKED`, `E_CREDIT_MISSING`, `E_MEDIA`, `E_FILE`, `E_PLAN`, `E_MAP`, `E_RANGE`, `E_RUN`, `E_MAP_TITLE_LONG`, `E_MAP_TITLE_GAP`, `E_GEO_SHA`.
+  - `E_MEDIA`: tải/kiểm tư liệu lỗi; `details[].code` ∈ {`E_DOWNLOAD`, `E_ASSET`, `E_LICENSE`}.
+  - `E_PLAN`: lớp phủ không vừa khung. Kiểm sớm bằng bản probe (câu tách như lời đọc, thời lượng chia đều) trước khi tải media và chạy TTS, và kiểm lại khi dựng. Mã chiều rộng nằm trong `details[].code` ∈ {`E_CAPTION_LONG`, `E_CREDIT_LONG`, `E_SUBTITLE_LONG`, `E_TITLE_LONG`, `E_MAP_COVER`}.
+  - `E_MAP`: dựng bản đồ lỗi (không có mã riêng từ bước vẽ). `E_RANGE`: `range` dựng không hợp lệ hoặc không có cảnh nào. `E_RUN`: lỗi không có mã (mặc định của CLI).
+- Tạm: `<outRoot>/_s2v/<job_id>/` (xoá khi xong); cache dùng chung `<outRoot>/_s2v/cache/` (ảnh đã tải; `tts/` cho lời đọc).
+
 ---
 
 ## 3. MCP & REST Function Calling (`/api/functions` + `mcp-server.mjs`)
@@ -52,6 +64,12 @@ Chuẩn stdout:
 | `threads_reup_pipeline` | `POST /api/threads/reup` | Có (`spawnTask`) | Reup video Threads 6 bước, hỗ trợ `original_audio_volume_pct` `0–200`, `delogo`, `subcover`, `burn_sub`, `agy_model`. |
 | `threads_scrape_post` | `POST /api/threads/scrape` | Có (`spawnTask`) | Cào bài viết Threads 2 tầng (trả `ERR_VIDEO_ONLY_POST` nếu bài chỉ có video). |
 | `threads_list_jobs` | đọc `threads_jobs` | Không (`nolog`) | Liệt kê lịch sử job Threads từ `data/openreup.db`. |
+
+Module `video` (`server/modules/video/`, slot `video` trong `FUNCTIONS`):
+
+| Tên tool | Route nội bộ | Chạy nền | Mô tả |
+|---|---|---|---|
+| `script_to_video` | `POST /api/video/script` | Có (`spawnTask`) | Dựng video 16:9 1920×1080 (H.264 + AAC) từ cảnh `openreup.scenes/1` (`kind` history\|video). Tham số: `doc` hoặc `doc_path`, `aspect` (chỉ `16:9` ở M1), `voice` (mặc định `vi-VN-NamMinhNeural`), `rate` (`+0%`), `pacing {min_sec,max_sec}` (mặc định `{3,20}`), `concurrency` `1–4` (mặc định `1`; dùng 2 chỉ khi RAM trống ≥ 4 GB và không có job dựng khác), `job_id`. Kết quả: `mp4`, `out_dir`, `duration_sec`, `width`, `height`, `credits[]`, `warnings[]`, `timings{tts,media,map,stage,bundle,render,mux,total}`, `mem{peak_tree_rss_mb,peak_tree_rss_swap_mb}`, `build_report`. Ra `downloads/<kind>/<ngày>-<job_id>/` (tồn tại thì lỗi, không ghi đè). Cảnh `map` khai `map.spec {title, bbox?, points[{id,label,lon,lat}], highlight?, tints?}`. |
 
 ---
 
@@ -92,6 +110,17 @@ Mọi hàm đều trả về `CodeModeResult<T>` (`{ ok, success, data | error, 
 3. **`probeReupNvenc(options?)`** — Kiểm tra thực tế 0.2s `h264_nvenc`, trả `{ available, encoder, reason }`.
 4. **`buildOriginalAudioDspFilter({ originalAudioVolumePct })`** — Kiểm chứng và sinh chuỗi filter FFmpeg (`volume` + `alimiter` khi `>100%`).
 
+### 4.3. Lõi cảnh `openreup.scenes/1` (`packages/politics-daily/src/`, hàm JS `.mjs`, không nằm trong `packages/threads/dist/code-mode`)
+
+| Hàm | Vị trí | Ghi chú |
+|---|---|---|
+| `scriptToVideo(raw, {outRoot, allowedDirs, edgeBin, geoVnmDir, keepWork, deps})` | `script-video/run.mjs` | Chuẩn hoá → kiểm sớm (nguồn/credit) → media → TTS + master → `renderScenesVideo`. Ném `ScriptVideoError(code)`. |
+| `normalizeInput`, `prepareMedia`, `normalizeClip`, `narrateScenes`, `splitSentences` | `script-video/{input,media,narrate}.mjs` | `normalizeClip`: clip không phải `.mp4` (vd `.webm`) → mp4 qua `prepareBroll`, cache theo mtime, lỗi → `E_FILE` kèm `visual_ref`. |
+| `planSceneOverlays(doc, {width:1920,height:1080})` | `video/overlay-generic.mjs` | Lớp phủ cho `history\|video`: phụ đề theo câu, chú thích `caption`, dòng ghi công + nhãn luôn hiện trên cảnh ảnh/clip; cảnh map chỉ phụ đề, giữ `MAP_SAFE` trống. |
+| `genericLayer`, `textCardLayer` | `media/cards.mjs` | Lớp SVG chung cho cảnh ảnh/clip/map và thẻ chữ. |
+| `renderScenesVideo(..., {validateOpts, planner})` | `video/render.mjs` | Tham số mới, mặc định giữ hành vi cũ (nhịp 5–8 s, `planOverlays`). |
+| `sampleTreeMem(ms)` | `video/render.mjs` | Đỉnh RSS + swap (`VmSwap`) của cây tiến trình; `sampleTreeRss` giữ nguyên chữ ký. |
+
 ---
 
 ## 5. Lệnh kiểm thử & Build chuẩn
@@ -102,8 +131,11 @@ npm --prefix packages/threads run typecheck
 npm --prefix packages/threads run build
 npm --prefix packages/threads test
 
-# 2. Backend API tests (OpenReup)
+# 2. Backend API tests (OpenReup); sửa/thêm hàm thì cập nhật snapshot: UPDATE_SNAPSHOT=1 npm run test:api
 npm run test:api
+
+# 2b. Lõi cảnh politics-daily (cần `npm ci` trong gói; Remotion 4.0.484)
+npm --prefix packages/politics-daily test
 
 # 3. Python pipeline tests
 npm test

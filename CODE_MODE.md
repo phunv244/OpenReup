@@ -46,10 +46,10 @@ Chuẩn stdout:
 `node packages/politics-daily/src/script-video/cli.mjs <input.json> [outRoot=downloads] [allowedDir...]` (server gọi qua `spawnTask("script_to_video", …)`).
 - Đầu vào `input.json`: `{ doc | doc_path, aspect?, voice?, rate?, pacing?{min_sec,max_sec}, concurrency?, job_id? }` (xem §3).
 - Stdout: `@@PROGRESS {pct,label,eta,stage}`, `SAVED_FILE:::downloads/<kind>/<ngày>-<job_id>/video.mp4`, dòng cuối `@@RESULT {mp4,out_dir,duration_sec,width,height,credits,warnings,timings,mem,build_report}`.
-- Lỗi: in `@@ERROR {"code","message","details"}` ra stderr, thoát mã `1` (thiếu tham số: `2`). Mã: `E_ARG`, `E_DOC`, `E_SOURCE_BLOCKED`, `E_CREDIT_MISSING`, `E_MEDIA`, `E_FILE`, `E_PLAN`, `E_MAP`, `E_RANGE`, `E_RUN`, `E_MAP_TITLE_LONG`, `E_MAP_TITLE_GAP`, `E_GEO_SHA`.
+- Lỗi: in `@@ERROR {"code","message","details"}` ra stderr, thoát mã `1` (thiếu tham số: `2`). Mã: `E_ARG`, `E_DOC`, `E_SOURCE_BLOCKED`, `E_CREDIT_MISSING`, `E_MEDIA`, `E_FILE`, `E_PLAN`, `E_MAP`, `E_RANGE`, `E_RUN`, `E_MAP_TITLE_LONG`, `E_MAP_TITLE_GAP`, `E_GEO_SHA`, `E_GEO_VNM`, `E_GEO_PATH`. Mã lỗi hệ thống (ENOENT, EACCES, ERR_*…) được gói thành `E_RUN`, mã gốc nằm ở `details[0].original_code`.
   - `E_MEDIA`: tải/kiểm tư liệu lỗi; `details[].code` ∈ {`E_DOWNLOAD`, `E_ASSET`, `E_LICENSE`}.
   - `E_PLAN`: lớp phủ không vừa khung. Kiểm sớm bằng bản probe (câu tách như lời đọc, thời lượng chia đều) trước khi tải media và chạy TTS, và kiểm lại khi dựng. Mã chiều rộng nằm trong `details[].code` ∈ {`E_CAPTION_LONG`, `E_CREDIT_LONG`, `E_SUBTITLE_LONG`, `E_TITLE_LONG`, `E_MAP_COVER`}.
-  - `E_MAP`: dựng bản đồ lỗi (không có mã riêng từ bước vẽ). `E_RANGE`: `range` dựng không hợp lệ hoặc không có cảnh nào. `E_RUN`: lỗi không có mã (mặc định của CLI).
+  - `E_MAP`: toạ độ `map.spec` sai, báo sớm trước khi tải media và chạy TTS (`details[]` có `{code:"E_MAP", scene_id, at, message}`): `lon`/`lat` không phải số hữu hạn hoặc ngoài [-180,180]/[-90,90] (điểm và tuyến), `bbox` không đủ 4 số hoặc đảo ngược/rỗng (cần W<E, S<N; bbox vắt kinh tuyến 180° chưa hỗ trợ). Cũng ra khi bước vẽ bản đồ lỗi mà không có mã riêng. `E_RANGE`: `range` dựng không hợp lệ hoặc không có cảnh nào. `E_RUN`: lỗi không có mã hoặc mã hệ thống (CLI gói lại, giữ mã gốc trong `details[0].original_code`). `E_GEO_VNM`: cảnh có Biển Đông nhưng thiếu bộ dữ liệu `ne_10m_admin_0_countries_vnm`. `E_GEO_PATH`: `geoVnmDir` chưa cấu hình hoặc không đọc được tệp trong đó. `E_ARG` cũng báo thư mục ra `downloads/<kind>/<ngày>-<job_id>/` đã tồn tại (kiểm trước TTS), `rate` ngoài −50%…+100%, và `doc_path` (sau realpath) nằm ngoài thư mục cho phép.
 - Tạm: `<outRoot>/_s2v/<job_id>/` (xoá khi xong); cache dùng chung `<outRoot>/_s2v/cache/` (ảnh đã tải; `tts/` cho lời đọc).
 
 ---
@@ -69,7 +69,7 @@ Module `video` (`server/modules/video/`, slot `video` trong `FUNCTIONS`):
 
 | Tên tool | Route nội bộ | Chạy nền | Mô tả |
 |---|---|---|---|
-| `script_to_video` | `POST /api/video/script` | Có (`spawnTask`) | Dựng video 16:9 1920×1080 (H.264 + AAC) từ cảnh `openreup.scenes/1` (`kind` history\|video). Tham số: `doc` hoặc `doc_path`, `aspect` (chỉ `16:9` ở M1), `voice` (mặc định `vi-VN-NamMinhNeural`), `rate` (`+0%`), `pacing {min_sec,max_sec}` (mặc định `{3,20}`), `concurrency` `1–4` (mặc định `1`; dùng 2 chỉ khi RAM trống ≥ 4 GB và không có job dựng khác), `job_id`. Kết quả: `mp4`, `out_dir`, `duration_sec`, `width`, `height`, `credits[]`, `warnings[]`, `timings{tts,media,map,stage,bundle,render,mux,total}`, `mem{peak_tree_rss_mb,peak_tree_rss_swap_mb}`, `build_report`. Ra `downloads/<kind>/<ngày>-<job_id>/` (tồn tại thì lỗi, không ghi đè). Cảnh `map` khai `map.spec {title, bbox?, points[{id,label,lon,lat}], highlight?, tints?}`. |
+| `script_to_video` | `POST /api/video/script` | Có (`spawnTask`) | Dựng video 16:9 1920×1080 (H.264 + AAC) từ cảnh `openreup.scenes/1` (`kind` history\|video). Tham số: `doc` hoặc `doc_path`, `aspect` (chỉ `16:9` ở M1), `voice` (mặc định `vi-VN-NamMinhNeural`), `rate` (`+0%`), `pacing {min_sec,max_sec}` (mặc định `{3,20}`), `concurrency` `1–4` (mặc định `1`; dùng 2 chỉ khi RAM trống ≥ 4 GB và không có job dựng khác), `job_id`. Kết quả: `mp4`, `out_dir`, `duration_sec`, `width`, `height`, `credits[]`, `warnings[]`, `timings{tts,media,map,stage,bundle,render,mux,total}`, `mem{peak_tree_rss_mb,peak_tree_rss_swap_mb,swap_used_delta_mb}`, `build_report`. Ra `downloads/<kind>/<ngày>-<job_id>/` (tồn tại thì lỗi, không ghi đè). Gửi `job_id` trùng với job đang chạy, đang chờ hoặc đã xong (còn `_s2v/jobs/<job_id>/input.json`): HTTP `409`, `input.json` cũ giữ nguyên; đổi `job_id` để chạy lại. `rate` trong −50%…+100%. `mem.peak_tree_rss_swap_mb` = đỉnh của tổng (VmRSS+VmSwap) từng mẫu của cả cây tiến trình (ngân sách ≤ 3 500 MB tính trên số này); `swap_used_delta_mb` = swap hệ thống dùng thêm so với lúc bắt đầu; đo hỏng (thiếu `ps`/`/proc`) thì có cảnh báo `mem_unmeasured`. Cảnh `map` khai `map.spec {title, bbox?, points[{id,label,lon,lat}], highlight?, tints?}`. |
 
 ---
 
@@ -119,7 +119,7 @@ Mọi hàm đều trả về `CodeModeResult<T>` (`{ ok, success, data | error, 
 | `planSceneOverlays(doc, {width:1920,height:1080})` | `video/overlay-generic.mjs` | Lớp phủ cho `history\|video`: phụ đề theo câu, chú thích `caption`, dòng ghi công + nhãn luôn hiện trên cảnh ảnh/clip; cảnh map chỉ phụ đề, giữ `MAP_SAFE` trống. |
 | `genericLayer`, `textCardLayer` | `media/cards.mjs` | Lớp SVG chung cho cảnh ảnh/clip/map và thẻ chữ. |
 | `renderScenesVideo(..., {validateOpts, planner})` | `video/render.mjs` | Tham số mới, mặc định giữ hành vi cũ (nhịp 5–8 s, `planOverlays`). |
-| `sampleTreeMem(ms)` | `video/render.mjs` | Đỉnh RSS + swap (`VmSwap`) của cây tiến trình; `sampleTreeRss` giữ nguyên chữ ký. |
+| `sampleTreeMem(ms)` | `video/render.mjs` | Lấy mẫu cả cây tiến trình; mỗi mẫu cộng VmRSS + VmSwap rồi lấy đỉnh. `stop()` (gọi lại được) trả `{rssMB, swapMB, rssSwapMB, swapDeltaMB, samples, warning}`; `warning` ≠ null khi đo hỏng. `sampleTreeRss` giữ nguyên chữ ký. `renderScenesVideo` nhận `memSampler` để dùng chung một sampler. |
 
 ---
 

@@ -258,3 +258,29 @@ test("chunkSubtitlePhrases: số đi liền đơn vị/danh từ đếm (700 mé
   const tail = chunkSubtitlePhrases("Quân đội đông tới 700, nhưng trận đánh vẫn kéo dài thêm nhiều ngày liền", 500);
   assert.ok(tail.some((p) => p.endsWith("700,")), JSON.stringify(tail));
 });
+
+test("chunkSubtitlePhrases: 'nổ ra' không là khối cứng với tên riêng sau nó; vẫn chia được, mỗi mảnh ≤ maxW, không tách 'nổ | ra' hay 'chiến tranh | Ukraine'", async () => {
+  const { chunkSubtitlePhrases } = await import("../src/video/subtitle-phrase.mjs");
+  const { subtitleWidth } = await import("../src/video/overlay-plan.mjs");
+  const text = "Khi chiến tranh Ukraine nổ ra Thổ Nhĩ Kỳ viện dẫn công ước Montreux";
+  // maxW hẹp ép khối "Ukraine nổ ra Thổ Nhĩ Kỳ" phải tách: mã cũ ra "Ukraine nổ | ra Thổ Nhĩ"
+  for (const maxW of [440, 460]) {
+    const parts = chunkSubtitlePhrases(text, maxW);
+    assert.equal(parts.join(" "), text);
+    assert.ok(parts.length > 1);
+    for (const p of parts) assert.ok(subtitleWidth(p) <= maxW, `mảnh quá rộng (${maxW}): ${p}`);
+    assert.ok(parts.some((p) => p.includes("nổ ra")), `"nổ ra" bị tách (maxW ${maxW}): ${JSON.stringify(parts)}`);
+    assert.ok(!parts.some((p) => /^ra( |$)/.test(p) || / nổ$/.test(p)), `mảnh bắt đầu bằng "ra" hoặc kết thúc bằng "nổ": ${JSON.stringify(parts)}`);
+  }
+  // đối chứng: danh từ ghép + tên riêng vẫn không bị tách khi có chỗ ngắt khác ("chiến tranh Ukraine", "công ước Montreux")
+  for (const maxW of [900, 1000]) {
+    const parts = chunkSubtitlePhrases(text, maxW);
+    assert.ok(!parts.slice(0, -1).some((p) => /(chiến tranh|công ước)$/.test(p)), `danh từ ghép bị tách khỏi tên riêng (${maxW}): ${JSON.stringify(parts)}`);
+  }
+  // câu dài không dấu phẩy ở độ rộng thật: chia được, mỗi mảnh ≤ 1556 px, "nổ ra" và "Thổ Nhĩ Kỳ" nguyên vẹn
+  const long = "Hồi cuối tháng hai khi chiến tranh Ukraine nổ ra Thổ Nhĩ Kỳ viện dẫn công ước Montreux để hạn chế tàu chiến của mọi bên";
+  const { SUBTITLE_MAX_W } = await import("../src/video/overlay-plan.mjs");
+  const parts = chunkSubtitlePhrases(long);
+  assert.ok(parts.length >= 2 && parts.every((p) => subtitleWidth(p) <= SUBTITLE_MAX_W));
+  assert.ok(parts.some((p) => p.includes("nổ ra")) && parts.some((p) => p.includes("Thổ Nhĩ Kỳ")));
+});

@@ -17,8 +17,10 @@ const COMPOUNDS = [
 ];
 /** Các cặp âm tiết liền nhau thuộc cùng một từ ghép. */
 const PAIRS = new Set(COMPOUNDS.flatMap((c) => { const p = c.split(" "); return p.slice(1).map((x, k) => `${p[k]} ${x}`); }));
-/** Âm tiết cuối của từ ghép: từ ghép + tên riêng đứng sau (chiến tranh Ukraine, công ước Montreux) là một cụm. */
-const COMPOUND_TAILS = new Set(COMPOUNDS.map((c) => c.split(" ").at(-1)));
+/** Động từ không mang tân ngữ: sau nó là chủ ngữ/cụm khác, không phải bổ ngữ (nổ ra | Thổ Nhĩ Kỳ viện dẫn...), nên không tính là "từ ghép + tên riêng". */
+const INTRANSITIVE = new Set(["nổ ra", "lan ra", "thiệt mạng", "thất bại"]);
+/** Âm tiết cuối của từ ghép danh từ: từ ghép + tên riêng đứng sau (chiến tranh Ukraine, công ước Montreux) là một cụm. */
+const COMPOUND_TAILS = new Set(COMPOUNDS.filter((c) => !INTRANSITIVE.has(c)).map((c) => c.split(" ").at(-1)));
 /** Đơn vị / danh từ đếm đi liền sau số: "700 mét", "5 %", "100 năm", "20 nghìn người". Số không được tách khỏi chúng. */
 const UNITS = new Set([
   "m", "km", "cm", "mm", "kg", "g", "tấn", "mét", "dặm", "hải", "lý", "ki-lô-mét", "km/h", "%", "độ", "phần",

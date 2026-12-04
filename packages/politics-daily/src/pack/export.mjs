@@ -1,12 +1,12 @@
 #!/usr/bin/env node
-// Dùng: node src/pack/export.mjs [--topic T1] [--dir <thư mục fixture>] [--out <thư mục>]
+// Dùng: node src/pack/export.mjs [--topic T1|T1,T2|all] [--dir <thư mục fixture>] [--out <thư mục>]
 // Từ fixture ghi: <T>.json (schema Juno), <T>.voice.txt (lời đọc), <T>.credits.txt (dòng ghi công ảnh).
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DEFAULT_OUT } from "./build.mjs";
 import { toJunoTopic, validateJuno } from "./juno.mjs";
-import { imageCredit, renderFact, speakableFacts } from "./rules.mjs";
+import { hiddenTerms, imageCredit, imageHasHidden, renderFact, speakableFacts } from "./rules.mjs";
 
 /** Lời đọc: tiêu đề, tóm tắt, dữ kiện được phép đọc (qua renderFact), phát ngôn kèm bên. CẦN KIỂM không bao giờ ra. */
 export function voiceScript(t) {
@@ -17,7 +17,8 @@ export function voiceScript(t) {
 
 /** Dòng ghi công hiện trên màn hình. Ảnh bị loại không có dòng. CC BY-SA luôn kèm giấy phép + tác giả (nằm trong attribution_text). */
 export function creditLines(t) {
-  return t.images.filter((i) => !i.excluded).map((i) => {
+  const terms = hiddenTerms(t);
+  return t.images.filter((i) => !i.excluded && !imageHasHidden(i, terms)).map((i) => {
     const line = imageCredit(i);
     const cap = i.is_archive ? `${i.caption}\n   ` : "";
     return `${i.id}: ${cap}${line}${/SA/.test(i.license) ? "  [CC BY-SA: giữ cùng giấy phép nếu chỉnh sửa]" : ""}`;
@@ -39,7 +40,11 @@ export function exportTopic(id, { dir = DEFAULT_OUT, out = dir } = {}) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const arg = (k) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : undefined; };
   try {
-    const r = exportTopic(arg("--topic") ?? "T1", { dir: arg("--dir"), out: arg("--out") });
-    console.log(`${r.juno.topic_id}: facts=${r.juno.facts.length} (schema Juno hợp lệ), ảnh ghi công=${r.credits.length}`);
+    const sel = arg("--topic") ?? "T1";
+    const ids = sel === "all" ? ["T1", "T2", "T3", "T4"] : sel.split(",");
+    for (const id of ids) {
+      const r = exportTopic(id, { dir: arg("--dir"), out: arg("--out") });
+      console.log(`${r.juno.topic_id}: facts=${r.juno.facts.length} (schema Juno hợp lệ), ảnh ghi công=${r.credits.length}`);
+    }
   } catch (e) { console.error(e.message); process.exit(1); }
 }

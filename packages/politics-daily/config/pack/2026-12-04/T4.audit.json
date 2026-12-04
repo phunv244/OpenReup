@@ -137,7 +137,7 @@
       ],
       "override": {
         "match": "Ủy ban dự định ra trát",
-        "decided_by": "PM (giao 9eaab8b0, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
+        "decided_by": "Juno duyệt 05/12 03:45 theo gói Research 3c4814af",
         "reason": "CẦN KIỂM: cần nguồn thứ hai."
       }
     },
@@ -157,7 +157,7 @@
       "speakable": true,
       "override": {
         "match": "Nvidia tài trợ 25 triệu USD",
-        "decided_by": "PM (giao 9eaab8b0, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
+        "decided_by": "Juno duyệt 05/12 03:45 theo gói Research 3c4814af",
         "reason": "Giữ lại chi tiết \"ông Huang xác nhận tại phiên điều trần\" bị cắt cùng chú thích nguồn."
       }
     },
@@ -173,7 +173,7 @@
       "raw": "Quan hệ của Alice Huang với tình báo Trung Quốc: [THEO cáo buộc của quan chức Mỹ] (BBC). Ông Huang nói ông không tin bà là điệp viên. Không được đọc như sự thật.",
       "override": {
         "match": "Quan hệ của Alice Huang",
-        "decided_by": "PM (giao 9eaab8b0, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
+        "decided_by": "Juno duyệt 05/12 03:45 theo gói Research 3c4814af",
         "reason": "Tách cáo buộc của quan chức Mỹ khỏi lời phủ nhận của ông Huang; mỗi bên một dữ kiện."
       },
       "unverified": false,
@@ -191,7 +191,7 @@
       "raw": "Quan hệ của Alice Huang với tình báo Trung Quốc: [THEO cáo buộc của quan chức Mỹ] (BBC). Ông Huang nói ông không tin bà là điệp viên. Không được đọc như sự thật.",
       "override": {
         "match": "Quan hệ của Alice Huang",
-        "decided_by": "PM (giao 9eaab8b0, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
+        "decided_by": "Juno duyệt 05/12 03:45 theo gói Research 3c4814af",
         "reason": "Tách cáo buộc của quan chức Mỹ khỏi lời phủ nhận của ông Huang; mỗi bên một dữ kiện."
       },
       "unverified": false,
@@ -209,7 +209,7 @@
       "raw": "Megaspeed chuyển chip sang Trung Quốc: chính quyền Mỹ điều tra từ năm 2024 và Nvidia đưa Megaspeed vào danh sách cấm giao hàng từ tháng 6/2025; còn [THEO Nvidia], cuộc điều tra nội bộ \"không tìm thấy bằng chứng\". Tuy vậy, ông Huang kể rằng trong chuyến thăm năm 2025, phía Megaspeed \"có vẻ không muốn chúng tôi xem một số thùng hàng\" (BBC).",
       "override": {
         "match": "Megaspeed chuyển chip sang Trung Quốc",
-        "decided_by": "PM (giao 9eaab8b0, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
+        "decided_by": "Juno duyệt 05/12 03:45 theo gói Research 3c4814af",
         "reason": "Tách ba bên: chính quyền Mỹ, Nvidia, ông Huang; mỗi lời có tên bên."
       },
       "unverified": false,
@@ -227,7 +227,7 @@
       "raw": "Megaspeed chuyển chip sang Trung Quốc: chính quyền Mỹ điều tra từ năm 2024 và Nvidia đưa Megaspeed vào danh sách cấm giao hàng từ tháng 6/2025; còn [THEO Nvidia], cuộc điều tra nội bộ \"không tìm thấy bằng chứng\". Tuy vậy, ông Huang kể rằng trong chuyến thăm năm 2025, phía Megaspeed \"có vẻ không muốn chúng tôi xem một số thùng hàng\" (BBC).",
       "override": {
         "match": "Megaspeed chuyển chip sang Trung Quốc",
-        "decided_by": "PM (giao 9eaab8b0, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
+        "decided_by": "Juno duyệt 05/12 03:45 theo gói Research 3c4814af",
         "reason": "Tách ba bên: chính quyền Mỹ, Nvidia, ông Huang; mỗi lời có tên bên."
       },
       "unverified": false,
@@ -245,7 +245,7 @@
       "raw": "Megaspeed chuyển chip sang Trung Quốc: chính quyền Mỹ điều tra từ năm 2024 và Nvidia đưa Megaspeed vào danh sách cấm giao hàng từ tháng 6/2025; còn [THEO Nvidia], cuộc điều tra nội bộ \"không tìm thấy bằng chứng\". Tuy vậy, ông Huang kể rằng trong chuyến thăm năm 2025, phía Megaspeed \"có vẻ không muốn chúng tôi xem một số thùng hàng\" (BBC).",
       "override": {
         "match": "Megaspeed chuyển chip sang Trung Quốc",
-        "decided_by": "PM (giao 9eaab8b0, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
+        "decided_by": "Juno duyệt 05/12 03:45 theo gói Research 3c4814af",
         "reason": "Tách ba bên: chính quyền Mỹ, Nvidia, ông Huang; mỗi lời có tên bên."
       },
       "unverified": false,
@@ -266,7 +266,7 @@
       "speakable": true,
       "override": {
         "match": "Trump nói Bộ Tư pháp hiện chưa",
-        "decided_by": "PM (giao 9eaab8b0, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
+        "decided_by": "Juno duyệt 05/12 03:45 theo gói Research 3c4814af",
         "reason": "Dữ kiện là lời Trump, nêu bên công bố."
       }
     }

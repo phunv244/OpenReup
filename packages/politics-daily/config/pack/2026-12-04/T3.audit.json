@@ -1,10 +1,10 @@
 {
   "schema_version": 2,
   "topic_id": "T3",
-  "title": "Eo biển Hormuz sau 9 tháng chiến tranh Mỹ–Iran: 150 tàu bị tấn công, Mỹ phong tỏa",
+  "title": "Eo biển Hormuz sau 9 tháng chiến tranh Mỹ–Iran: khoảng 150 vụ tấn công nhằm vào tàu, Mỹ phong tỏa",
   "title_original": "Eo biển Hormuz sau 9 tháng chiến tranh Mỹ–Iran: 150 tàu bị tấn công, Mỹ phong tỏa, UAV Iran được cho là phá hủy radar Patriot ở Bahrain",
   "title_override": {
-    "decided_by": "PM (tạm, chờ Juno/Research Lead xác nhận)",
+    "decided_by": "Juno duyệt 05/12 03:45 theo gói Research 3c4814af",
     "reason": "Tiêu đề gốc nêu UAV Iran được cho là phá hủy radar Patriot ở Bahrain, dữ kiện CẦN KIỂM (một nguồn NYT, Lầu Năm Góc bác) nên bỏ cụm đó."
   },
   "summary": [
@@ -90,7 +90,7 @@
       "read_note": "Lưu ý cách đếm: Al Jazeera dẫn IMO ghi \"150 vụ\" tính đến 2/12; VietnamPlus dẫn Anadolu (tổng hợp từ UKMTO và phía Iran) ghi \"150 tàu\". Khi đọc nên nói \"khoảng 150 vụ tấn công nhằm vào tàu\".",
       "override": {
         "match": "Ít nhất 150 vụ tấn công tàu",
-        "decided_by": "PM (giao 1a9bfe4d, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
+        "decided_by": "Juno duyệt 05/12 03:45 theo gói Research 3c4814af",
         "reason": "Tách 150 vụ (Al Jazeera dẫn IMO; VietnamPlus dẫn Anadolu) khỏi 26 thủy thủ (chỉ Al Jazeera dẫn IMO); thương vong phải kèm đúng bên công bố."
       },
       "unverified": false,
@@ -120,7 +120,7 @@
       ],
       "override": {
         "match": "Ít nhất 150 vụ tấn công tàu",
-        "decided_by": "PM (giao 1a9bfe4d, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
+        "decided_by": "Juno duyệt 05/12 03:45 theo gói Research 3c4814af",
         "reason": "Tách 150 vụ (Al Jazeera dẫn IMO; VietnamPlus dẫn Anadolu) khỏi 26 thủy thủ (chỉ Al Jazeera dẫn IMO); thương vong phải kèm đúng bên công bố."
       },
       "unverified": false,
@@ -155,7 +155,7 @@
       ],
       "override": {
         "match": "52 người bị thương; tháng 10",
-        "decided_by": "PM (giao 9eaab8b0, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
+        "decided_by": "Juno duyệt 05/12 03:45 theo gói Research 3c4814af",
         "reason": "CẦN KIỂM: một nguồn; ẩn số bị thương và số vụ tháng 10, cắt khỏi summary."
       }
     },
@@ -193,7 +193,7 @@
       ],
       "override": {
         "match": "Radar Patriot ở Bahrain",
-        "decided_by": "PM (giao 9eaab8b0, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
+        "decided_by": "Juno duyệt 05/12 03:45 theo gói Research 3c4814af",
         "reason": "CẦN KIỂM: chưa đọc được bài NYT gốc; ẩn mọi câu nhắc radar và lời phản hồi của Lầu Năm Góc đi kèm."
       }
     },
@@ -216,7 +216,7 @@
       ],
       "override": {
         "match": "Mỹ mất 3 UAV trong 72 giờ",
-        "decided_by": "PM (giao 9eaab8b0, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
+        "decided_by": "Juno duyệt 05/12 03:45 theo gói Research 3c4814af",
         "reason": "CẦN KIỂM: nguồn giấu tên; ẩn các con số."
       }
     },
@@ -237,7 +237,7 @@
       ],
       "override": {
         "match": "Iran bắn hạ UAV trinh sát",
-        "decided_by": "PM (giao 9eaab8b0, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
+        "decided_by": "Juno duyệt 05/12 03:45 theo gói Research 3c4814af",
         "reason": "CẦN KIỂM: chưa có phản hồi của Mỹ."
       }
     }
@@ -349,8 +349,12 @@
       "license_url": "https://creativecommons.org/publicdomain/mark/1.0/",
       "is_archive": true,
       "attribution_text": "Ảnh: Capt. William Leasure · Public domain · Wikimedia Commons",
-      "excluded": false,
-      "exclude_reason": null
+      "excluded": true,
+      "exclude_reason": "Ảnh gắn dữ kiện CẦN KIỂM (radar Patriot/MQ-9/Bahrain) đã ẩn; Juno chốt chỉ giữ T3-1",
+      "override": {
+        "decided_by": "Juno chốt R1 05/12 (qua PM, giao 04f534bf)",
+        "reason": "Juno chốt R1 05/12 (qua PM, giao 04f534bf): dữ kiện radar/MQ-9 đã ẩn (CẦN KIỂM), Bahrain chỉ gắn chuyện radar nên chỉ giữ T3-1."
+      }
     },
     {
       "id": "T3-3",
@@ -363,8 +367,12 @@
       "license_url": "https://creativecommons.org/publicdomain/mark/1.0/",
       "is_archive": true,
       "attribution_text": "Ảnh: U.S. Air Force Photo / Lt. Col. Leslie Pratt · Public domain · Wikimedia Commons",
-      "excluded": false,
-      "exclude_reason": null
+      "excluded": true,
+      "exclude_reason": "Ảnh gắn dữ kiện CẦN KIỂM (radar Patriot/MQ-9/Bahrain) đã ẩn; Juno chốt chỉ giữ T3-1",
+      "override": {
+        "decided_by": "Juno chốt R1 05/12 (qua PM, giao 04f534bf)",
+        "reason": "Juno chốt R1 05/12 (qua PM, giao 04f534bf): dữ kiện radar/MQ-9 đã ẩn (CẦN KIỂM), Bahrain chỉ gắn chuyện radar nên chỉ giữ T3-1."
+      }
     },
     {
       "id": "T3-4",
@@ -377,8 +385,12 @@
       "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
       "is_archive": true,
       "attribution_text": "Ảnh: Zairon · CC BY-SA 4.0 · Wikimedia Commons",
-      "excluded": false,
-      "exclude_reason": null
+      "excluded": true,
+      "exclude_reason": "Ảnh gắn dữ kiện CẦN KIỂM (radar Patriot/MQ-9/Bahrain) đã ẩn; Juno chốt chỉ giữ T3-1",
+      "override": {
+        "decided_by": "Juno chốt R1 05/12 (qua PM, giao 04f534bf)",
+        "reason": "Juno chốt R1 05/12 (qua PM, giao 04f534bf): dữ kiện radar/MQ-9 đã ẩn (CẦN KIỂM), Bahrain chỉ gắn chuyện radar nên chỉ giữ T3-1."
+      }
     }
   ],
   "watch": [

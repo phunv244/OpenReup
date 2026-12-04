@@ -269,8 +269,8 @@ export function parseImages(lines, excludes = {}) {
       excluded: false, exclude_reason: null,
     };
     const reason = excludes[id] ?? (/\[CẦN KIỂM\]/.test(caption) ? "Danh tính chưa kiểm chứng ([CẦN KIỂM] trong gói Research)" : null) ?? null;
-    const block = imageBlockReason(img);
-    if (reason || block) Object.assign(img, { excluded: true, exclude_reason: reason ?? block });
+    // Ảnh bị chặn (domain/tác giả) mà gói không loại thì KHÔNG tự loại: để validator báo lỗi build.
+    if (reason) Object.assign(img, { excluded: true, exclude_reason: reason });
     return img;
   });
 }
@@ -290,6 +290,12 @@ export function parsePack(md, { sha256, sourceFile, overrides = {} }) {
   const topics = splitTopics(md);
   const known = new Set(topics.map((t) => `T${t.n}`));
   const titles = overrides.titles ?? {};
+  const imageOv = overrides.images ?? [];
+  const mdImageIds = new Set(topics.flatMap((t) => splitSections(t.lines).images ?? []).map((l) => l.match(/^\|\s*(T\d+-\d+)\s*\|/)?.[1]).filter(Boolean));
+  for (const e of imageOv) {
+    if (!e.id || !e.exclude_reason || !e.decided_by || !e.reason) throw new Error(`Override ảnh ${e.id} thiếu id/exclude_reason/decided_by/reason`);
+    if (!mdImageIds.has(e.id)) throw new Error(`Override ảnh trỏ tới ảnh không tồn tại: ${e.id}`);
+  }
   for (const e of [...entries, ...(overrides.quotes ?? []), ...Object.keys(speakers).map((k) => ({ topic: k.split("|")[0] })), ...Object.keys(titles).map((k) => ({ topic: k }))]) {
     if (!known.has(e.topic)) throw new Error(`Override trỏ tới chủ đề không tồn tại: ${e.topic}`);
   }
@@ -297,10 +303,12 @@ export function parsePack(md, { sha256, sourceFile, overrides = {} }) {
     const id = `T${t.n}`;
     const s = splitSections(t.lines);
     const sources = parseSources(s.sources ?? [], pack);
+    const imgEx = Object.fromEntries(imageOv.filter((e) => e.id.startsWith(`${id}-`)).map((e) => [e.id, e.exclude_reason]));
     const outlets = [...new Set(sources.map((x) => x.outlet))];
     const map = partyMap(s.parties ?? []);
     const facts = applyFactOverrides(bullets(s.facts ?? []).map((b) => parseFact(b.text, outlets)), entries.filter((e) => e.topic === id), id);
     const mySpeakers = Object.fromEntries(Object.entries(speakers).filter(([k]) => k.startsWith(`${id}|`)).map(([k, v]) => [k.slice(id.length + 1), v]));
+    for (const [k, v] of Object.entries(mySpeakers)) if (!v.party || !v.decided_by || !v.reason) throw new Error(`Override người nói ${id}|${k} thiếu party/decided_by/reason`);
     const usedSpeakers = new Set();
     const quotesAll = applyQuoteOverrides(parseQuotes(s.quotes ?? [], map, mySpeakers, usedSpeakers, outlets), (overrides.quotes ?? []).filter((e) => e.topic === id), id);
     for (const k of Object.keys(mySpeakers)) if (!usedSpeakers.has(k)) throw new Error(`Override người nói không khớp: ${id}|${k}`);
@@ -312,13 +320,14 @@ export function parsePack(md, { sha256, sourceFile, overrides = {} }) {
       summary: numbered(s.summary ?? []), context: bullets(s.context ?? []).map((b) => strip(b.text)),
       parties: bullets(s.parties ?? []).map((b) => strip([b.text, ...b.children].join(" "))),
       timeline_vn: parseTimeline(s.timeline ?? [], outlets, pack), facts, quotes: quotesAll, sources,
-      images: parseImages(s.images ?? []), watch: bullets(s.watch ?? []).map((b) => strip(b.text)),
+      images: parseImages(s.images ?? [], imgEx), watch: bullets(s.watch ?? []).map((b) => strip(b.text)),
       pack_date: `${pack.y}-${pad(pack.m)}-${pad(pack.d)}`, source_file: sourceFile, source_sha256: sha256,
     };
     // Luật nội dung áp cho phần tường thuật và phát ngôn, không chỉ facts[].
     const scrub = scrubNarrative(topic);
     const terms = hiddenTerms(topic);
     const dropReason = (q) => (hasHidden(q.text, terms) ? "chứa dữ kiện CAN_KIEM" : !q.reported_by ? "không rõ nguồn của lời trích" : null);
+    for (const im of topic.images) { const o = imageOv.find((e) => e.id === im.id); if (o) im.override = { decided_by: o.decided_by, reason: o.reason }; }
     const quotes = topic.quotes.filter((q) => !dropReason(q));
     topic.narrative_removed = [
       ...scrub.removed,

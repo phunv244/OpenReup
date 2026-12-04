@@ -4,7 +4,7 @@
     {
       "topic": "T1",
       "match": "Đại sứ quán Đức và Nhà hát Opera bị hư hại",
-      "decided_by": "PM (giao 9eaab8b0, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
+      "decided_by": "Juno duyệt 05/12 03:45 theo gói Research 3c4814af",
       "reason": "Tách phần hư hại (nhiều nguồn) khỏi lời đại sứ Ruge (một nguồn, có số thương vong).",
       "replace": [
         {
@@ -36,7 +36,7 @@
     {
       "topic": "T1",
       "match": "Nghệ sĩ Oleksandr Melnyk thiệt mạng",
-      "decided_by": "PM (giao 9eaab8b0, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
+      "decided_by": "Juno duyệt 05/12 03:45 theo gói Research 3c4814af",
       "reason": "Khai báo số thương vong có cấu trúc; bên công bố là các nguồn đưa tin.",
       "set": {
         "casualty": {
@@ -51,7 +51,7 @@
     {
       "topic": "T1",
       "match": "\"Ít nhất 20 người chết trong 3 ngày\"",
-      "decided_by": "PM (giao 9eaab8b0, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
+      "decided_by": "Juno duyệt 05/12 03:45 theo gói Research 3c4814af",
       "reason": "CẦN KIỂM: Data Analyst chưa đối chiếu được con số; giữ ẩn, kể cả trong summary/timeline.",
       "set": {
         "casualty": {
@@ -69,7 +69,7 @@
     {
       "topic": "T1",
       "match": "Số người chết ở Kiev ngày 2/12",
-      "decided_by": "PM (giao 1a9bfe4d, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
+      "decided_by": "Juno duyệt 05/12 03:45 theo gói Research 3c4814af",
       "reason": "MÂU THUẪN: tách theo phạm vi và ghi từng con số kèm nguồn (variants). Summary: thay câu \"các nguồn đưa con số khác nhau\" bằng câu nêu từng bên (N4); thêm bị thương 59 ở Kiev (md dòng 68).",
       "replace": [
         {
@@ -151,7 +151,7 @@
     {
       "topic": "T1",
       "match": "Mức độ thiệt hại lưới điện ngày 4/12",
-      "decided_by": "PM (giao 9eaab8b0, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
+      "decided_by": "Juno duyệt 05/12 03:45 theo gói Research 3c4814af",
       "reason": "Nhiều nhãn THEO: giữ đủ lời của từng bên, mỗi bên một dữ kiện, thêm dữ kiện chung hai bên đều xác nhận.",
       "replace": [
         {
@@ -184,7 +184,7 @@
     {
       "topic": "T1",
       "match": "57,8 tỷ euro. Đây là số tiền",
-      "decided_by": "PM (giao 9eaab8b0, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
+      "decided_by": "Juno duyệt 05/12 03:45 theo gói Research 3c4814af",
       "reason": "CẦN KIỂM: chỉ TASS nêu; ẩn con số.",
       "set": {
         "hidden_terms": [
@@ -195,7 +195,7 @@
     {
       "topic": "T1",
       "match": "Khoảng 300 tên lửa Patriot",
-      "decided_by": "PM (giao 9eaab8b0, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
+      "decided_by": "Juno duyệt 05/12 03:45 theo gói Research 3c4814af",
       "reason": "CẦN KIỂM: một nguồn gốc (phỏng vấn BNR); ẩn con số và lời bác bỏ đi kèm.",
       "set": {
         "hidden_terms": [
@@ -209,7 +209,7 @@
     {
       "topic": "T1",
       "match": "Cáo buộc Nga \"nhắm vào dân thường\"",
-      "decided_by": "PM (giao 9eaab8b0, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
+      "decided_by": "Juno duyệt 05/12 03:45 theo gói Research 3c4814af",
       "reason": "Tách lời hai phía: Ukraine và Đức cáo buộc; phía Nga nêu mục tiêu khác. Md không gắn nhãn nên quyết định thủ công.",
       "replace": [
         {
@@ -229,7 +229,7 @@
     {
       "topic": "T2",
       "match": "Nguồn gốc là Social Design Agency",
-      "decided_by": "PM (giao 9eaab8b0, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
+      "decided_by": "Juno duyệt 05/12 03:45 theo gói Research 3c4814af",
       "reason": "CẦN KIỂM: chưa có nguồn thứ hai.",
       "set": {
         "hidden_terms": [
@@ -241,7 +241,7 @@
     {
       "topic": "T2",
       "match": "Bộ Quốc phòng Nga cáo buộc châu Âu",
-      "decided_by": "PM (giao 9eaab8b0, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
+      "decided_by": "Juno duyệt 05/12 03:45 theo gói Research 3c4814af",
       "reason": "Tách lời Bộ Quốc phòng Nga khỏi lời Phó Thủ tướng Golikova.",
       "replace": [
         {
@@ -261,7 +261,7 @@
     {
       "topic": "T3",
       "match": "Ít nhất 150 vụ tấn công tàu",
-      "decided_by": "PM (giao 1a9bfe4d, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
+      "decided_by": "Juno duyệt 05/12 03:45 theo gói Research 3c4814af",
       "reason": "Tách 150 vụ (Al Jazeera dẫn IMO; VietnamPlus dẫn Anadolu) khỏi 26 thủy thủ (chỉ Al Jazeera dẫn IMO); thương vong phải kèm đúng bên công bố.",
       "replace": [
         {
@@ -300,7 +300,7 @@
     {
       "topic": "T3",
       "match": "52 người bị thương; tháng 10",
-      "decided_by": "PM (giao 9eaab8b0, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
+      "decided_by": "Juno duyệt 05/12 03:45 theo gói Research 3c4814af",
       "reason": "CẦN KIỂM: một nguồn; ẩn số bị thương và số vụ tháng 10, cắt khỏi summary.",
       "set": {
         "casualty": {
@@ -325,7 +325,7 @@
     {
       "topic": "T3",
       "match": "Radar Patriot ở Bahrain",
-      "decided_by": "PM (giao 9eaab8b0, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
+      "decided_by": "Juno duyệt 05/12 03:45 theo gói Research 3c4814af",
       "reason": "CẦN KIỂM: chưa đọc được bài NYT gốc; ẩn mọi câu nhắc radar và lời phản hồi của Lầu Năm Góc đi kèm.",
       "set": {
         "hidden_terms": [
@@ -339,7 +339,7 @@
     {
       "topic": "T3",
       "match": "Mỹ mất 3 UAV trong 72 giờ",
-      "decided_by": "PM (giao 9eaab8b0, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
+      "decided_by": "Juno duyệt 05/12 03:45 theo gói Research 3c4814af",
       "reason": "CẦN KIỂM: nguồn giấu tên; ẩn các con số.",
       "set": {
         "hidden_terms": [
@@ -353,7 +353,7 @@
     {
       "topic": "T3",
       "match": "Iran bắn hạ UAV trinh sát",
-      "decided_by": "PM (giao 9eaab8b0, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
+      "decided_by": "Juno duyệt 05/12 03:45 theo gói Research 3c4814af",
       "reason": "CẦN KIỂM: chưa có phản hồi của Mỹ.",
       "set": {
         "hidden_terms": [
@@ -364,7 +364,7 @@
     {
       "topic": "T4",
       "match": "Ủy ban dự định ra trát",
-      "decided_by": "PM (giao 9eaab8b0, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
+      "decided_by": "Juno duyệt 05/12 03:45 theo gói Research 3c4814af",
       "reason": "CẦN KIỂM: cần nguồn thứ hai.",
       "set": {
         "hidden_terms": [
@@ -375,7 +375,7 @@
     {
       "topic": "T4",
       "match": "Nvidia tài trợ 25 triệu USD",
-      "decided_by": "PM (giao 9eaab8b0, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
+      "decided_by": "Juno duyệt 05/12 03:45 theo gói Research 3c4814af",
       "reason": "Giữ lại chi tiết \"ông Huang xác nhận tại phiên điều trần\" bị cắt cùng chú thích nguồn.",
       "set": {
         "text": "Nvidia tài trợ 25 triệu USD cho dự án phòng khiêu vũ ở Nhà Trắng, vài tháng trước khi được phép bán chip H200 sang Trung Quốc; ông Huang xác nhận tại phiên điều trần"
@@ -384,7 +384,7 @@
     {
       "topic": "T4",
       "match": "Quan hệ của Alice Huang",
-      "decided_by": "PM (giao 9eaab8b0, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
+      "decided_by": "Juno duyệt 05/12 03:45 theo gói Research 3c4814af",
       "reason": "Tách cáo buộc của quan chức Mỹ khỏi lời phủ nhận của ông Huang; mỗi bên một dữ kiện.",
       "replace": [
         {
@@ -408,7 +408,7 @@
     {
       "topic": "T4",
       "match": "Megaspeed chuyển chip sang Trung Quốc",
-      "decided_by": "PM (giao 9eaab8b0, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
+      "decided_by": "Juno duyệt 05/12 03:45 theo gói Research 3c4814af",
       "reason": "Tách ba bên: chính quyền Mỹ, Nvidia, ông Huang; mỗi lời có tên bên.",
       "replace": [
         {
@@ -440,7 +440,7 @@
     {
       "topic": "T4",
       "match": "Trump nói Bộ Tư pháp hiện chưa",
-      "decided_by": "PM (giao 9eaab8b0, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
+      "decided_by": "Juno duyệt 05/12 03:45 theo gói Research 3c4814af",
       "reason": "Dữ kiện là lời Trump, nêu bên công bố.",
       "set": {
         "text": "Bộ Tư pháp hiện chưa điều tra ông Huang",
@@ -454,14 +454,14 @@
     "T2|Chuyên gia Mark Galeotti": {
       "party": "Chuyên gia (bình luận trên The Spectator)",
       "via": "BBC",
-      "decided_by": "PM (giao 9eaab8b0, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
+      "decided_by": "Juno duyệt 05/12 03:45 theo gói Research 3c4814af",
       "reason": "Bỏ chữ \"độc lập\" (không có căn cứ trong md); nguồn đưa lời là BBC."
     }
   },
   "titles": {
     "T3": {
-      "title": "Eo biển Hormuz sau 9 tháng chiến tranh Mỹ–Iran: 150 tàu bị tấn công, Mỹ phong tỏa",
-      "decided_by": "PM (tạm, chờ Juno/Research Lead xác nhận)",
+      "title": "Eo biển Hormuz sau 9 tháng chiến tranh Mỹ–Iran: khoảng 150 vụ tấn công nhằm vào tàu, Mỹ phong tỏa",
+      "decided_by": "Juno duyệt 05/12 03:45 theo gói Research 3c4814af",
       "reason": "Tiêu đề gốc nêu UAV Iran được cho là phá hủy radar Patriot ở Bahrain, dữ kiện CẦN KIỂM (một nguồn NYT, Lầu Năm Góc bác) nên bỏ cụm đó."
     }
   },
@@ -473,8 +473,28 @@
         "speaker": "Bộ Ngoại giao Pháp",
         "party": "Pháp"
       },
-      "decided_by": "PM (giao 1a9bfe4d, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
+      "decided_by": "Juno duyệt 05/12 03:45 theo gói Research 3c4814af",
       "reason": "md: câu này là của Bộ Ngoại giao Pháp nói với Le Parisien (Meduza; TASS dẫn AFP), không phải của Élysée."
+    }
+  ],
+  "images": [
+    {
+      "id": "T3-2",
+      "exclude_reason": "Ảnh gắn dữ kiện CẦN KIỂM (radar Patriot/MQ-9/Bahrain) đã ẩn; Juno chốt chỉ giữ T3-1",
+      "decided_by": "Juno chốt R1 05/12 (qua PM, giao 04f534bf)",
+      "reason": "Juno chốt R1 05/12 (qua PM, giao 04f534bf): dữ kiện radar/MQ-9 đã ẩn (CẦN KIỂM), Bahrain chỉ gắn chuyện radar nên chỉ giữ T3-1."
+    },
+    {
+      "id": "T3-3",
+      "exclude_reason": "Ảnh gắn dữ kiện CẦN KIỂM (radar Patriot/MQ-9/Bahrain) đã ẩn; Juno chốt chỉ giữ T3-1",
+      "decided_by": "Juno chốt R1 05/12 (qua PM, giao 04f534bf)",
+      "reason": "Juno chốt R1 05/12 (qua PM, giao 04f534bf): dữ kiện radar/MQ-9 đã ẩn (CẦN KIỂM), Bahrain chỉ gắn chuyện radar nên chỉ giữ T3-1."
+    },
+    {
+      "id": "T3-4",
+      "exclude_reason": "Ảnh gắn dữ kiện CẦN KIỂM (radar Patriot/MQ-9/Bahrain) đã ẩn; Juno chốt chỉ giữ T3-1",
+      "decided_by": "Juno chốt R1 05/12 (qua PM, giao 04f534bf)",
+      "reason": "Juno chốt R1 05/12 (qua PM, giao 04f534bf): dữ kiện radar/MQ-9 đã ẩn (CẦN KIỂM), Bahrain chỉ gắn chuyện radar nên chỉ giữ T3-1."
     }
   ]
 }

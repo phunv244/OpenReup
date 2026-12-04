@@ -7,7 +7,7 @@ import { DEFAULT_OUT, DEFAULT_SHA, DEFAULT_SRC, buildPack } from "../src/pack/bu
 import { creditLines, voiceScript } from "../src/pack/export.mjs";
 import { toJunoTopic, validateJuno } from "../src/pack/juno.mjs";
 import { applyFactOverrides, applyQuoteOverrides, normalizeTimeVn, parseFact, parseImages, parsePack, parsePackDate, parseSources } from "../src/pack/parse-md.mjs";
-import { imageBlockReason, imageCredit, isAttributed, renderFact, scrubNarrative, speakableFacts, validateTopic } from "../src/pack/rules.mjs";
+import { imageBlockReason, imageCredit, isAllowedImageHost, isAttributed, renderFact, scrubNarrative, speakableFacts, validateTopic } from "../src/pack/rules.mjs";
 
 const SHA = "3c4814af3ef7f412a914aa9169f5f1b0985c157b3eb99e813a2a047ee02aee9f";
 const topics = readdirSync(DEFAULT_OUT).filter((f) => /^T\d\.audit\.json$/.test(f)).sort()
@@ -56,7 +56,10 @@ test("(2) thương vong thiếu party → lỗi", () => {
 });
 
 test("(3) ảnh CC BY-SA (T3-4, T4-2) giữ license + attribution_text hiển thị", () => {
-  for (const [t, id, author] of [["T3", "T3-4", "Zairon"], ["T4", "T4-2", "Coolcaesar"]]) {
+  // T3-4 giữ license/attribution_text nhưng bị loại theo R1 (không ghi công vì không hiển thị); T4-2 hiển thị.
+  const z = img("T3", "T3-4");
+  assert.equal(z.license, "CC BY-SA 4.0"); assert.ok(z.attribution_text.includes("Zairon")); assert.equal(z.excluded, true); assert.equal(imageCredit(z), null);
+  for (const [t, id, author] of [["T4", "T4-2", "Coolcaesar"]]) {
     const i = img(t, id);
     assert.equal(i.license, "CC BY-SA 4.0");
     assert.equal(i.license_url, "https://creativecommons.org/licenses/by-sa/4.0");
@@ -64,7 +67,7 @@ test("(3) ảnh CC BY-SA (T3-4, T4-2) giữ license + attribution_text hiển th
     assert.equal(imageCredit(i), i.attribution_text);
     assert.ok(i.attribution_text.includes(author) && i.attribution_text.includes("CC BY-SA 4.0"));
   }
-  const bad = structuredClone(byId.T3); bad.images.find((i) => i.id === "T3-4").attribution_text = "Ảnh: Zairon";
+  const bad = structuredClone(byId.T4); bad.images.find((i) => i.id === "T4-2").attribution_text = "Ảnh: Coolcaesar";
   assert.ok(validateTopic(bad).some((e) => /attribution_text/.test(e)));
 });
 
@@ -74,7 +77,7 @@ test("(4) T1-5 Pistorius excluded=true kèm lý do; ảnh tư liệu có cờ is
   assert.equal(imageCredit(p), null);
   assert.equal(img("T1", "T1-1").is_archive, false); // ảnh sự kiện
   assert.equal(img("T1", "T1-4").is_archive, true);
-  assert.deepEqual(topics.flatMap((t) => t.images).filter((i) => i.excluded).map((i) => i.id), ["T1-5"]);
+  assert.deepEqual(topics.flatMap((t) => t.images).filter((i) => i.excluded).map((i) => i.id), ["T1-5", "T3-2", "T3-3", "T3-4"]);
   assert.equal(JSON.parse(readFileSync(`${DEFAULT_OUT}/T1.json`, "utf8")).images.find((i) => i.image_id === "T1-5").excluded_reason, p.exclude_reason);
 });
 
@@ -85,10 +88,10 @@ test("(5) chặn ảnh domain/tác giả Reuters, AP, AFP, Getty, TTXVN", () => 
   for (const a of ["Reuters/Jane", "Getty Images", "AFP", "Associated Press", "TTXVN"]) assert.ok(imageBlockReason({ page_url: "https://a.org", file_url: "https://b.org", author: a }), a);
   assert.equal(imageBlockReason({ page_url: "https://commons.wikimedia.org/wiki/File:x.jpg", file_url: "https://upload.wikimedia.org/x.jpg", author: "NASA" }), null);
   assert.equal(imageBlockReason({ page_url: "https://notreuters.com/a", file_url: "https://b.org", author: "X" }), null); // không khớp đuôi domain
-  // Parser tự loại ảnh bị chặn; validator bắt ảnh bị chặn mà chưa excluded.
+  // Parser KHÔNG tự loại ảnh bị chặn; validator báo lỗi (build fail) nếu ảnh bị chặn mà gói chưa excluded (F3).
   const row = "| X-1 | Ảnh sự kiện: demo | [p](https://commons.wikimedia.org/wiki/File:a.jpg) | [file](https://www.gettyimages.com/a.jpg) | Getty Images | CC BY 4.0 ([link](https://creativecommons.org/licenses/by/4.0)) |";
   const [parsed] = parseImages(["| # | a | b | c | d | e |", "|---|---|---|---|---|---|", row]);
-  assert.equal(parsed.excluded, true); assert.match(parsed.exclude_reason, /bị chặn/);
+  assert.equal(parsed.excluded, false); assert.match(imageBlockReason(parsed), /bị chặn|hãng/);
   const bad = structuredClone(byId.T2); Object.assign(bad.images[0], { file_url: "https://www.reuters.com/a.jpg", excluded: false });
   assert.ok(validateTopic(bad).some((e) => /bị chặn/.test(e)));
   assert.ok(topics.flatMap((t) => t.images).filter((i) => !i.excluded).every((i) => !imageBlockReason(i)));
@@ -196,8 +199,8 @@ test("(E2E) T1: lệnh xuất ra Juno + lời đọc + dòng ghi công; CẦN KI
   assert.deepEqual(validateJuno(JSON.parse(readFileSync(`${out}/T1.json`, "utf8"))), []);
   const credits = readFileSync(`${out}/T1.credits.txt`, "utf8");
   assert.match(credits, /T1-4: Ảnh tư liệu: nạp đạn/); assert.doesNotMatch(credits, /T1-5/);
-  const sa = creditLines(byId.T3).find((l) => l.startsWith("T3-4:"));
-  assert.match(sa, /Zairon · CC BY-SA 4\.0/); assert.match(sa, /giữ cùng giấy phép/);
+  const sa = creditLines(byId.T4).find((l) => l.startsWith("T4-2:"));
+  assert.match(sa, /Coolcaesar · CC BY-SA 4\.0/); assert.match(sa, /giữ cùng giấy phép/);
 });
 
 // ---------- N1–N5 (Review 0666658) ----------
@@ -235,7 +238,8 @@ test("(N2) tiêu đề không chứa hidden_terms của dữ kiện CẦN KIỂM
   }
   assert.doesNotMatch(byId.T3.title, /radar|Patriot/i);
   assert.match(byId.T3.title_original, /radar Patriot/);
-  assert.match(byId.T3.title_override.decided_by, /chờ Juno\/Research Lead/);
+  assert.match(byId.T3.title_override.decided_by, /^Juno duyệt 05\/12 03:45 theo gói Research 3c4814af$/);
+  assert.equal(byId.T3.title, "Eo biển Hormuz sau 9 tháng chiến tranh Mỹ–Iran: khoảng 150 vụ tấn công nhằm vào tàu, Mỹ phong tỏa");
   assert.doesNotMatch(voiceScript(byId.T3), /radar|Patriot/i);
   const bad = structuredClone(byId.T3); bad.title = byId.T3.title_original;
   assert.ok(validateTopic(bad).some((e) => /tiêu đề chứa dữ kiện CAN_KIEM/.test(e)));
@@ -287,4 +291,72 @@ test("(N6) party thương vong T3: thủy thủ chỉ Al Jazeera/IMO; 150 vụ t
   const attacks = byId.T3.facts.find((f) => /150 vụ/.test(f.text));
   assert.ok(!attacks.casualty && /VietnamPlus dẫn Anadolu/.test(attacks.party));
   assert.match(renderFact(sailors), /^Theo Al Jazeera dẫn IMO: 26 thủy thủ/);
+});
+
+// ---------- F1–F4, R1, decided_by (Tester FAIL 1189a56) ----------
+test("(R1) T3: chỉ giữ T3-1; T3-2/3/4 excluded kèm excluded_reason, có người quyết; override ảnh sai → lỗi", () => {
+  assert.deepEqual(byId.T3.images.filter((i) => !i.excluded).map((i) => i.id), ["T3-1"]);
+  for (const id of ["T3-2", "T3-3", "T3-4"]) {
+    const i = img("T3", id);
+    assert.equal(i.excluded, true); assert.ok(i.exclude_reason); assert.match(i.override.decided_by, /Juno/);
+    assert.equal(junoOf("T3").images.find((x) => x.image_id === id).excluded, true);
+    assert.ok(junoOf("T3").images.find((x) => x.image_id === id).excluded_reason);
+  }
+  const md = "---\ndate: 2026-12-04\n---\n## CHỦ ĐỀ 1 — A\n\n**Ảnh:**\n| # | a | b | c | d | e |\n|---|---|---|---|---|---|\n| T1-1 | c | [p](https://commons.wikimedia.org/wiki/File:a.jpg) | [f](https://upload.wikimedia.org/a.jpg) | X | CC BY 4.0 |\n";
+  const run = (images) => parsePack(md, { sha256: "x", sourceFile: "x", overrides: { images } });
+  assert.throws(() => run([{ id: "T1-9", exclude_reason: "r", decided_by: "d", reason: "r" }]), /không tồn tại/);
+  assert.throws(() => run([{ id: "T1-1", exclude_reason: "r", reason: "r" }]), /thiếu/);
+  assert.equal(run([{ id: "T1-1", exclude_reason: "r", decided_by: "d", reason: "r" }])[0].images[0].excluded, true);
+});
+
+test("(decided_by) 22 override Juno duyệt ghi đúng người duyệt, không còn 'chờ … xác nhận'", () => {
+  const all = JSON.parse(readFileSync(new URL("../config/pack/overrides.json", import.meta.url), "utf8"));
+  const J = "Juno duyệt 05/12 03:45 theo gói Research 3c4814af";
+  const items = [...all.entries, ...Object.values(all.speakers), ...all.quotes];
+  assert.equal(items.length, 22);
+  assert.ok(items.every((e) => e.decided_by === J));
+  assert.doesNotMatch(JSON.stringify(all), /chờ (Research Lead|Juno)/);
+});
+
+test("(F1) credits/chú thích ảnh qua hidden_terms: không lọt radar/Patriot/MQ-9; validator báo lỗi ảnh chưa loại", () => {
+  for (const t of topics) {
+    const terms = t.facts.filter((f) => f.status === "CAN_KIEM").flatMap((f) => f.hidden_terms ?? []);
+    const credits = creditLines(t).join("\n").toLowerCase();
+    assert.ok(terms.every((h) => !credits.includes(h.toLowerCase())), `${t.topic_id} credits chứa từ ẩn`);
+    assert.ok(t.images.filter((i) => !i.excluded).every((i) => !terms.some((h) => `${i.caption} ${i.attribution_text}`.toLowerCase().includes(h.toLowerCase()))));
+  }
+  const bad = structuredClone(byId.T3); Object.assign(bad.images.find((i) => i.id === "T3-2"), { excluded: false, exclude_reason: null });
+  assert.ok(validateTopic(bad).some((e) => /chú thích\/ghi công chứa dữ kiện CAN_KIEM/.test(e)));
+  assert.ok(!creditLines(bad).some((l) => /radar|Patriot/i.test(l))); // bộ xuất cũng lọc
+});
+
+test("(F2) override speakers thiếu decided_by/reason/party → lỗi build", () => {
+  const md = "---\ndate: 2026-12-04\n---\n## CHỦ ĐỀ 1 — A\n\n**Dữ kiện chính:**\n- Một dữ kiện (BBC): [XÁC NHẬN].\n";
+  const full = { party: "p", decided_by: "d", reason: "r" };
+  for (const miss of ["decided_by", "reason", "party"]) {
+    const v = { ...full, [miss]: undefined };
+    assert.throws(() => parsePack(md, { sha256: "x", sourceFile: "x", overrides: { speakers: { "T1|Ai đó": v } } }), /thiếu/, miss);
+  }
+});
+
+test("(F3) chặn tác giả dạng chứa chuỗi: 'Reuters/Jane Doe', 'Getty Images', 'AP Photo/X'; ảnh bị chặn mà chưa excluded → build lỗi", () => {
+  const ok = { page_url: "https://commons.wikimedia.org/wiki/File:x.jpg", file_url: "https://upload.wikimedia.org/x.jpg" };
+  for (const a of ["Reuters/Jane Doe", "Getty Images", "Getty Images/Jane", "AP Photo/Jane", "John Smith / AP", "AFP/Jane", "Jane (TTXVN)", "Associated Press"]) {
+    assert.ok(imageBlockReason({ ...ok, author: a }), a);
+  }
+  for (const a of ["Capt. William Leasure", "Zairon", "Apple Daily", "NASA"]) assert.equal(imageBlockReason({ ...ok, author: a }), null, a);
+  const bad = structuredClone(byId.T4); Object.assign(bad.images.find((i) => !i.excluded), { author: "Reuters/Jane Doe" });
+  assert.ok(validateTopic(bad).some((e) => /bị chặn/.test(e)));
+});
+
+test("(F4) file_url/page_url ảnh phải thuộc wikimedia.org/wikipedia.org", () => {
+  for (const key of ["file_url", "page_url"]) {
+    const bad = structuredClone(byId.T4); bad.images.find((i) => !i.excluded)[key] = "https://example.com/a.jpg";
+    assert.ok(validateTopic(bad).some((e) => new RegExp(`${key} không thuộc wikimedia`).test(e)), key);
+  }
+  const good = structuredClone(byId.T4); good.images.find((i) => !i.excluded).page_url = "https://en.wikipedia.org/wiki/File:x.jpg";
+  assert.ok(!validateTopic(good).some((e) => /không thuộc wikimedia/.test(e)));
+  const bad2 = structuredClone(byId.T4); bad2.images.find((i) => !i.excluded).file_url = "https://evilwikimedia.org/a.jpg";
+  assert.ok(validateTopic(bad2).some((e) => /không thuộc wikimedia/.test(e)));
+  assert.ok(topics.flatMap((t) => t.images).filter((i) => !i.excluded).every((i) => isAllowedImageHost(i.file_url) && isAllowedImageHost(i.page_url)));
 });

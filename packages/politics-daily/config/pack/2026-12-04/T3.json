@@ -1,6 +1,6 @@
 {
   "topic_id": "T3",
-  "title": "Eo biển Hormuz sau 9 tháng chiến tranh Mỹ–Iran: 150 tàu bị tấn công, Mỹ phong tỏa",
+  "title": "Eo biển Hormuz sau 9 tháng chiến tranh Mỹ–Iran: khoảng 150 vụ tấn công nhằm vào tàu, Mỹ phong tỏa",
   "summary": [
     "Theo Al Jazeera dẫn Tổ chức Hàng hải Quốc tế (IMO), tính đến ngày 2/12 đã có ít nhất 150 vụ tấn công nhằm vào tàu thuyền ở eo biển Hormuz và vùng lân cận. Cũng theo Al Jazeera dẫn IMO, ít nhất 26 thủy thủ thiệt mạng.",
     "Phía Mỹ nói hải quân Mỹ đã chặn 163 tàu theo lệnh phong tỏa. Tổng thống Trump gọi đây là \"cuộc phong tỏa trên biển hiệu quả nhất lịch sử\".",
@@ -213,8 +213,8 @@
       "is_archive": true,
       "caption": "Ảnh tư liệu: radar AN/MPQ-65 của hệ thống Patriot (diễn tập tại Hàn Quốc, 04/2016) — không phải radar tại Bahrain.",
       "attribution_text": "Ảnh: Capt. William Leasure · Public domain · Wikimedia Commons",
-      "excluded": false,
-      "excluded_reason": null
+      "excluded": true,
+      "excluded_reason": "Ảnh gắn dữ kiện CẦN KIỂM (radar Patriot/MQ-9/Bahrain) đã ẩn; Juno chốt chỉ giữ T3-1"
     },
     {
       "image_id": "T3-3",
@@ -226,8 +226,8 @@
       "is_archive": true,
       "caption": "Ảnh tư liệu: UAV MQ-9 Reaper của Mỹ (11/2008).",
       "attribution_text": "Ảnh: U.S. Air Force Photo / Lt. Col. Leslie Pratt · Public domain · Wikimedia Commons",
-      "excluded": false,
-      "excluded_reason": null
+      "excluded": true,
+      "excluded_reason": "Ảnh gắn dữ kiện CẦN KIỂM (radar Patriot/MQ-9/Bahrain) đã ẩn; Juno chốt chỉ giữ T3-1"
     },
     {
       "image_id": "T3-4",
@@ -239,8 +239,8 @@
       "is_archive": true,
       "caption": "Ảnh tư liệu: vịnh Bahrain, thủ đô Manama (02/2020).",
       "attribution_text": "Ảnh: Zairon · CC BY-SA 4.0 · Wikimedia Commons",
-      "excluded": false,
-      "excluded_reason": null
+      "excluded": true,
+      "excluded_reason": "Ảnh gắn dữ kiện CẦN KIỂM (radar Patriot/MQ-9/Bahrain) đã ẩn; Juno chốt chỉ giữ T3-1"
     }
   ],
   "watch": [

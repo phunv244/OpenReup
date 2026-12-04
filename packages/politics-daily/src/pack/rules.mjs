@@ -19,7 +19,16 @@ const BLOCKED_HOSTS = [
   "reuters.com", "reutersmedia.net", "ap.org", "apnews.com", "apimages.com", "afp.com", "afpforum.com",
   "gettyimages.com", "gettyimages.co.uk", "getty.edu", "ttxvn.vn", "ttxvn.org.vn", "vnanet.vn", "vnagency.com.vn",
 ];
-const BLOCKED_AUTHOR = /reuters|associated press|\bAP (photo|images)\b|\bAFP\b|agence france|getty|ttxvn|vnanet|th[ôo]ng t[ấa]n x[ãa] vi[ệe]t nam/i;
+// Khớp dạng chứa chuỗi ("Reuters/Jane Doe", "Getty Images", "AP Photo/X"); "AP"/"AFP" viết hoa đứng riêng như một từ.
+const BLOCKED_AUTHOR = /reuters|associated press|agence france|getty|ttxvn|vnanet|th[ôo]ng t[ấa]n x[ãa] vi[ệe]t nam/i;
+const BLOCKED_AUTHOR_CAPS = /(?<![\p{L}\p{N}])(AP|AFP)(?![\p{L}\p{N}])/u;
+// Ảnh chỉ lấy từ Wikimedia/Wikipedia (Research: chỉ Commons, kiểm giấy phép).
+const ALLOWED_IMAGE_HOSTS = ["wikimedia.org", "wikipedia.org"];
+export function isAllowedImageHost(url) {
+  let host;
+  try { host = new URL(url).hostname.toLowerCase(); } catch { return false; }
+  return ALLOWED_IMAGE_HOSTS.some((h) => host === h || host.endsWith(`.${h}`));
+}
 
 export function isBlockedHost(url) {
   let host;
@@ -30,7 +39,7 @@ export function isBlockedHost(url) {
 /** Trả lý do chặn (string) hoặc null nếu ảnh được phép. */
 export function imageBlockReason(img) {
   for (const key of ["page_url", "file_url"]) if (isBlockedHost(img[key])) return `domain bị chặn (${key})`;
-  if (BLOCKED_AUTHOR.test(img.author ?? "")) return "tác giả thuộc hãng bị chặn";
+  if (BLOCKED_AUTHOR.test(img.author ?? "") || BLOCKED_AUTHOR_CAPS.test(img.author ?? "")) return "tác giả thuộc hãng bị chặn";
   return null;
 }
 
@@ -55,6 +64,9 @@ export function renderFact(fact) {
   if (fact.status === "THEO_BEN" || fact.casualty) return `Theo ${fact.party}: ${fact.text}`;
   return fact.text;
 }
+
+/** Ảnh có chú thích/tên/tác giả chứa từ khóa của dữ kiện CẦN KIỂM. */
+export const imageHasHidden = (img, terms) => hasHidden([img.caption, img.title, img.attribution_text, img.author].filter(Boolean).join(" "), terms);
 
 /** Ảnh phải ghi công khi hiển thị. Ảnh bị loại thì không có dòng ghi công. */
 export function imageCredit(img) {
@@ -157,6 +169,8 @@ export function validateTopic(t) {
     const block = imageBlockReason(im);
     if (block) need(im.excluded === true, `${id} bị chặn (${block}) nhưng chưa excluded`);
     if (im.excluded) { need(im.exclude_reason, `${id} excluded thiếu exclude_reason`); return; }
+    need(!imageHasHidden(im, terms), `${id} chú thích/ghi công chứa dữ kiện CAN_KIEM (phải excluded): ${im.caption?.slice(0, 60)}`);
+    for (const key of ["page_url", "file_url"]) need(isAllowedImageHost(im[key]), `${id} ${key} không thuộc wikimedia.org/wikipedia.org: ${im[key]}`);
     need(im.page_url && im.file_url && im.author && im.license, `${id} thiếu page_url/file_url/author/license`);
     need(im.attribution_text && im.attribution_text.includes(im.author) && im.attribution_text.includes(im.license), `${id} attribution_text thiếu tác giả/giấy phép`);
     need(!im.is_archive || /^Ảnh tư liệu:/.test(im.caption), `${id} is_archive nhưng caption không bắt đầu "Ảnh tư liệu:"`);

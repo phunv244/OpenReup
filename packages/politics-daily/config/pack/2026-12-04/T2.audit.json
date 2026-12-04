@@ -175,7 +175,7 @@
       ],
       "override": {
         "match": "Nguồn gốc là Social Design Agency",
-        "decided_by": "PM (giao 9eaab8b0, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
+        "decided_by": "Juno duyệt 05/12 03:45 theo gói Research 3c4814af",
         "reason": "CẦN KIỂM: chưa có nguồn thứ hai."
       }
     },
@@ -218,7 +218,7 @@
       "raw": "Bộ Quốc phòng Nga cáo buộc châu Âu định cô lập Kaliningrad bằng UAV vào đầu năm 2027 và dọa \"đáp trả\": [THEO Bộ Quốc phòng Nga]. Phó Thủ tướng Golikova nói Kaliningrad có đủ nguồn dự trữ.",
       "override": {
         "match": "Bộ Quốc phòng Nga cáo buộc châu Âu",
-        "decided_by": "PM (giao 9eaab8b0, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
+        "decided_by": "Juno duyệt 05/12 03:45 theo gói Research 3c4814af",
         "reason": "Tách lời Bộ Quốc phòng Nga khỏi lời Phó Thủ tướng Golikova."
       },
       "unverified": false,
@@ -234,7 +234,7 @@
       "raw": "Bộ Quốc phòng Nga cáo buộc châu Âu định cô lập Kaliningrad bằng UAV vào đầu năm 2027 và dọa \"đáp trả\": [THEO Bộ Quốc phòng Nga]. Phó Thủ tướng Golikova nói Kaliningrad có đủ nguồn dự trữ.",
       "override": {
         "match": "Bộ Quốc phòng Nga cáo buộc châu Âu",
-        "decided_by": "PM (giao 9eaab8b0, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
+        "decided_by": "Juno duyệt 05/12 03:45 theo gói Research 3c4814af",
         "reason": "Tách lời Bộ Quốc phòng Nga khỏi lời Phó Thủ tướng Golikova."
       },
       "unverified": false,
@@ -260,7 +260,7 @@
       "text": "giả mạo thô thiển",
       "reported_by": "Meduza; TASS dẫn AFP",
       "override": {
-        "decided_by": "PM (giao 1a9bfe4d, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
+        "decided_by": "Juno duyệt 05/12 03:45 theo gói Research 3c4814af",
         "reason": "md: câu này là của Bộ Ngoại giao Pháp nói với Le Parisien (Meduza; TASS dẫn AFP), không phải của Élysée."
       }
     },
@@ -319,7 +319,7 @@
       "speaker_note": "The Spectator, BBC dẫn lại",
       "reported_by": "BBC",
       "override": {
-        "decided_by": "PM (giao 9eaab8b0, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
+        "decided_by": "Juno duyệt 05/12 03:45 theo gói Research 3c4814af",
         "reason": "Bỏ chữ \"độc lập\" (không có căn cứ trong md); nguồn đưa lời là BBC."
       }
     }

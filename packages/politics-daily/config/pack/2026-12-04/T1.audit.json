@@ -132,7 +132,7 @@
       "raw": "Đại sứ quán Đức và Nhà hát Opera bị hư hại: [XÁC NHẬN] (BBC, Meduza, Tuổi Trẻ). Đại sứ Ruge nói không nhân viên nào bị thương, nhưng ít nhất 1 người chết ngay bên ngoài đại sứ quán (BBC).",
       "override": {
         "match": "Đại sứ quán Đức và Nhà hát Opera bị hư hại",
-        "decided_by": "PM (giao 9eaab8b0, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
+        "decided_by": "Juno duyệt 05/12 03:45 theo gói Research 3c4814af",
         "reason": "Tách phần hư hại (nhiều nguồn) khỏi lời đại sứ Ruge (một nguồn, có số thương vong)."
       },
       "unverified": false,
@@ -156,7 +156,7 @@
       "raw": "Đại sứ quán Đức và Nhà hát Opera bị hư hại: [XÁC NHẬN] (BBC, Meduza, Tuổi Trẻ). Đại sứ Ruge nói không nhân viên nào bị thương, nhưng ít nhất 1 người chết ngay bên ngoài đại sứ quán (BBC).",
       "override": {
         "match": "Đại sứ quán Đức và Nhà hát Opera bị hư hại",
-        "decided_by": "PM (giao 9eaab8b0, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
+        "decided_by": "Juno duyệt 05/12 03:45 theo gói Research 3c4814af",
         "reason": "Tách phần hư hại (nhiều nguồn) khỏi lời đại sứ Ruge (một nguồn, có số thương vong)."
       },
       "unverified": false,
@@ -184,7 +184,7 @@
       "speakable": true,
       "override": {
         "match": "Nghệ sĩ Oleksandr Melnyk thiệt mạng",
-        "decided_by": "PM (giao 9eaab8b0, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
+        "decided_by": "Juno duyệt 05/12 03:45 theo gói Research 3c4814af",
         "reason": "Khai báo số thương vong có cấu trúc; bên công bố là các nguồn đưa tin."
       }
     },
@@ -210,7 +210,7 @@
       ],
       "override": {
         "match": "\"Ít nhất 20 người chết trong 3 ngày\"",
-        "decided_by": "PM (giao 9eaab8b0, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
+        "decided_by": "Juno duyệt 05/12 03:45 theo gói Research 3c4814af",
         "reason": "CẦN KIỂM: Data Analyst chưa đối chiếu được con số; giữ ẩn, kể cả trong summary/timeline."
       }
     },
@@ -260,7 +260,7 @@
       ],
       "override": {
         "match": "Số người chết ở Kiev ngày 2/12",
-        "decided_by": "PM (giao 1a9bfe4d, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
+        "decided_by": "Juno duyệt 05/12 03:45 theo gói Research 3c4814af",
         "reason": "MÂU THUẪN: tách theo phạm vi và ghi từng con số kèm nguồn (variants). Summary: thay câu \"các nguồn đưa con số khác nhau\" bằng câu nêu từng bên (N4); thêm bị thương 59 ở Kiev (md dòng 68)."
       },
       "unverified": false,
@@ -300,7 +300,7 @@
       ],
       "override": {
         "match": "Số người chết ở Kiev ngày 2/12",
-        "decided_by": "PM (giao 1a9bfe4d, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
+        "decided_by": "Juno duyệt 05/12 03:45 theo gói Research 3c4814af",
         "reason": "MÂU THUẪN: tách theo phạm vi và ghi từng con số kèm nguồn (variants). Summary: thay câu \"các nguồn đưa con số khác nhau\" bằng câu nêu từng bên (N4); thêm bị thương 59 ở Kiev (md dòng 68)."
       },
       "unverified": false,
@@ -318,7 +318,7 @@
       "raw": "Mức độ thiệt hại lưới điện ngày 4/12 (mất điện ở một số khu vực của 4 tỉnh, không phải toàn tỉnh): [THEO Ukraine] (Ukrinform) và [THEO Bộ Quốc phòng Nga] (TASS). Cả hai bên cùng xác nhận có đòn đánh vào trạm biến áp ở tỉnh Kiev và Dnipro.",
       "override": {
         "match": "Mức độ thiệt hại lưới điện ngày 4/12",
-        "decided_by": "PM (giao 9eaab8b0, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
+        "decided_by": "Juno duyệt 05/12 03:45 theo gói Research 3c4814af",
         "reason": "Nhiều nhãn THEO: giữ đủ lời của từng bên, mỗi bên một dữ kiện, thêm dữ kiện chung hai bên đều xác nhận."
       },
       "unverified": false,
@@ -336,7 +336,7 @@
       "raw": "Mức độ thiệt hại lưới điện ngày 4/12 (mất điện ở một số khu vực của 4 tỉnh, không phải toàn tỉnh): [THEO Ukraine] (Ukrinform) và [THEO Bộ Quốc phòng Nga] (TASS). Cả hai bên cùng xác nhận có đòn đánh vào trạm biến áp ở tỉnh Kiev và Dnipro.",
       "override": {
         "match": "Mức độ thiệt hại lưới điện ngày 4/12",
-        "decided_by": "PM (giao 9eaab8b0, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
+        "decided_by": "Juno duyệt 05/12 03:45 theo gói Research 3c4814af",
         "reason": "Nhiều nhãn THEO: giữ đủ lời của từng bên, mỗi bên một dữ kiện, thêm dữ kiện chung hai bên đều xác nhận."
       },
       "unverified": false,
@@ -355,7 +355,7 @@
       "raw": "Mức độ thiệt hại lưới điện ngày 4/12 (mất điện ở một số khu vực của 4 tỉnh, không phải toàn tỉnh): [THEO Ukraine] (Ukrinform) và [THEO Bộ Quốc phòng Nga] (TASS). Cả hai bên cùng xác nhận có đòn đánh vào trạm biến áp ở tỉnh Kiev và Dnipro.",
       "override": {
         "match": "Mức độ thiệt hại lưới điện ngày 4/12",
-        "decided_by": "PM (giao 9eaab8b0, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
+        "decided_by": "Juno duyệt 05/12 03:45 theo gói Research 3c4814af",
         "reason": "Nhiều nhãn THEO: giữ đủ lời của từng bên, mỗi bên một dữ kiện, thêm dữ kiện chung hai bên đều xác nhận."
       },
       "unverified": false,
@@ -394,7 +394,7 @@
       ],
       "override": {
         "match": "57,8 tỷ euro. Đây là số tiền",
-        "decided_by": "PM (giao 9eaab8b0, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
+        "decided_by": "Juno duyệt 05/12 03:45 theo gói Research 3c4814af",
         "reason": "CẦN KIỂM: chỉ TASS nêu; ẩn con số."
       }
     },
@@ -416,7 +416,7 @@
       ],
       "override": {
         "match": "Khoảng 300 tên lửa Patriot",
-        "decided_by": "PM (giao 9eaab8b0, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
+        "decided_by": "Juno duyệt 05/12 03:45 theo gói Research 3c4814af",
         "reason": "CẦN KIỂM: một nguồn gốc (phỏng vấn BNR); ẩn con số và lời bác bỏ đi kèm."
       }
     },
@@ -430,7 +430,7 @@
       "raw": "Cáo buộc Nga \"nhắm vào dân thường\" là lời phía Ukraine và Đức; phía Nga nói mục tiêu là hạ tầng năng lượng và hậu cần. Khi đọc phải nêu rõ ai nói.",
       "override": {
         "match": "Cáo buộc Nga \"nhắm vào dân thường\"",
-        "decided_by": "PM (giao 9eaab8b0, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
+        "decided_by": "Juno duyệt 05/12 03:45 theo gói Research 3c4814af",
         "reason": "Tách lời hai phía: Ukraine và Đức cáo buộc; phía Nga nêu mục tiêu khác. Md không gắn nhãn nên quyết định thủ công."
       },
       "unverified": false,
@@ -446,7 +446,7 @@
       "raw": "Cáo buộc Nga \"nhắm vào dân thường\" là lời phía Ukraine và Đức; phía Nga nói mục tiêu là hạ tầng năng lượng và hậu cần. Khi đọc phải nêu rõ ai nói.",
       "override": {
         "match": "Cáo buộc Nga \"nhắm vào dân thường\"",
-        "decided_by": "PM (giao 9eaab8b0, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
+        "decided_by": "Juno duyệt 05/12 03:45 theo gói Research 3c4814af",
         "reason": "Tách lời hai phía: Ukraine và Đức cáo buộc; phía Nga nêu mục tiêu khác. Md không gắn nhãn nên quyết định thủ công."
       },
       "unverified": false,

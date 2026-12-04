@@ -193,3 +193,11 @@ test("PR13 m-5: ngoại trưởng / bộ trưởng / không phận không bị t
   assert.ok(checked > 600);
 });
 
+// ---------- F4 m-7 ----------
+test("PR13 m-7: ước lượng âm tiết từ dài không ASCII = ceil(độ dài/3) (>10 ký tự), từ ngắn = 1; từ ASCII đếm cụm nguyên âm", () => {
+  assert.equal(spokenSyllables("Hüseyingazi").length, 4); // 11 ký tự
+  assert.equal(spokenSyllables("Çanakkale").length, 1); // 9 ký tự: ngưỡng ≤10 → 1 (giới hạn đã biết của heuristic)
+  assert.equal(spokenSyllables("Constantinople").length, 5); // ASCII: on-a-i-o-e
+  assert.ok(spokenWeight("Hüseyingazi") > spokenWeight("Çanakkale"));
+  assert.ok(spokenWeight("Hüseyingazi bay") > spokenWeight("Hüseyingazi"));
+});

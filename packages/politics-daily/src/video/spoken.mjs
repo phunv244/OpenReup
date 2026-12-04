@@ -1,7 +1,9 @@
 /**
  * script_to_video: ước lượng "độ dài đọc" của một đoạn chữ tiếng Việt (thuần, không I/O) để chia thời gian cue phụ đề trong một câu.
  * Chia theo số ký tự sai khi câu có số/ngày/đơn vị ("20/7/1936" chỉ 9 ký tự nhưng đọc 14 âm tiết); ở đây số, ngày, % và đơn vị
- * được nở thành dạng đọc rồi đếm âm tiết. Edge-TTS chỉ trả mốc theo câu (không có mốc từng từ) nên không thể lấy thời điểm thật.
+ * được nở thành dạng đọc rồi đếm âm tiết. edge-tts 7.4.2 có WordBoundary (mốc theo từng từ), nhưng pipeline hiện chỉ lấy mốc theo câu từ tệp mp3,
+ * nên thời điểm cue giữa câu là ước lượng. SPOKEN_TIMING (lead/tail) hiệu chỉnh theo mốc prefix + silencedetect, trễ khoảng 0,12–0,15 s so với WordBoundary
+ * (backlog: hiệu chỉnh lại theo WordBoundary).
  */
 
 const DIGIT = ["không", "một", "hai", "ba", "bốn", "năm", "sáu", "bảy", "tám", "chín"];

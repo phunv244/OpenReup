@@ -236,6 +236,7 @@ export function validateScript(script, opts = {}) {
     // lớp chữ
     if (!isObj(s.overlay) || !OVERLAY_TYPES.includes(s.overlay.type)) err("overlay", `${at}.overlay.type`, `phải thuộc ${OVERLAY_TYPES.join("|")}`);
     else if (s.overlay.lines !== undefined && !(Array.isArray(s.overlay.lines) && s.overlay.lines.every((l) => typeof l === "string" && l.trim()))) err("overlay", `${at}.overlay.lines`, "lines phải là mảng chuỗi không rỗng");
+    if (opts.lowerThird === false && s.overlay?.type === "lower_third") err("overlay", `${at}.overlay.type`, "lower_third đã tắt theo cấu hình");
     if (s.section === "parties" && !String(s.overlay?.party ?? "").trim()) err("parties", `${at}.overlay.party`, "câu thuộc parties phải có overlay.party");
     // nguồn
     const bt = briefTopics.get(s.topic_id);

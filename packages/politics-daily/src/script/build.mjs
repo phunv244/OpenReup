@@ -24,10 +24,14 @@ async function mapLimit(list, limit, fn) {
 
 /**
  * @param {{ brief: any, format?: "long"|"short", visualsByTopic?: Record<string, any[]>, agy?: null | { model?: string, timeoutMs?: number, concurrency?: number, bin?: string, binArgs?: string[], cacheDir?: string, run?: Function },
- *   templateReason?: string, rawCorpus?: string[] }} o
+ *   templateReason?: string, rawCorpus?: string[], lowerThird?: boolean }} o
+ *   `lowerThird: false` = không có lớp phủ lower_third (mặc định true, giữ hành vi cũ).
  *   `agy: null` = không gọi agy (toàn bộ template, lý do `templateReason`).
  */
-export async function buildScript({ brief, format = "long", visualsByTopic = {}, agy = null, templateReason = "agy tắt theo cấu hình", rawCorpus = [] }) {
+/** Tắt lớp phủ lower_third: giữ `party` (validator cần tên bên), bỏ `lines`. */
+const withoutLowerThird = (s) => (s.overlay?.type === "lower_third" ? { ...s, overlay: { type: "none", ...(s.overlay.party ? { party: s.overlay.party } : {}) } } : s);
+
+export async function buildScript({ brief, format = "long", visualsByTopic = {}, agy = null, templateReason = "agy tắt theo cấu hình", rawCorpus = [], lowerThird = true }) {
   const fmt = FORMATS[format];
   if (!fmt) throw new Error(`format không hợp lệ: ${format}`);
   const corpus = briefCorpus(brief, rawCorpus);
@@ -45,7 +49,7 @@ export async function buildScript({ brief, format = "long", visualsByTopic = {},
 
   const results = await mapLimit(brief.topics, agy?.concurrency ?? 2, async (topic, i) => {
     const pool = (visualsByTopic[topic.id] ?? topic.visuals ?? []).map(toScriptVisual);
-    if (agy) return { topic, pool, ...(await writeTopic(topic, { ...agy, visuals: pool, format, rank: i + 1, corpus, briefSha: brief.sha256, date: brief.date, bannedTerms: brief.exclude?.bannedTerms ?? [] })) };
+    if (agy) return { topic, pool, ...(await writeTopic(topic, { ...agy, visuals: pool, format, rank: i + 1, corpus, briefSha: brief.sha256, date: brief.date, bannedTerms: brief.exclude?.bannedTerms ?? [], lowerThird })) };
     const kept = (format === "short" ? dropCopiedShort(topicItems(topic, i + 1, format), corpusSet, topic) : dropCopied(topicItems(topic, i + 1, format), corpusSet, topic, { budget: fmt.wordBudgetPerTopic }));
     const fb = assignVisuals(kept.items, pool, { graphicId: `g-${topic.id}` });
     return { topic, pool, segments: fb.items, graphics: fb.graphics, mode: "template", reason: templateReason, call: null, dropped: kept.dropped, budget: kept.budgetDropped ? { dropped: kept.budgetDropped, before: kept.wordsBefore, after: kept.wordsAfter } : null, thin: !!kept.thin, cut: !!kept.cut, unsafe: !!kept.unsafe, extended: !!kept.extended };
@@ -66,7 +70,7 @@ export async function buildScript({ brief, format = "long", visualsByTopic = {},
     if (r.unsafe) shortUnsafe.push(topic.id);
     if (r.extended) shortExtended.push(topic.id);
     topicsOut.push({ id: topic.id, script_mode: r.mode, reason: r.reason, card: { title: topic.shortTitle, sources_line: buildSourcesLine(topic) } });
-    r.segments.forEach((s, j) => topicSegs.push({ ...s, id: `t${i + 1}-s${pad(j + 1)}` }));
+    (lowerThird ? r.segments : r.segments.map(withoutLowerThird)).forEach((s, j) => topicSegs.push({ ...s, id: `t${i + 1}-s${pad(j + 1)}` }));
   });
   // Các tin xếp liền nhau; intro/headlines trước, outro cuối.
   const outro = outroItems(format);
@@ -87,7 +91,7 @@ export async function buildScript({ brief, format = "long", visualsByTopic = {},
     agy: agy ? { model: agy.model ?? DEFAULT_MODEL, calls } : null,
     topics: topicsOut, segments, visuals: [...visuals.values()].filter((v) => used.has(v.id)),
   };
-  const { errors, warnings, quoteExempt } = validateScript(script, { brief, format, corpus, extendedTopics: shortExtended, unsafeTopics: shortUnsafe });
+  const { errors, warnings, quoteExempt } = validateScript(script, { brief, format, corpus, lowerThird, extendedTopics: shortExtended, unsafeTopics: shortUnsafe });
   for (const d of dup8Dropped) warnings.push({ code: "dup8_dropped", at: d.topic_id, message: `bỏ câu [${d.section}] trùng tiêu đề nguồn ("${d.gram}"): ${d.text}` });
   for (const id of shortThin) warnings.push({ code: "short_thin", at: id, message: "bản short: sau khi bỏ câu trùng nguồn, không còn câu body nào" });
   for (const id of shortCut) warnings.push({ code: "short_cut", at: id, message: "bản short: mọi câu tóm tắt dài hơn 2 đoạn nói, đã cắt câu đầu còn 2 đoạn và kết bằng dấu chấm" });

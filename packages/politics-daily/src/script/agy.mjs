@@ -48,7 +48,7 @@ export const OUTPUT_SCHEMA = {
 };
 
 /** Prompt cho một tin. Chỉ đưa vào dữ liệu của tin đó và danh sách hình (id + depicts). */
-export function buildPrompt(topic, visuals, { format = "long" } = {}) {
+export function buildPrompt(topic, visuals, { format = "long", lowerThird = true } = {}) {
   const [lo, hi] = FORMATS[format].targetWordsPerTopic;
   const brief = {
     id: topic.id, title: topic.title, summary: topic.summary, background: topic.background, significance: topic.significance,
@@ -62,11 +62,11 @@ export function buildPrompt(topic, visuals, { format = "long" } = {}) {
     "Yêu cầu:",
     `- Giọng trung lập, tự diễn đạt lại bằng lời của bạn; tuyệt đối không có chuỗi 8 từ liên tiếp trùng với tiêu đề/mô tả nguồn. Số liệu gây tranh cãi phải nêu rõ ai nói và thời điểm.`,
     `- Mỗi phần \`section\` theo đúng thứ tự: ${sections}. Chỉ dùng các phần này (không viết intro/outro).`,
-    format === "long" ? "- Phần parties: mỗi bên trong `parties` có ít nhất một câu, mỗi câu đặt `overlay_type`=\"lower_third\" và `party`=tên bên đó (giữ tên như dữ liệu). Nêu cả hai phía khi có xung đột." : "- Bản short: 1 câu title và 1–2 câu body.",
+    format === "long" ? `- Phần parties: mỗi bên trong \`parties\` có ít nhất một câu${lowerThird ? ", mỗi câu đặt `overlay_type`=\"lower_third\" và `party`=tên bên đó" : ", mỗi câu đặt `overlay_type`=\"none\" và `party`=tên bên đó"} (giữ tên như dữ liệu). Nêu cả hai phía khi có xung đột.` : "- Bản short: 1 câu title và 1–2 câu body.",
     `- Tổng khoảng ${lo}–${hi} từ. Mỗi phần tử là MỘT câu nói, tối đa 18 từ, kết thúc bằng dấu câu.`,
     "- Với body/background/parties/analysis: `source_ids` là các id nguồn (lấy từ `sources`) làm cơ sở cho câu đó; không được để trống.",
     "- Mỗi câu chọn đúng 1 hình bằng `visual_ref` (id từ danh sách hình), chọn hình có `depicts` khớp nội dung câu đang nói; các câu liền nhau về cùng một ý thì dùng chung hình (một cảnh dài 5–8 giây ≈ 2–3 câu). Mỗi hình dùng cho tối đa 2 cảnh. Không chọn hình xoay vòng vô nghĩa.",
-    `- \`motion\` thuộc ${MOTIONS.join("|")}; \`focus\` là [x,y] trong 0..1 (tâm chuyển động). \`overlay_type\` thuộc ${OVERLAY_TYPES.join("|")}.`,
+    `- \`motion\` thuộc ${MOTIONS.join("|")}; \`focus\` là [x,y] trong 0..1 (tâm chuyển động). \`overlay_type\` thuộc ${OVERLAY_TYPES.filter((t) => lowerThird || t !== "lower_third").join("|")}.`,
     visuals.length ? "" : `- Danh sách hình đang rỗng: dùng \`visual_ref\` = "g-${topic.id}" cho mọi câu (đồ họa tự tạo).`,
     "- Chỉ trả về JSON đúng dạng {\"segments\":[{section,text,source_ids,visual_ref,motion,focus,overlay_type,party,lines}]}, không thêm chữ nào ngoài JSON.",
     "",
@@ -152,7 +152,7 @@ export async function writeTopic(topic, o) {
   const bannedTerms = o.bannedTerms ?? [];
   const call = { topic_id: topic.id, status: "ok", ms: 0, input_tokens: 0, output_tokens: 0, thinking_tokens: 0, attempts: [], cached: false };
 
-  const cacheKey = o.cacheDir && o.briefSha ? agyCacheKey({ date: o.date, briefSha: o.briefSha, topicId: topic.id, model, format, visuals: scriptVisuals, bannedTerms }) : null;
+  const cacheKey = o.cacheDir && o.briefSha ? agyCacheKey({ date: o.date, briefSha: o.briefSha, topicId: topic.id, model, format, visuals: scriptVisuals, bannedTerms, lowerThird: o.lowerThird !== false }) : null;
   const cachePath = cacheKey ? path.join(o.cacheDir, `${cacheKey}.json`) : null;
   if (cachePath) {
     try {
@@ -164,7 +164,7 @@ export async function writeTopic(topic, o) {
     } catch { /* không có cache hợp lệ */ }
   }
 
-  const prompt = buildPrompt(topic, scriptVisuals, { format });
+  const prompt = buildPrompt(topic, scriptVisuals, { format, lowerThird: o.lowerThird !== false });
   const workDir = await mkdtemp(path.join(os.tmpdir(), "pd-agy-"));
   try {
     const schemaFile = path.join(workDir, "schema.json");
@@ -197,9 +197,9 @@ export async function writeTopic(topic, o) {
 }
 
 /** Khóa cache: ngày + sha256 bản tin + tin + model + format + phiên bản prompt + hash danh sách hình (id, depicts, ghi công). */
-export function agyCacheKey({ date = "", briefSha, topicId, model, format, visuals, bannedTerms = [] }) {
+export function agyCacheKey({ date = "", briefSha, topicId, model, format, visuals, bannedTerms = [], lowerThird = true }) {
   const vh = createHash("sha256").update(JSON.stringify(visuals.map((v) => [v.id, v.depicts ?? "", v.match ?? "", v.credit_text ?? ""]))).digest("hex");
-  return createHash("sha256").update([date, briefSha, topicId, model, format, PROMPT_VERSION, vh, bannedTerms.join(",")].join("|")).digest("hex");
+  return createHash("sha256").update([date, briefSha, topicId, model, format, PROMPT_VERSION, vh, bannedTerms.join(","), lowerThird ? "lt" : "nolt"].join("|")).digest("hex");
 }
 
 /** Kiểm đầu ra agy của một tin: cấu trúc (bad_json) hoặc trùng chuỗi 8 từ (dup8). */

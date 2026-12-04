@@ -628,3 +628,24 @@ test("validateScript: tin agy (llm) có fact disputed trong brief mà thiếu c�
   assert.deepEqual(missing(validateScript(llm(), { brief: miniBrief, format: "short" })), []);
   assert.deepEqual(missing(validateScript(goodScript(), { brief: disputedBrief, format: "short" })), []);
 });
+
+test("buildScript: lowerThird=false → 0 lớp lower_third ở long và short, vẫn qua validator, giữ tên bên; mặc định/true giữ nguyên như cũ", async () => {
+  const count = (script) => script.segments.filter((s) => s.overlay?.type === "lower_third").length;
+  for (const format of ["long", "short"]) {
+    const def = await buildScript({ brief, format });
+    const on = await buildScript({ brief, format, lowerThird: true });
+    const off = await buildScript({ brief, format, lowerThird: false });
+    assert.ok(count(def.script) > 0, `${format}: mặc định có lower_third`);
+    assert.deepEqual(on.script.segments, def.script.segments, `${format}: lowerThird=true giống mặc định`);
+    assert.equal(count(off.script), 0, `${format}: tắt cờ không còn lower_third`);
+    assert.deepEqual(off.errors, def.errors, `${format}: tắt cờ không thêm/bớt lỗi validator so với mặc định`);
+    assert.ok(!off.errors.some((e) => e.code === "overlay"), `${format}: không lỗi overlay`);
+    assert.deepEqual(off.script.segments.map((s) => s.text), def.script.segments.map((s) => s.text), `${format}: lời đọc không đổi`);
+    if (format === "long") assert.ok(off.script.segments.some((s) => s.section === "parties" && s.overlay.party), "giữ overlay.party");
+  }
+});
+
+test("validateScript: opts.lowerThird=false mà còn lớp lower_third → lỗi overlay", async () => {
+  const { script } = await buildScript({ brief, format: "short" });
+  assert.ok(validateScript(script, { brief, format: "short", lowerThird: false }).errors.some((e) => e.code === "overlay"));
+});

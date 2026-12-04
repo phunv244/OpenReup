@@ -13,8 +13,8 @@ pick.onchange=e=>{
   r.onload=async()=>{
     let json;try{json=JSON.parse(String(r.result))}catch{return toast('E_JUNO_JSON: tệp không phải JSON hợp lệ.',true)}
     try{
-      if(!cur){const c=await api('POST','/projects',{name:String(json?.title||'Kịch bản Juno').slice(0,80)});await openProject(c.project.id)}
-      const res=await api('POST',`/projects/${encodeURIComponent(cur.project.id)}/import`,{json});await act(async()=>res);
+      if(!cur){const c=await api('POST','/projects',{name:String(json?.title||'Kịch bản Juno').slice(0,80)});await openProject(c.project.id);if(!cur)return}
+      const res=await api('POST',`/projects/${encodeURIComponent(cur.project.id)}/import`,{json});clearTimeout(timer);cur=res;paint(); /* act() bị bỏ qua khi busyReq đang bật nên vẽ trực tiếp */
       toast(`Đã nạp ${json.scenes.length} cảnh từ JSON`);
     }catch(err){fail(err);if(err.details?.length)toast(`${err.code}: ${err.details.slice(0,3).join(' · ')}`,true)}
   };

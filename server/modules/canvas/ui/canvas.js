@@ -81,7 +81,7 @@ function paint(){
   const s=$('#start');s.disabled=busy||!cur;s.setAttribute('aria-busy',busy);s.querySelector('.sl').textContent=busy?'Đang chạy…':'Start';$('#stopb').disabled=!busy;
   $('#pname').textContent=p?p.name:'Chưa mở dự án';$('#bcn').innerHTML='&nbsp;'+esc(p?.name||'—')+'&nbsp;';
   // kịch bản
-  const ta=$('#stxt');if(ta&&cur){if(document.activeElement!==ta&&!dirty&&ta.value!==cur.script)ta.value=cur.script;ta.disabled=busy;const sc=nd('script');$('#serr').innerHTML=errBox(sc.error);$('#smeta').textContent=sc.error?'Chạy lỗi — sửa kịch bản rồi bấm Start':sc.detail?`${sc.detail.sentences} câu · ${sc.detail.paragraphs} đoạn · ${sc.detail.chars} ký tự`:(saved||'Chưa chạy')}
+  const ta=$('#stxt');if(ta&&cur){if(cur.source){dirty=false;clearTimeout(st)}if(document.activeElement!==ta&&!dirty&&ta.value!==cur.script)ta.value=cur.script;ta.disabled=busy;ta.readOnly=Boolean(cur.source);$$('#pickScript,[data-a=pickScript]').forEach(b=>b.disabled=Boolean(cur.source));const sc=nd('script');$('#serr').innerHTML=errBox(sc.error);$('#smeta').textContent=sc.error?'Chạy lỗi — sửa kịch bản rồi bấm Start':cur.source?`Chữ lấy từ JSON (chỉ đọc) · ${sc.detail?sc.detail.sentences+' câu':'nạp lại JSON để đổi'}`:sc.detail?`${sc.detail.sentences} câu · ${sc.detail.paragraphs} đoạn · ${sc.detail.chars} ký tự`:(saved||'Chưa chạy')}
   $('#hint').hidden=!!cur;
   $('#qpill').textContent=cur?.busy?(cur.queue_position?`Hàng đợi · vị trí ${cur.queue_position}`:'Đang chạy 1'):'Hàng đợi 0';
   if(sel)fillInsp(sel,true);
@@ -98,10 +98,10 @@ const runFlow=(body={})=>act(async()=>{await flushScript();return api('POST',`/p
 
 /* ---------- kịch bản ---------- */
 let dirty=false,saved='',st=0;
-async function flushScript(){if(!dirty||!cur)return;clearTimeout(st);const t=$('#stxt').value;dirty=false;try{await api('PUT',`/projects/${encodeURIComponent(cur.project.id)}/script`,{text:t});cur.script=t;saved='Đã lưu'}catch(e){dirty=true;throw e}}
-document.addEventListener('input',e=>{if(e.target.id!=='stxt'||!cur)return;dirty=true;saved='Đang lưu…';$('#smeta').textContent=saved;clearTimeout(st);st=setTimeout(()=>flushScript().then(()=>refresh(),fail),700)});
-document.addEventListener('click',e=>{if(e.target.id==='pickScript')$('#fscript').click()});
-$('#fscript').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f||!cur)return;if(f.size>500000)return toast('E_SCRIPT_BIG: file quá lớn (tối đa 500 KB).',true);
+async function flushScript(){if(cur?.source)dirty=false;if(!dirty||!cur)return;clearTimeout(st);const t=$('#stxt').value;dirty=false;try{await api('PUT',`/projects/${encodeURIComponent(cur.project.id)}/script`,{text:t});cur.script=t;saved='Đã lưu'}catch(e){dirty=true;throw e}}
+document.addEventListener('input',e=>{if(e.target.id!=='stxt'||!cur||cur.source)return;dirty=true;saved='Đang lưu…';$('#smeta').textContent=saved;clearTimeout(st);st=setTimeout(()=>flushScript().then(()=>refresh(),fail),700)});
+document.addEventListener('click',e=>{if(e.target.id==='pickScript'&&!cur?.source)$('#fscript').click()});
+$('#fscript').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f||!cur||cur.source)return;if(f.size>500000)return toast('E_SCRIPT_BIG: file quá lớn (tối đa 500 KB).',true);
   const r=new FileReader();r.onload=()=>{$('#stxt').value=String(r.result);dirty=true;flushScript().then(()=>refresh(),fail)};r.readAsText(f,'utf-8')};
 /* ---------- ảnh ---------- */
 $('#fimg').onchange=e=>{const fs=[...e.target.files];e.target.value='';if(!cur||!fs.length)return;
@@ -128,7 +128,7 @@ function fillInsp(id,soft){const i=$('#insp');if(soft&&i.contains(document.activ
   const h=inspHtml(id);if(soft&&h===inspSig)return;inspSig=h;i.innerHTML=h;
   i.querySelector('.close').onclick=()=>select(id);
   i.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>({
-    pickScript:()=>$('#fscript').click(),addImg:()=>$('#fimg').click(),
+    pickScript:()=>{if(!cur?.source)$('#fscript').click()},addImg:()=>$('#fimg').click(),
     sample:()=>act(()=>api('POST',`/projects/${encodeURIComponent(cur.project.id)}/assets/sample`)),
     saveVoice:()=>act(()=>api('PUT',`/projects/${encodeURIComponent(cur.project.id)}/settings`,{voice:$('#ivoice').value.trim()})).then(()=>toast('Đã lưu giọng')),
     runOne:()=>runFlow({from:id,to:id}),runFrom:()=>runFlow({from:id})}[b.dataset.a])());

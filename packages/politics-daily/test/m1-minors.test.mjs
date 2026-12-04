@@ -1,6 +1,7 @@
 /** Năm lỗi Minor của PR #12 (Tester, 69409cc): F2 tệp cục bộ thiếu, F3 lộ traceback, F4 cue lệch, F5 nhãn thẻ, F6 từ ghép hàng hải. Mỗi lỗi có ca đỏ trên 69409cc. */
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { chmod, mkdir, mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -158,5 +159,17 @@ test("PR13 m-1/m-3: errorPayload lược traceback và home cả trong details; 
   assert.doesNotMatch(JSON.stringify(p), /Traceback|File "/);
   assert.ok(!JSON.stringify(p.details).includes(home));
   assert.deepEqual(p.details[1], ["lồng", "~/q"]);
+});
+
+// m-4: bộ dữ liệu cố định (LCG) → md5 của cue do 69409cc sinh ra; đường mặc định (D9, không lead/tail) phải y hệt từng bit.
+test("PR13 m-4: sceneCues mặc định bit-identical với 69409cc (19 921 cue, md5 cố định); lead/tail vẫn dùng công thức mới", () => {
+  let x = 12345; const rnd = () => (x = (x * 1103515245 + 12345) % 2147483648) / 2147483648;
+  const W = "một hai ba bốn năm sáu bảy tám chín mười Ukraine Thổ Nhĩ Kỳ chiến tranh hiệp ước Montreux thương mại".split(" ");
+  const scenes = Array.from({ length: 3000 }, () => ({ meta: { segments: Array.from({ length: 1 + Math.floor(rnd() * 3) }, () => ({ text: Array.from({ length: 6 + Math.floor(rnd() * 40) }, () => W[Math.floor(rnd() * W.length)]).join(" "), duration: 1 + rnd() * 14 })) } }));
+  const cues = scenes.map((s) => sceneCues(s));
+  assert.equal(cues.flat().length, 19921);
+  assert.equal(createHash("md5").update(JSON.stringify(cues)).digest("hex"), "dc7c7beb62a78eab0bce85ad6d1ea033");
+  const two = sceneCues({ meta: { segments: [{ text: "a b", duration: 10 }] } }, () => ["aa", "bb"], { lead: 0.3, tail: 0.6 });
+  assert.ok(Math.abs(two[0].to - 4.85) < 1e-9, `lead/tail: ranh giới ${two[0].to}`); // lead 0,3 + phần đọc (10 − 0,9) × 1/2
 });
 

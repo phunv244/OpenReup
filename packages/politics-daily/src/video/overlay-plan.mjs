@@ -46,7 +46,12 @@ export function sceneCues(scene, chunk = chunkSubtitle, { weigh = (p) => [...p].
     const pieces = chunk(seg.text), ws = pieces.map(weigh), total = ws.reduce((a, b) => a + b, 0) || 1;
     const pad = Math.min(lead + tail, seg.duration * 0.5), l = pad ? (lead / (lead + tail)) * pad : 0, span = seg.duration - pad;
     let at = t, acc = 0;
-    pieces.forEach((p, i) => { acc += ws[i]; const end = i === pieces.length - 1 ? t + seg.duration : t + l + (span * acc) / total; cues.push({ from: at, to: end, text: p }); at = end; });
+    pieces.forEach((p, i) => {
+      acc += ws[i];
+      // pad = 0 (đường mặc định của D9): giữ đúng vòng cộng dồn cũ `at + dur*w/total` để plan.json bit-identical; công thức lead/tail chỉ cho kịch bản dựng sẵn.
+      const end = i === pieces.length - 1 ? t + seg.duration : pad ? t + l + (span * acc) / total : at + (seg.duration * ws[i]) / total;
+      cues.push({ from: at, to: end, text: p }); at = end;
+    });
     t += seg.duration;
   }
   return cues;

@@ -14,6 +14,8 @@ const COMPOUNDS = [
   "thời bình", "thời chiến", "hạm đội", "căn cứ", "eo biển", "hải cảng", "thủ đô", "thủ tướng", "tổng thống", "nhà nước", "cộng hòa", "vương quốc",
   "đại sứ", "thỏa thuận", "đàm phán", "bản đồ", "tư liệu", "thế giới", "thế kỷ", "chủ quyền", "độc lập", "xâm lược", "xung đột", "vũ khí", "tên lửa",
   "viện dẫn", "thiệt mạng", "thiệt hại", "nổ ra", "lan ra", "đổ bộ", "liên quân", "tiếp tế", "chiến dịch", "thất bại", "tâm điểm", "chỗ hẹp", "bán đảo", "tư lệnh", "phòng tuyến", "kháng cự", "dự tính", "ký kết", "phê chuẩn", "góp phần", "thông qua", "áp dụng", "hiệu lực", "quyền lực", "lực lượng", "binh sĩ", "tàu ngầm", "tàu sân bay", "năm tuổi",
+  // Hàng hải / quân sự (rà theo kịch bản Bosphorus và tin eo biển, 04/12):
+  "thương thuyền", "thương cảng", "thương nhân", "chiến thuyền", "hàng hải", "hải phận", "hải trình", "hải đội", "hải đăng", "hải lưu", "tuần dương", "khu trục", "tuần tra", "phong tỏa", "phong toả", "thủy lôi", "thuỷ lôi", "thủy thủ", "thuyền trưởng", "tàu buôn", "tàu hàng", "đội tàu", "cảng biển", "vận tải", "lục quân", "bộ binh", "chiến thuật", "chiến lược", "chiến sự", "chiến đấu", "trung lập", "quá cảnh", "đường thủy", "đường thuỷ",
 ];
 /** Các cặp âm tiết liền nhau thuộc cùng một từ ghép. */
 const PAIRS = new Set(COMPOUNDS.flatMap((c) => { const p = c.split(" "); return p.slice(1).map((x, k) => `${p[k]} ${x}`); }));

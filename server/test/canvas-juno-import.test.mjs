@@ -65,20 +65,29 @@ test("doc sau chuyển đổi qua luật kiểm của M1 (schema, nguồn ảnh,
   assert.ok(rawErrs.includes("E_SCENE_ID") && rawErrs.includes("E_FIELD"), rawErrs.join());
 });
 
-test("API import + node: ghi source.json, script/assets/render dùng dữ liệu Juno", async () => {
-  const id = (await j("POST", "/api/canvas/projects", { name: "Juno" })).body.project.id;
-  assert.equal((await j("GET", `/api/canvas/projects/${id}`)).body.source, false);
+test("API import: tạo dự án MỚI, không ghi đè dự án đang mở; lỗi không tạo thư mục", async () => {
+  const open = (await j("POST", "/api/canvas/projects", { name: "Đang mở" })).body.project.id;
+  await j("PUT", `/api/canvas/projects/${open}/script`, { text: "# Giữ nguyên\n\nĐoạn chữ cũ." });
+  const before = (await j("GET", "/api/canvas/projects")).body.projects.length;
 
-  const bad = await j("POST", `/api/canvas/projects/${id}/import`, { json: { title: "x", scenes: [{}] } });
+  const bad = await j("POST", "/api/canvas/projects/import", { json: { title: "x", scenes: [{}] } });
   assert.equal(bad.status, 400); assert.equal(bad.body.code, "E_JUNO_FIELD"); assert.ok(bad.body.details.length >= 3);
-  assert.equal(readSource(id), null);
-  assert.equal((await j("POST", `/api/canvas/projects/${id}/import`, { json: "{hỏng" })).body.code, "E_JUNO_JSON");
-  assert.equal((await j("POST", "/api/canvas/projects/khong-co-123/import", { json: clone() })).body.code, "E_PROJECT_NOT_FOUND");
+  assert.equal((await j("POST", "/api/canvas/projects/import", { json: "{hỏng" })).body.code, "E_JUNO_JSON");
+  assert.equal((await j("GET", "/api/canvas/projects")).body.projects.length, before, "lỗi kiểm không được để lại dự án");
+  assert.equal((await j("POST", `/api/canvas/projects/${open}/import`, { json: clone() })).status, 404, "route ghi đè dự án cũ đã bỏ");
 
-  const ok = await j("POST", `/api/canvas/projects/${id}/import`, { json: clone() });
+  const ok = await j("POST", "/api/canvas/projects/import", { json: clone() });
   assert.equal(ok.status, 200); assert.equal(ok.body.source, true);
+  const id = ok.body.project.id;
+  assert.notEqual(id, open);
+  assert.deepEqual(ok.body.warnings, []);
+  assert.equal((await j("GET", "/api/canvas/projects")).body.projects.length, before + 1);
+  const old = (await j("GET", `/api/canvas/projects/${open}`)).body;
+  assert.equal(old.source, false); assert.ok(old.script.includes("Đoạn chữ cũ."), "dự án đang mở nguyên vẹn");
   assert.ok(ok.body.script.startsWith("# Bản tin quốc tế"));
   assert.equal(readSource(id).scenes.length, 6);
+  assert.equal(ok.body.source_images, 6, "node Ảnh/nguồn đếm ảnh theo link JSON");
+  assert.equal(old.source_images, 0);
   assert.equal((await j("PUT", `/api/canvas/projects/${id}/script`, { text: "x" })).body.code, "E_SOURCE_LOCKED");
 
   const { default: script } = await import("../modules/canvas/nodes/script.mjs");
@@ -111,4 +120,36 @@ test("dự án chữ thường không đổi: render không truyền pacing, ả
   render.spawn({ dir: projectDir(id), project: { id, settings: { rate: "+0%" } }, runId: "r1" }).prepare({ writeFileSync: (_f, s) => { m1 = JSON.parse(s); } });
   assert.ok(!("pacing" in m1));
   assert.equal((await j("POST", `/api/canvas/projects/${id}/run`, {})).body.code, "E_NO_IMAGES");
+});
+
+test("P1-1: báo TẤT CẢ cảnh vi phạm quy tắc bước dựng trong một lần (tiêu đề > 40, ghi công > 1728 px)", () => {
+  const d = clone();
+  d.scenes[1].on_screen_text = "Tiêu đề cảnh này dài hơn bốn mươi ký tự rất nhiều lần";
+  d.scenes[3].on_screen_text = "Một tiêu đề khác cũng quá dài, vượt xa bốn mươi";
+  d.scenes[4].image.license = "Giấy phép ".repeat(40); // dài đến mức bỏ cả tác giả vẫn không vừa
+  let err;
+  try { fromJunoScript(d); } catch (e) { err = e; }
+  assert.ok(err instanceof CanvasError); assert.equal(err.code, "E_JUNO_FIELD");
+  const t = err.details.join("\n");
+  assert.match(t, /scenes\[1\]\.on_screen_text: .*\d+ ký tự, tối đa 40/);
+  assert.match(t, /scenes\[3\]\.on_screen_text/);
+  assert.match(t, /scenes\[4\]\.image\.license: ghi công rộng \d+ px > 1728/);
+  assert.equal(err.details.length, 3, err.details.join(" | "));
+  // đúng số 40 của bước dựng: 40 ký tự qua, 41 không
+  const ok40 = clone(); ok40.scenes[0].on_screen_text = "i".repeat(40); assert.doesNotThrow(() => fromJunoScript(ok40));
+  const bad41 = clone(); bad41.scenes[0].on_screen_text = "i".repeat(41); assert.throws(() => fromJunoScript(bad41), { code: "E_JUNO_FIELD" });
+});
+
+test("P1-1: ghi công quá rộng thì tự rút gọn tác giả + cảnh báo; kết quả qua validateScenes/M1", async () => {
+  const d = clone();
+  d.scenes[2].image.author = "Nguyễn Văn Tác Giả Có Một Cái Tên Rất Rất Rất Dài ".repeat(6).trim();
+  const r = fromJunoScript(d);
+  assert.equal(r.warnings.length, 1);
+  assert.match(r.warnings[0], /scenes\[2\]\.image\.author: ghi công rộng \d+ px > 1728 px, đã rút gọn/);
+  const a = r.doc.scenes[2].credit.author;
+  assert.ok(a.endsWith("…") && a.length < d.scenes[2].image.author.length);
+  // doc dựng lại đúng bước M1: không còn E_CREDIT_LONG
+  const { planSceneOverlays } = await import("../../packages/politics-daily/src/video/overlay-generic.mjs");
+  const full = { schema: "openreup.scenes/1", aspect: "16:9", kind: "video", ...r.doc, scenes: r.doc.scenes.map((s, i) => ({ ...s, tts_sec: 8, meta: { ...s.meta, audio_start: i * 8 } })) };
+  assert.deepEqual(planSceneOverlays(full).errors.filter((e) => e.code === "E_CREDIT_LONG"), []);
 });

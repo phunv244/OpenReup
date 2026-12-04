@@ -53,7 +53,11 @@ Thư mục `data/` đã nằm trong `.gitignore`.
 
 ## 6. Lỗi thường gặp
 
-- `E_BUSY` (409): dự án đang chạy; chờ xong hoặc **Stop**.
+- `E_BUSY` (409): dự án đang chạy (không sửa kịch bản/cài đặt/xoá ảnh được); chờ xong hoặc **Stop**.
+- `E_NO_IMAGES` (400): bấm Start khi dự án chưa có ảnh → chặn ngay, không tốn TTS.
+- `E_IMAGE_BIG` (413): ảnh > 6 MB. `E_IMAGE_TYPE` (400): đuôi/nội dung không phải PNG/JPEG/WebP (kiểm magic bytes) hoặc base64 hỏng.
+- `E_SAMPLE` (500): tạo ảnh mẫu lỗi; dự án dở được xoá. Ảnh mẫu dùng ffmpeg (vẽ chữ); thiếu ffmpeg thì dùng ảnh gradient thuần Node.
+- Lỗi 500 lạ chỉ trả `E_INTERNAL` "Lỗi nội bộ."; chi tiết nằm trong log server. Ảnh sắp theo tên tệp (chuỗi), nên `10.png` đứng trước `2.png`.
 - `E_INTERRUPTED`: server khởi động lại giữa lúc chạy → bấm **Start** lại (bước đã xong vẫn giữ trạng thái nếu chạy lại từ node đó).
 - `E_TTS_ENGINE`: thiếu gói `vieneu` trong `.venv` hoặc tên giọng sai.
 - `E_PLAN`/`E_MEDIA` từ M1: chữ phủ không vừa khung / tư liệu lỗi; xem `details` trong panel.

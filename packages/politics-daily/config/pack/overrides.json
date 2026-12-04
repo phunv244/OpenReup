@@ -1,0 +1,25 @@
+{
+  "_doc": "Quyết định thủ công cho chỗ md không đủ thông tin; khóa fact = tiền tố text đã làm sạch. Mọi mục áp dụng đều gắn override:true trong fixture.",
+  "T1": {
+    "facts": {
+      "Số người chết ở Kiev ngày 2/12": { "party": "BBC, Meduza (10 người ở Kiev; 25 toàn Ukraine) và Tuổi Trẻ dẫn Kyiv Independent/AFP (9 người; 24 toàn Ukraine)" },
+      "Cáo buộc Nga": { "status": "THEO_BEN", "party": "phía Ukraine và Đức (phía Nga nói mục tiêu là hạ tầng năng lượng và hậu cần)" }
+    }
+  },
+  "T2": {
+    "speakers": { "Chuyên gia Mark Galeotti": "Chuyên gia độc lập (The Spectator)" },
+    "facts": {
+      "Nga triệu tập đại sứ Anh và Pháp": { "party": "TASS, Tuổi Trẻ, BBC, tiêu đề Reuters" }
+    }
+  },
+  "T3": {
+    "facts": {
+      "Ít nhất 150 vụ tấn công tàu": { "party": "Al Jazeera dẫn IMO; VietnamPlus dẫn Anadolu (UKMTO và phía Iran)" }
+    }
+  },
+  "T4": {
+    "facts": {
+      "Trump nói Bộ Tư pháp": { "status": "THEO_BEN", "party": "Trump (qua BBC)" }
+    }
+  }
+}

@@ -1,0 +1,416 @@
+{
+  "schema_version": 1,
+  "topic_id": "T2",
+  "title": "\"Bản ghi cuộc gọi Burnham–Macron\": Nga triệu tập đại sứ Anh và Pháp, căng thẳng quanh Kaliningrad",
+  "summary": [
+    "Một văn bản được cho là bản ghi cuộc gọi ngày 16/10 giữa Thủ tướng Anh Andy Burnham và Tổng thống Pháp Emmanuel Macron xuất hiện trên mạng ngày 1/12. Theo văn bản, hai ông bàn chuyện kéo dài chiến sự ở Ukraine đến năm 2029 và phong tỏa Kaliningrad và Crimea.",
+    "Anh và Pháp đều bác bỏ, gọi đây là đồ giả. Văn phòng Thủ tướng Anh (Downing Street) nói hai ông không hề nói chuyện với nhau vào ngày đó. BBC, Meduza và các nhà kiểm chứng độc lập cũng nhận định văn bản là giả mạo.",
+    "Ngược lại, Ngoại trưởng Nga Sergei Lavrov nói có \"mọi lý do\" để tin văn bản là thật. Ngày 3/12, Bộ Ngoại giao Nga thông báo triệu tập đại sứ Anh và Pháp; ngày 4/12, Đại sứ Anh đã đến Bộ Ngoại giao Nga.",
+    "Truyền thông nhà nước Nga dùng câu chuyện này để đe dọa hạt nhân. Trong một diễn biến riêng, Litva tạm dừng đợt điều thêm quân ra biên giới Kaliningrad; Bộ trưởng Quốc phòng Litva không gắn quyết định này với văn bản."
+  ],
+  "context": [
+    "Anh và Pháp dẫn đầu \"Liên minh các nước sẵn sàng\", chuẩn bị bảo đảm an ninh cho Ukraine sau một thỏa thuận hòa bình.",
+    "Sau vòng đàm phán ở Abu Dhabi, đặc phái viên Mỹ Steve Witkoff nói Nga đã đồng ý cho châu Âu có mặt trong đàm phán. Tuy nhiên, Kremlin sau đó lại khiến điều này trở nên không rõ ràng (BBC).",
+    "Kaliningrad là vùng đất Nga nằm tách biệt, kẹp giữa Ba Lan và Litva. Theo BBC, hai tháng trước Putin cảnh báo sẽ dùng \"mọi vũ khí\" nếu Kaliningrad bị tấn công."
+  ],
+  "parties": [
+    "Nga: Ngoại trưởng Sergei Lavrov. Người phát ngôn Điện Kremlin Dmitry Peskov. Người phát ngôn Bộ Ngoại giao Maria Zakharova. Phó Chủ tịch Hội đồng An ninh Dmitry Medvedev. Leonid Slutsky (Duma Quốc gia). Phó Thủ tướng Tatiana Golikova.",
+    "Anh: Thủ tướng Andy Burnham. Downing Street. Đại sứ tại Moskva Nigel Casey.",
+    "Pháp: Tổng thống Emmanuel Macron. Điện Élysée. Bộ Ngoại giao Pháp.",
+    "Litva: Bộ trưởng Quốc phòng Robertas Kaunas.",
+    "Truyền thông và người lan truyền: Tài khoản Medium \"Well-wisher81\". Blogger quân sự Alexander (Sasha) Kots. Kênh WarGonzo. RIA Novosti và TASS."
+  ],
+  "timeline_vn": [
+    {
+      "time_vn": "16/10",
+      "event": "Ngày mà văn bản tự nhận là có cuộc gọi. Downing Street: hai lãnh đạo không nói chuyện vào ngày này.",
+      "sources": "BBC"
+    },
+    {
+      "time_vn": "01/12",
+      "event": "Văn bản đăng trên Medium bằng tiếng Nhật, kèm bản dịch tiếng Anh, từ tài khoản \"Well-wisher81\" (16 người theo dõi, chưa từng đăng bài).",
+      "sources": "BBC; Meduza"
+    },
+    {
+      "time_vn": "03/12 ~01:00 (02/12 ~21:00 giờ Moskva)",
+      "event": "Các kênh Telegram thân quân đội Nga (Kots, WarGonzo) đăng lại. Ít phút sau, RIA Novosti và TASS đưa tin, rồi đến các kênh truyền hình nhà nước.",
+      "sources": "BBC; Meduza"
+    },
+    {
+      "time_vn": "03/12",
+      "event": "Peskov: \"Chúng tôi không nghi ngờ tính xác thực\". Văn bản \"đòi hỏi London và Paris phải trả lời\".",
+      "sources": "BBC"
+    },
+    {
+      "time_vn": "03/12",
+      "event": "Downing Street: \"Đây là đồ giả\". Bộ Ngoại giao Pháp (trả lời Le Parisien): \"giả mạo thô thiển\"; \"tuyên truyền của Nga không đáng được trả lời\". Sau đó Élysée cũng gọi đây là \"đồ giả trắng trợn\".",
+      "sources": "BBC; Meduza; TASS"
+    },
+    {
+      "time_vn": "03/12",
+      "event": "Zakharova thông báo Bộ Ngoại giao Nga triệu tập đại sứ Anh và Pháp.",
+      "sources": "Tuổi Trẻ (\"Ngày 3-12\"); TASS (\"the previous day\"); BBC"
+    },
+    {
+      "time_vn": "04/12 00:31 (03/12 17:31 UTC)",
+      "event": "Meduza dẫn nguồn thân Kremlin: ý tưởng đến từ Social Design Agency (công ty tư vấn chính trị gắn với Kremlin), nhằm gạt châu Âu ra khỏi đàm phán.",
+      "sources": "Meduza"
+    },
+    {
+      "time_vn": "04/12 01:55",
+      "event": "Lavrov: có \"mọi lý do để tin\" văn bản là thật; gọi đây là \"sự phơi bày hoặc tự thú\"; không đàm phán với \"hai nhân vật này\".",
+      "sources": "TASS; Meduza"
+    },
+    {
+      "time_vn": "04/12",
+      "event": "Đại sứ Anh Nigel Casey đến Bộ Ngoại giao Nga theo lệnh triệu tập. Theo TASS, ông nói với phóng viên rằng văn bản không phải thật [THEO TASS]. Chưa rõ Đại sứ Pháp đã đến hay chưa [CẦN KIỂM].",
+      "sources": "TASS; tiêu đề Reuters"
+    },
+    {
+      "time_vn": "04/12 (công bố)",
+      "event": "Litva công bố tạm dừng nhiệm vụ điều thêm quân ra biên giới Kaliningrad; quân có thể được điều lại \"bất cứ lúc nào\". Thời điểm hủy nhiệm vụ [MÂU THUẪN]: theo Meduza là \"từ 1/12\"; theo TASS, Tổng thống Nausėda mới công bố điều quân ngày 2/12. Bộ trưởng Kaunas nói \"đánh giá mối đe dọa không thay đổi\".",
+      "sources": "Meduza (dẫn LRT); TASS"
+    },
+    {
+      "time_vn": "04/12 17:23",
+      "event": "Peskov: châu Âu phải làm rõ ý định của mình.",
+      "sources": "TASS"
+    }
+  ],
+  "facts": [
+    {
+      "text": "Anh và Pháp bác bỏ văn bản: (BBC, Meduza, TASS, Tuổi Trẻ).",
+      "status": "XAC_NHAN",
+      "party": "BBC, Meduza, TASS, Tuổi Trẻ",
+      "casualty": false,
+      "unverified": false,
+      "speakable": true,
+      "raw": "Anh và Pháp bác bỏ văn bản: [XÁC NHẬN] (BBC, Meduza, TASS, Tuổi Trẻ)."
+    },
+    {
+      "text": "Nga triệu tập đại sứ Anh và Pháp (công bố 3/12; Đại sứ Anh đến ngày 4/12): (TASS, Tuổi Trẻ, BBC, tiêu đề Reuters \"Russia summons UK and French ambassadors over alleged Burnham-Macron call\").",
+      "status": "XAC_NHAN",
+      "party": "TASS, Tuổi Trẻ, BBC, tiêu đề Reuters",
+      "casualty": false,
+      "override": true,
+      "unverified": false,
+      "speakable": true,
+      "raw": "Nga triệu tập đại sứ Anh và Pháp (công bố 3/12; Đại sứ Anh đến ngày 4/12): [XÁC NHẬN] (TASS, Tuổi Trẻ, BBC, tiêu đề Reuters \"Russia summons UK and French ambassadors over alleged Burnham-Macron call\")."
+    },
+    {
+      "text": "Văn bản là giả. BBC nhận định văn bản \"rõ ràng là giả\". Hãng điều tra độc lập Agentstvo chỉ ra lỗi ngữ pháp trong bản tiếng Nhật (BBC). Ngay cả Medvedev cũng nói \"kể cả khi hoàn toàn bịa đặt\"; nhà kiểm chứng Ilya Ber (Provereno.Media) đánh giá văn bản \"99% là bịa\". Khi đọc, nên nói \"văn bản mà London và Paris khẳng định, và nhiều nhà kiểm chứng độc lập nhận định, là giả mạo\".",
+      "status": "THEO_BEN",
+      "party": "Anh và Pháp",
+      "casualty": false,
+      "unverified": false,
+      "speakable": true,
+      "raw": "Văn bản là giả: [THEO Anh và Pháp]. BBC nhận định văn bản \"rõ ràng là giả\". Hãng điều tra độc lập Agentstvo chỉ ra lỗi ngữ pháp trong bản tiếng Nhật (BBC). Ngay cả Medvedev cũng nói \"kể cả khi hoàn toàn bịa đặt\"; nhà kiểm chứng Ilya Ber (Provereno.Media) đánh giá văn bản \"99% là bịa\". Khi đọc, nên nói \"văn bản mà London và Paris khẳng định, và nhiều nhà kiểm chứng độc lập nhận định, là giả mạo\"."
+    },
+    {
+      "text": "Nguồn gốc là Social Design Agency (của Ilya Gambashidze). chưa có nguồn thứ hai.",
+      "status": "CAN_KIEM",
+      "party": "Meduza, dẫn nguồn giấu tên gần bộ phận chính sách đối nội của Điện Kremlin",
+      "casualty": false,
+      "unverified": true,
+      "speakable": false,
+      "raw": "Nguồn gốc là Social Design Agency (của Ilya Gambashidze): [THEO Meduza, dẫn nguồn giấu tên gần bộ phận chính sách đối nội của Điện Kremlin]. [CẦN KIỂM]: chưa có nguồn thứ hai."
+    },
+    {
+      "text": "Đe dọa hạt nhân: (Meduza). Khi đọc chỉ nêu là \"đe dọa trên truyền hình nhà nước\", tránh giật gân.",
+      "status": "THEO_BEN",
+      "party": "truyền thông nhà nước Nga, Medvedev, Slutsky",
+      "casualty": false,
+      "unverified": false,
+      "speakable": true,
+      "raw": "Đe dọa hạt nhân: [THEO truyền thông nhà nước Nga, Medvedev, Slutsky] (Meduza). Khi đọc chỉ nêu là \"đe dọa trên truyền hình nhà nước\", tránh giật gân."
+    },
+    {
+      "text": "Litva tạm dừng điều quân: (Meduza, TASS). Không có nguồn nào cho thấy quyết định này liên quan đến văn bản; không được ngụ ý quan hệ nhân quả.",
+      "status": "XAC_NHAN",
+      "party": "Meduza, TASS",
+      "casualty": false,
+      "unverified": false,
+      "speakable": true,
+      "raw": "Litva tạm dừng điều quân: [XÁC NHẬN] (Meduza, TASS). Không có nguồn nào cho thấy quyết định này liên quan đến văn bản; không được ngụ ý quan hệ nhân quả."
+    },
+    {
+      "text": "Bộ Quốc phòng Nga cáo buộc châu Âu định cô lập Kaliningrad bằng UAV vào đầu năm 2027 và dọa \"đáp trả\". Phó Thủ tướng Golikova nói Kaliningrad có đủ nguồn dự trữ.",
+      "status": "THEO_BEN",
+      "party": "Bộ Quốc phòng Nga",
+      "casualty": false,
+      "unverified": false,
+      "speakable": true,
+      "raw": "Bộ Quốc phòng Nga cáo buộc châu Âu định cô lập Kaliningrad bằng UAV vào đầu năm 2027 và dọa \"đáp trả\": [THEO Bộ Quốc phòng Nga]. Phó Thủ tướng Golikova nói Kaliningrad có đủ nguồn dự trữ."
+    }
+  ],
+  "quotes": [
+    {
+      "speaker": "Downing Street",
+      "party": "Anh",
+      "text": "Đây là đồ giả. Mọi nội dung các cuộc gọi giữa Thủ tướng và lãnh đạo nước khác đều được công bố trên gov.uk",
+      "reported_by": "BBC"
+    },
+    {
+      "speaker": "Élysée",
+      "party": "Pháp",
+      "text": "Đây dĩ nhiên là đồ giả trắng trợn. Tuyên truyền của Nga không đáng được quảng bá",
+      "reported_by": "Meduza; TASS dẫn AFP"
+    },
+    {
+      "speaker": "Élysée",
+      "party": "Pháp",
+      "text": "giả mạo thô thiển",
+      "reported_by": "Meduza; TASS dẫn AFP"
+    },
+    {
+      "speaker": "Lavrov",
+      "party": "Nga",
+      "text": "mọi lý do để tin",
+      "reported_by": "TASS; Meduza"
+    },
+    {
+      "speaker": "Lavrov",
+      "party": "Nga",
+      "text": "sự phơi bày hoặc tự thú",
+      "reported_by": "TASS; Meduza"
+    },
+    {
+      "speaker": "Peskov",
+      "party": "Nga",
+      "text": "Chúng tôi không nghi ngờ tính xác thực của cuộc nói chuyện này",
+      "reported_by": "BBC"
+    },
+    {
+      "speaker": "Peskov",
+      "party": "Nga",
+      "text": "lên kế hoạch chiến tranh hạt nhân với Nga",
+      "reported_by": "BBC"
+    },
+    {
+      "speaker": "Zakharova",
+      "party": "Nga",
+      "text": "chủ nghĩa sô vanh cực độ",
+      "reported_by": "TASS"
+    },
+    {
+      "speaker": "Zakharova",
+      "party": "Nga",
+      "text": "hành động cụ thể",
+      "reported_by": "TASS"
+    },
+    {
+      "speaker": "Bộ trưởng Quốc phòng Litva Kaunas",
+      "party": "Litva",
+      "text": "Đánh giá mối đe dọa đối với khu vực chúng tôi không thay đổi",
+      "reported_by": "Meduza dẫn LRT"
+    },
+    {
+      "speaker": "Bộ trưởng Quốc phòng Litva Kaunas",
+      "party": "Litva",
+      "text": "bất cứ lúc nào",
+      "reported_by": "Meduza dẫn LRT"
+    },
+    {
+      "speaker": "Chuyên gia Mark Galeotti",
+      "party": "Chuyên gia độc lập (The Spectator)",
+      "text": "những ám ảnh lâu nay của Nga về việc bị đẩy ra khỏi châu Âu… và rằng việc phương Tây tái vũ trang là chuẩn bị tấn công Nga",
+      "speaker_note": "The Spectator, BBC dẫn lại"
+    }
+  ],
+  "sources": [
+    {
+      "outlet": "BBC",
+      "title": "Why is Russia making a big deal over a fake Burnham-Macron call?",
+      "tier": 2,
+      "published_at": "2026-12-03T18:48:00Z",
+      "published_at_note": "03/12 18:48",
+      "url": "https://www.bbc.co.uk/news/articles/c6kgvyl8405jo"
+    },
+    {
+      "outlet": "Tuổi Trẻ",
+      "title": "Nga triệu tập đại sứ Anh, Pháp vì văn bản hé lộ tính toán về xung đột Ukraine",
+      "tier": 2,
+      "published_at": "2026-12-04T02:03:00Z",
+      "published_at_note": "04/12 02:03",
+      "url": "https://tuoitre.vn/nga-trieu-tap-dai-su-anh-phap-vi-van-ban-he-lo-tinh-toan-ve-xung-dot-ukraine-100261204080627138.htm"
+    },
+    {
+      "outlet": "Tuổi Trẻ",
+      "title": "Nga tố châu Âu tính phong tỏa Kaliningrad",
+      "tier": 2,
+      "published_at": "2026-12-03T15:19:00Z",
+      "published_at_note": "03/12 15:19",
+      "url": "https://tuoitre.vn/nga-to-chau-au-tinh-phong-toa-kaliningrad-100261203214054487.htm"
+    },
+    {
+      "outlet": "Meduza",
+      "title": "Meduza traces a fake Macron-Burnham transcript… to Kremlin-linked consultants",
+      "tier": 3,
+      "published_at": "2026-12-03T17:31:00Z",
+      "published_at_note": "03/12 17:31",
+      "url": "https://meduza.io/en/feature/2026/12/03/meduza-traces-a-fake-macron-burnham-transcript-about-blockading-kaliningrad-to-kremlin-linked-consultants-a-source-says-it-was-meant-to-sideline-europe-in-ukraine-peace-talks"
+    },
+    {
+      "outlet": "Meduza",
+      "title": "'Russian propaganda doesn't warrant a response': Paris follows London…",
+      "tier": 3,
+      "published_at": "2026-12-03T20:56:00Z",
+      "published_at_note": "03/12 20:56",
+      "url": "https://meduza.io/en/news/2026/12/03/russian-propaganda-doesn-t-warrant-a-response-paris-follows-london-in-calling-macron-burnham-conversation-fake"
+    },
+    {
+      "outlet": "Meduza",
+      "title": "Russian foreign minister ruled out talks with Macron and Burnham…",
+      "tier": 3,
+      "published_at": "2026-12-03T21:23:00Z",
+      "published_at_note": "03/12 21:23",
+      "url": "https://meduza.io/en/news/2026/12/04/russian-foreign-minister-ruled-out-talks-with-macron-and-burnham-citing-a-fake-transcript-of-the-two-plotting-to-blockade-kaliningrad-and-crimea"
+    },
+    {
+      "outlet": "Meduza",
+      "title": "…Russian state TV is threatening France and Britain with nuclear annihilation",
+      "tier": 3,
+      "published_at": "2026-12-04T08:05:00Z",
+      "published_at_note": "04/12 08:05",
+      "url": "https://meduza.io/en/feature/2026/12/04/a-fake-transcript-had-macron-and-burnham-plotting-to-blockade-kaliningrad-and-crimea-now-russian-state-tv-is-threatening-france-and-britain-with-nuclear-annihilation"
+    },
+    {
+      "outlet": "Meduza",
+      "title": "Lithuania suspends deployment of additional troops to the Kaliningrad border",
+      "tier": 3,
+      "published_at": "2026-12-04T08:56:00Z",
+      "published_at_note": "04/12 08:56",
+      "url": "https://meduza.io/en/news/2026/12/04/lithuania-suspends-deployment-of-additional-troops-to-the-kaliningrad-border"
+    },
+    {
+      "outlet": "TASS",
+      "title": "Russia has reason to believe transcript… authentic — Lavrov",
+      "tier": 3,
+      "published_at": "2026-12-03T18:55:00Z",
+      "published_at_note": "03/12 18:55",
+      "url": "https://tass.com/politics/2229269"
+    },
+    {
+      "outlet": "TASS",
+      "title": "French Foreign Ministry rejects transcript of Macron-Burnham call",
+      "tier": 3,
+      "published_at": "2026-12-03T17:29:00Z",
+      "published_at_note": "03/12 17:29",
+      "url": "https://tass.com/world/2229231"
+    },
+    {
+      "outlet": "TASS",
+      "title": "Russian MFA summons French, UK ambassadors: what we know",
+      "tier": 3,
+      "published_at": "2026-12-04T10:18:00Z",
+      "published_at_note": "04/12 10:18",
+      "url": "https://tass.com/politics/2229557"
+    },
+    {
+      "outlet": "TASS",
+      "title": "Clarification of Europe's plans needed… — Kremlin",
+      "tier": 3,
+      "published_at": "2026-12-04T10:23:00Z",
+      "published_at_note": "04/12 10:23",
+      "url": "https://tass.com/politics/2229571"
+    },
+    {
+      "outlet": "TASS",
+      "title": "Lithuania suspends troop redeployment to border with Kaliningrad Region",
+      "tier": 3,
+      "published_at": "2026-12-04T09:24:00Z",
+      "published_at_note": "04/12 09:24",
+      "url": "https://tass.com/world/2229489"
+    },
+    {
+      "outlet": "Reuters",
+      "title": "Russia summons UK and French ambassadors over alleged Burnham-Macron call",
+      "tier": 1,
+      "published_at": "2026-12-04T07:37:00Z",
+      "published_at_note": "04/12 07:37",
+      "url": null,
+      "title_only": true,
+      "via": "qua Google News RSS"
+    }
+  ],
+  "images": [
+    {
+      "id": "T2-1",
+      "caption": "Ảnh tư liệu: Ngoại trưởng Nga Sergei Lavrov (10/2025). (ảnh của Dịch vụ báo chí Tổng thống Nga/kremlin.ru, phát hành CC BY 4.0 — nhóm được phép theo quy tắc; ghi tác giả đầy đủ)",
+      "title": "Сергей Лавров (27-10-2025).jpg",
+      "page_url": "https://commons.wikimedia.org/wiki/File:%D0%A1%D0%B5%D1%80%D0%B3%D0%B5%D0%B9_%D0%9B%D0%B0%D0%B2%D1%80%D0%BE%D0%B2_%2827-10-2025%29.jpg",
+      "file_url": "https://upload.wikimedia.org/wikipedia/commons/a/aa/%D0%A1%D0%B5%D1%80%D0%B3%D0%B5%D0%B9_%D0%9B%D0%B0%D0%B2%D1%80%D0%BE%D0%B2_%2827-10-2025%29.jpg",
+      "author": "Вячеслав Прокофьев / Пресс-служба Президента РФ / ТАСС",
+      "license": "CC BY 4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0",
+      "is_archive": true,
+      "attribution_text": "Ảnh: Вячеслав Прокофьев / Пресс-служба Президента РФ / ТАСС · CC BY 4.0 · Wikimedia Commons",
+      "excluded": false,
+      "exclude_reason": null
+    },
+    {
+      "id": "T2-2",
+      "caption": "Ảnh tư liệu: Andy Burnham (08/2024, khi còn là Thị trưởng Manchester; hiện là Thủ tướng Anh theo các nguồn trong gói).",
+      "title": "Andy Burnham on 13 August 2024 (cropped 2).jpg",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Andy_Burnham_on_13_August_2024_%28cropped_2%29.jpg",
+      "file_url": "https://upload.wikimedia.org/wikipedia/commons/c/ca/Andy_Burnham_on_13_August_2024_%28cropped_2%29.jpg",
+      "author": "Scottish Government",
+      "license": "CC BY 2.0",
+      "license_url": "https://creativecommons.org/licenses/by/2.0",
+      "is_archive": true,
+      "attribution_text": "Ảnh: Scottish Government · CC BY 2.0 · Wikimedia Commons",
+      "excluded": false,
+      "exclude_reason": null
+    },
+    {
+      "id": "T2-3",
+      "caption": "Ảnh tư liệu: Tổng thống Pháp Emmanuel Macron (06/2025).",
+      "title": "Emmanuel Macron - June 2025.jpg",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Emmanuel_Macron_-_June_2025.jpg",
+      "file_url": "https://upload.wikimedia.org/wikipedia/commons/0/0e/Emmanuel_Macron_-_June_2025.jpg",
+      "author": "European Commission",
+      "license": "CC BY 4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0",
+      "is_archive": true,
+      "attribution_text": "Ảnh: European Commission · CC BY 4.0 · Wikimedia Commons",
+      "excluded": false,
+      "exclude_reason": null
+    },
+    {
+      "id": "T2-4",
+      "caption": "Ảnh tư liệu: thành phố Kaliningrad (05/2025).",
+      "title": "Kaliningrad 2025-05 01269.JPG",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Kaliningrad_2025-05_01269.JPG",
+      "file_url": "https://upload.wikimedia.org/wikipedia/commons/8/8d/Kaliningrad_2025-05_01269.JPG",
+      "author": "Artyom Svetlov",
+      "license": "CC BY 4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0",
+      "is_archive": true,
+      "attribution_text": "Ảnh: Artyom Svetlov · CC BY 4.0 · Wikimedia Commons",
+      "excluded": false,
+      "exclude_reason": null
+    },
+    {
+      "id": "T2-5",
+      "caption": "Ảnh tư liệu: Người phát ngôn Bộ Ngoại giao Nga Maria Zakharova (10/2022).",
+      "title": "Maria Zakharova (2022-10-05).jpg",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Maria_Zakharova_%282022-10-05%29.jpg",
+      "file_url": "https://upload.wikimedia.org/wikipedia/commons/2/27/Maria_Zakharova_%282022-10-05%29.jpg",
+      "author": "council.gov.ru",
+      "license": "CC BY 4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0",
+      "is_archive": true,
+      "attribution_text": "Ảnh: council.gov.ru · CC BY 4.0 · Wikimedia Commons",
+      "excluded": false,
+      "exclude_reason": null
+    }
+  ],
+  "watch": [
+    "Nga có trục xuất nhà ngoại giao hay có \"hành động cụ thể\" nào khác; Đại sứ Pháp có đến Bộ Ngoại giao Nga không.",
+    "Anh và Pháp có đáp trả không.",
+    "Litva có điều quân trở lại hay không.",
+    "Vị trí của châu Âu trong vòng đàm phán tới."
+  ],
+  "source_file": "/var/www/html/Research/03-reports/2026-12-04_goi-noi-dung-chay-thu-ban-tin-chinh-tri.md",
+  "source_sha256": "3c4814af3ef7f412a914aa9169f5f1b0985c157b3eb99e813a2a047ee02aee9f"
+}

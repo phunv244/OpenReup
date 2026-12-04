@@ -14,6 +14,7 @@ const frames = (sec) => Math.round(sec * FPS);
 /** Bề rộng tối đa của phụ đề một dòng (px): textWidth(64/600) + 56 ≤ 1556, cùng luật với cards.mjs. */
 export const SUBTITLE_MAX_W = 1556;
 const subW = (s) => textWidth(s, 64, 600) + 56;
+export const subtitleWidth = subW;
 
 /** Chia phụ đề theo bề rộng đo thật (không theo số ký tự), theo từ, cân đều giữa các mảnh. */
 export function chunkSubtitle(text, maxW = SUBTITLE_MAX_W) {
@@ -34,11 +35,11 @@ export function chunkSubtitle(text, maxW = SUBTITLE_MAX_W) {
 }
 
 /** Cue phụ đề trong cảnh: [{from, to}] tính bằng giây từ đầu cảnh, thời gian chia theo số ký tự; bỏ đoạn im lặng pad cuối. */
-export function sceneCues(scene) {
+export function sceneCues(scene, chunk = chunkSubtitle) {
   const segs = scene.meta?.segments ?? [], cues = [];
   let t = 0;
   for (const seg of segs) {
-    const pieces = chunkSubtitle(seg.text), total = pieces.reduce((a, p) => a + [...p].length, 0) || 1;
+    const pieces = chunk(seg.text), total = pieces.reduce((a, p) => a + [...p].length, 0) || 1;
     let at = t;
     pieces.forEach((p, i) => { const end = i === pieces.length - 1 ? t + seg.duration : at + (seg.duration * [...p].length) / total; cues.push({ from: at, to: end, text: p }); at = end; });
     t += seg.duration;

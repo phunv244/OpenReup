@@ -1,0 +1,98 @@
+/**
+ * script_to_video: chia phụ đề theo cụm từ (thuần, không I/O). Không ngắt trong tên riêng (chuỗi từ viết hoa liền nhau,
+ * số/đơn vị) hay từ ghép tiếng Việt thông dụng; ưu tiên ngắt sau dấu câu và trước liên từ/giới từ.
+ * Mỗi mảnh là một dòng ≤ SUBTITLE_MAX_W (đo thật), nên mỗi khung phụ đề luôn ≤ 2 dòng (thực tế 1).
+ * Tách riêng khỏi chunkSubtitle của bản tin để không đổi hành vi D9.
+ */
+import { SUBTITLE_MAX_W, subtitleWidth } from "./overlay-plan.mjs";
+
+/** Từ ghép / cụm cố định hay gặp trong tin lịch sử – chính trị: cặp âm tiết liền nhau không được tách. */
+const COMPOUNDS = [
+  "thương mại", "công ước", "hiệp ước", "hiệp định", "chiến tranh", "chiến hạm", "tàu chiến", "quân sự", "quân đội", "hải quân", "không quân",
+  "quốc gia", "quốc tế", "quốc phòng", "chính phủ", "chính trị", "chính quyền", "lãnh thổ", "lãnh hải", "đế quốc", "đồng minh", "liên minh",
+  "kiểm soát", "tự do", "hạn chế", "cảnh báo", "tấn công", "phòng thủ", "tuyên bố", "tuyên chiến", "ngoại giao", "kinh tế", "an ninh", "hòa bình",
+  "thời bình", "thời chiến", "hạm đội", "căn cứ", "eo biển", "hải cảng", "thủ đô", "thủ tướng", "tổng thống", "nhà nước", "cộng hòa", "vương quốc",
+  "đại sứ", "thỏa thuận", "đàm phán", "bản đồ", "tư liệu", "thế giới", "thế kỷ", "chủ quyền", "độc lập", "xâm lược", "xung đột", "vũ khí", "tên lửa",
+  "viện dẫn", "thiệt mạng", "thiệt hại", "nổ ra", "lan ra", "đổ bộ", "liên quân", "tiếp tế", "chiến dịch", "thất bại", "tâm điểm", "chỗ hẹp", "bán đảo", "tư lệnh", "phòng tuyến", "kháng cự", "dự tính", "ký kết", "phê chuẩn", "góp phần", "thông qua", "áp dụng", "hiệu lực", "quyền lực", "lực lượng", "binh sĩ", "tàu ngầm", "tàu sân bay",
+];
+/** Các cặp âm tiết liền nhau thuộc cùng một từ ghép. */
+const PAIRS = new Set(COMPOUNDS.flatMap((c) => { const p = c.split(" "); return p.slice(1).map((x, k) => `${p[k]} ${x}`); }));
+/** Âm tiết cuối của từ ghép: từ ghép + tên riêng đứng sau (chiến tranh Ukraine, công ước Montreux) là một cụm. */
+const COMPOUND_TAILS = new Set(COMPOUNDS.map((c) => c.split(" ").at(-1)));
+/** Từ đứng đầu mảnh mới là tự nhiên (liên từ, giới từ, từ nối). */
+const OPENERS = new Set(["và", "nhưng", "mà", "nên", "vì", "nếu", "khi", "để", "với", "của", "trong", "tại", "từ", "theo", "sau", "trước", "cho", "trên", "dưới", "qua", "hoặc", "hay", "còn", "rồi", "thì", "bởi", "do", "nhằm", "giữa"]);
+/** Từ không nên là từ cuối của mảnh (cần từ đi sau). */
+const NEEDS_NEXT = new Set([...OPENERS, "các", "những", "một", "cả", "đã", "đang", "sẽ", "bị", "được", "là", "không", "rất", "nước", "thành", "cuộc", "sự", "việc"]);
+
+/** Từ chỉ lượng/mức độ: không được đứng cuối dòng khi đi trước số hoặc danh từ. */
+const QUANTIFIERS = new Set(["gần", "khoảng", "hơn", "chỉ", "hàng", "mỗi", "các", "những", "một", "vài", "nhiều", "mọi", "từng", "ít", "tới", "chừng", "ngót", "gấp", "cả", "mấy"]);
+/** Động từ cần bổ ngữ ngay sau (giữ cho, trao cho...): không ngắt giữa động từ và bổ ngữ. */
+const COMPLEMENT_VERBS = new Set(["giữ", "trao", "giao", "gửi", "dành", "tặng", "nhường", "trả", "đưa", "mang", "góp", "chuyển", "bán", "nhượng", "ban"]);
+const COMPLEMENT_HEADS = new Set(["cho", "lại", "về", "sang", "vào", "ra", "lên", "xuống"]);
+/** Động từ làm vị ngữ cụm (nổ ra, bùng nổ...): không tách khỏi chủ ngữ ngay trước nó. */
+const PREDICATE_STARTS = new Set(["nổ", "bùng", "xảy", "diễn"]);
+
+const isCap = (w) => /^\p{Lu}/u.test(w);
+const isNum = (w) => /\d/.test(w);
+const bare = (w) => w.toLowerCase().replace(/[.,;:!?…"'“”()]+/g, "");
+const endsPunct = (w) => /[,;:.!?…]$/.test(w);
+
+/** Chi phí ngắt giữa words[i] và words[i+1]; Infinity = cấm. */
+function gapCost(words, i) {
+  const a = words[i], b = words[i + 1];
+  if (endsPunct(a)) return -3;
+  if (isCap(a) && isCap(b)) return Infinity;
+  if (isNum(a) && isNum(b)) return Infinity;
+  const [pa, pb] = [bare(a), bare(b)];
+  if (PAIRS.has(`${pa} ${pb}`)) return Infinity;
+  if (QUANTIFIERS.has(pa) && !endsPunct(a)) return Infinity;
+  if (COMPLEMENT_VERBS.has(pa) && COMPLEMENT_HEADS.has(pb)) return Infinity;
+  if (isCap(b) && COMPOUND_TAILS.has(pa) && !endsPunct(a)) return Infinity;
+  if (PREDICATE_STARTS.has(pb)) return Infinity;
+  let cost = 1;
+  if (OPENERS.has(pb)) cost -= 1.5;
+  if (NEEDS_NEXT.has(pa)) cost += 4;
+  if (isCap(b)) cost += 3; // trước tên riêng: chấp nhận nhưng kém hơn trước liên từ/dấu phẩy
+  return cost;
+}
+
+/**
+ * Chia `text` thành các mảnh ≤ maxW, chỉ ngắt ở ranh giới cụm từ. Số mảnh ít nhất có thể; trong cùng số mảnh chọn cách ngắt chi phí thấp, cân đều.
+ * Nếu không có cách nào hợp lệ (cụm không thể tách quá rộng), cho phép ngắt ở chỗ kém nhất thay vì tràn dòng.
+ */
+export function chunkSubtitlePhrases(text, maxW = SUBTITLE_MAX_W) {
+  const words = String(text).replace(/\s+/g, " ").trim().split(" ").filter(Boolean);
+  if (!words.length) return [];
+  const n = words.length, width = (i, j) => subtitleWidth(words.slice(i, j).join(" "));
+  if (width(0, n) <= maxW) return [words.join(" ")];
+  for (const relax of [false, true]) {
+    const cost = (i) => { const c = gapCost(words, i); return relax && c === Infinity ? 20 : c; };
+    let found = null, minParts = 0;
+    // Số mảnh tối thiểu hợp lệ, rồi thử thêm 1 mảnh (phạt 2): chấp nhận thêm khung để tránh ngắt sai cụm nghĩa.
+    for (let parts = 2; parts <= n && (!found || parts <= minParts + 1); parts++) {
+      const target = width(0, n) / parts;
+      // best[k][j]: chi phí tốt nhất chia words[0..j) thành k mảnh
+      const best = Array.from({ length: parts + 1 }, () => new Array(n + 1).fill(Infinity)), from = Array.from({ length: parts + 1 }, () => new Array(n + 1).fill(-1));
+      best[0][0] = 0;
+      for (let k = 1; k <= parts; k++) for (let j = k; j <= n; j++) for (let i = k - 1; i < j; i++) {
+        if (best[k - 1][i] === Infinity) continue;
+        const w = width(i, j);
+        if (w > maxW) continue;
+        const brk = i > 0 ? cost(i - 1) : 0;
+        if (brk === Infinity) continue;
+        const c = best[k - 1][i] + brk + 3 * ((w - target) / maxW) ** 2;
+        if (c < best[k][j]) { best[k][j] = c; from[k][j] = i; }
+      }
+      if (best[parts][n] === Infinity) continue;
+      if (!found) minParts = parts;
+      const total = best[parts][n] + 2 * (parts - minParts);
+      if (!found || total < found.total) {
+        const out = [];
+        for (let k = parts, j = n; k > 0; k--) { const i = from[k][j]; out.unshift(words.slice(i, j).join(" ")); j = i; }
+        found = { total, out };
+      }
+    }
+    if (found) return found.out;
+  }
+  return words;
+}

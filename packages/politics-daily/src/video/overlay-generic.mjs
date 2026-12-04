@@ -38,7 +38,7 @@ export function planSceneOverlays(doc, { width = 1920, height = 1080 } = {}) {
     if (!isMap && !isCard && !creditText) errors.push({ scene_id: s.id, code: "E_CREDIT_MISSING", at: "credit", message: "cảnh ảnh/clip thiếu credit để hiện dòng ghi công" });
     const base = { creditText: creditText ?? "", label: isCard ? MEDIA_LABEL.graphic : MEDIA_LABEL[s.type], caption: s.caption || null, inset: isMap ? MAP_INSET : undefined };
     const build = (sub) => {
-      const r = isCard ? textCardLayer({ title: s.card?.title ?? s.caption ?? "", subtitle: sub }) : genericLayer({ ...base, subtitle: sub });
+      const r = isCard ? textCardLayer({ title: s.card?.title ?? s.caption ?? "", subtitle: sub, label: base.label }) : genericLayer({ ...base, subtitle: sub });
       r.errors.forEach((e) => errors.push({ scene_id: s.id, ...e }));
       if (isMap && mapCovering(r.boxes).length) errors.push({ scene_id: s.id, code: "E_MAP_COVER", at: "layer", message: "lớp phủ che vùng bản đồ (y 240–870)" });
       return r.svg;

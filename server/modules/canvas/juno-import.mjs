@@ -3,6 +3,11 @@
  * Hàm thuần: không đọc/ghi đĩa, không gọi mạng. Bảng chuyển đổi: doi-chieu-json-juno-m1-canvas.md.
  */
 import { CanvasError, MAX_SCENES, sentencesOf } from "./doc-builder.mjs";
+// Quy tắc của bước dựng (M1) dùng lại nguyên hàm/hằng của politics-daily — chỉ các module thuần (không Remotion), không viết quy tắc thứ hai.
+import { genericLayer, MARGIN_X, MEDIA_LABEL, W } from "../../../packages/politics-daily/src/media/cards.mjs";
+import { textWidth } from "../../../packages/politics-daily/src/media/text-metrics.mjs";
+import { creditTextOf } from "../../../packages/politics-daily/src/video/overlay-generic.mjs";
+import { CAPTION_MAX } from "../../../packages/politics-daily/src/video/scene-schema.mjs";
 
 /** Giới hạn nhịp cho kịch bản Juno: cảnh ước 20–22 s, mặc định M1 (20 s) sẽ báo E_PACING sau khi đã tốn TTS. */
 export const JUNO_PACING = Object.freeze({ min_sec: 3, max_sec: 30 });
@@ -35,9 +40,54 @@ function collectProblems(json) {
   return bad;
 }
 
+const MAX_DETAILS = 200;
+const nfcLen = (t) => t.normalize("NFC").length;
+/** Lỗi lớp phủ của bước dựng cho một cảnh ảnh (dòng ghi công + tiêu đề cảnh) — chính hàm genericLayer sẽ chạy lúc render. */
+const layerErrors = (credit, caption) => genericLayer({ creditText: creditTextOf({ type: "image", credit }), label: MEDIA_LABEL.image, caption }).errors;
+const creditPx = (credit) => Math.round(18 + textWidth(creditTextOf({ type: "image", credit }) ?? "", 48, 400) + 18);
+const CREDIT_MAX_PX = W - 2 * MARGIN_X; // 1728: đúng maxW của creditLine
+
+/** Rút gọn tên tác giả (cắt + "…") đến khi dòng ghi công vừa; null nếu cắt hết vẫn không vừa (giấy phép quá dài). */
+function fitAuthor(credit) {
+  const tooLong = (a) => layerErrors({ ...credit, author: a }, null).some((e) => e.code === "E_CREDIT_LONG");
+  const full = credit.author;
+  let lo = 0, hi = [...full].length - 1, best = null;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1, cand = `${[...full].slice(0, mid).join("").trimEnd()}…`;
+    if (tooLong(cand)) hi = mid - 1; else { best = cand; lo = mid + 1; }
+  }
+  return best;
+}
+
+/**
+ * Kiểm đầu vào theo quy tắc bước dựng, gom TẤT CẢ cảnh lỗi. Ghi công quá rộng thì tự rút gọn tác giả (kèm cảnh báo), không thì báo lỗi.
+ * @returns {{ problems: string[], warnings: string[], credits: (object|null)[] }}
+ */
+function checkBuildRules(json) {
+  const problems = [], warnings = [], credits = [];
+  json.scenes.forEach((s, i) => {
+    const at = `scenes[${i}]`;
+    if (s === null || typeof s !== "object") return credits.push(null);
+    const im = s.image, caption = isText(s.on_screen_text) ? s.on_screen_text.trim() : null;
+    const capLong = Boolean(caption) && nfcLen(caption) > CAPTION_MAX;
+    if (capLong) problems.push(`${at}.on_screen_text: tiêu đề cảnh ${nfcLen(caption)} ký tự, tối đa ${CAPTION_MAX}`);
+    if (!im || ![im.license, im.author, im.page_url].every(isText)) return credits.push(null);
+    const credit = { license: im.license.trim(), ...(isText(im.license_url) ? { license_url: im.license_url.trim() } : {}), author: shortAuthor(im.author), source_page: im.page_url.trim() };
+    const errs = layerErrors(credit, caption);
+    if (errs.some((e) => e.code === "E_CREDIT_LONG")) {
+      const before = creditPx(credit), fitted = fitAuthor(credit);
+      if (fitted) { credit.author = fitted; warnings.push(`${at}.image.author: ghi công rộng ${before} px > ${CREDIT_MAX_PX} px, đã rút gọn thành "${fitted}"`); }
+      else problems.push(`${at}.image.license: ghi công rộng ${before} px > ${CREDIT_MAX_PX} px dù đã bỏ tên tác giả`);
+    }
+    for (const e of errs) if (e.code !== "E_CREDIT_LONG" && !(capLong && e.code === "E_CAPTION_LONG")) problems.push(`${at}: ${e.code} ${e.message ?? ""}`.trim());
+    credits.push(credit);
+  });
+  return { problems, warnings, credits };
+}
+
 /**
  * @param {object|string} input JSON kịch bản Juno (đối tượng hoặc chuỗi JSON)
- * @returns {{ doc: object, sentences: {id: string, text: string}[] }}
+ * @returns {{ doc: object, sentences: {id: string, text: string}[], warnings: string[] }}
  * @throws {CanvasError} E_JUNO_JSON (không đọc được JSON) | E_JUNO_FIELD (thiếu/sai trường, có details) | E_SCRIPT_LONG
  */
 export function fromJunoScript(input) {
@@ -46,12 +96,14 @@ export function fromJunoScript(input) {
     try { json = JSON.parse(input); } catch { throw new CanvasError("E_JUNO_JSON", "Tệp không phải JSON hợp lệ.", 400); }
   }
   const problems = collectProblems(json);
-  if (problems.length) throw new CanvasError("E_JUNO_FIELD", `Kịch bản Juno thiếu hoặc sai ${problems.length} trường (đầu tiên: ${problems[0]}).`, 400, problems.slice(0, 20));
+  const rules = Array.isArray(json?.scenes) && json.scenes.length ? checkBuildRules(json) : { problems: [], warnings: [], credits: [] };
+  const all = [...problems, ...rules.problems];
+  if (all.length) throw new CanvasError("E_JUNO_FIELD", `Kịch bản Juno không qua kiểm đầu vào: ${all.length} lỗi (đầu tiên: ${all[0]}).`, 400, all.slice(0, MAX_DETAILS));
   if (json.scenes.length > MAX_SCENES) throw new CanvasError("E_SCRIPT_LONG", `Kịch bản quá dài cho bản chạy thử (${json.scenes.length} cảnh, tối đa ${MAX_SCENES}).`, 400);
 
   const scenes = json.scenes.map((s, i) => {
     const im = s.image;
-    const credit = { license: im.license.trim(), ...(isText(im.license_url) ? { license_url: im.license_url.trim() } : {}), author: shortAuthor(im.author), source_page: im.page_url.trim() };
+    const credit = rules.credits[i];
     return {
       id: `s${String(i + 1).padStart(2, "0")}`, type: "image",
       narration: s.narration.trim(), caption: s.on_screen_text.trim(),
@@ -60,5 +112,5 @@ export function fromJunoScript(input) {
     };
   });
   const doc = { kind: "video", ...(json.date ? { date: json.date } : {}), title: json.title.trim(), scenes };
-  return { doc, sentences: sentencesOf(scenes.map((s) => s.narration)) };
+  return { doc, sentences: sentencesOf(scenes.map((s) => s.narration)), warnings: rules.warnings };
 }

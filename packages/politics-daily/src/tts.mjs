@@ -19,8 +19,16 @@ async function pool(items, n, fn) {
   return out;
 }
 
+/** Một dòng gọn cho lỗi edge-tts: dòng cuối của stderr (ngoại lệ Python), bỏ URL/query; không kèm lệnh, văn bản câu, traceback hay đường dẫn. */
+export function summarizeEdgeError(e) {
+  if (e?.killed || e?.signal === "SIGTERM") return "quá thời gian chờ";
+  const last = String(e?.stderr ?? "").split("\n").map((l) => l.trim()).filter(Boolean).at(-1);
+  if (!last) return e?.code === "ENOENT" ? "không tìm thấy lệnh edge-tts" : `thoát với mã ${e?.code ?? "?"}`;
+  return last.replace(/,?\s*url='[^']*'/g, "").replace(/(?:\/[\w.~@-]+){2,}/g, "…").slice(0, 200);
+}
+
 /** @returns {Promise<{id:number,file:string,dur:number}[]>} */
-export async function synthesizeSentences(sentences, { voice, dir, concurrency = 2, rate = "+0%", edgeBin = "edge-tts" }) {
+export async function synthesizeSentences(sentences, { voice, dir, concurrency = 2, rate = "+0%", edgeBin = "edge-tts", retryDelayMs = 2500 }) {
   await mkdir(dir, { recursive: true });
   return pool(sentences, concurrency, async (s) => {
     // Cache theo nội dung (giọng+tốc độ+văn bản) để chạy lại không gọi lại dịch vụ.
@@ -29,7 +37,7 @@ export async function synthesizeSentences(sentences, { voice, dir, concurrency =
     if (!existsSync(wav)) {
       for (let attempt = 1; ; attempt++) {
         try { await run(edgeBin, ["--voice", voice, `--rate=${rate}`, "--text", s.text, "--write-media", mp3], { timeout: 60_000 }); break; }
-        catch (e) { if (attempt >= 5) throw new Error(`edge-tts lỗi câu ${s.id}: ${e.message}`); await new Promise((r) => setTimeout(r, 2500 * attempt)); }
+        catch (e) { if (attempt >= 5) throw new Error(`edge-tts lỗi câu ${s.id}: ${summarizeEdgeError(e)}`); await new Promise((r) => setTimeout(r, retryDelayMs * attempt)); }
       }
       await run("ffmpeg", ["-y", "-v", "error", "-i", mp3, "-ar", "48000", "-ac", "1", wav]);
     }

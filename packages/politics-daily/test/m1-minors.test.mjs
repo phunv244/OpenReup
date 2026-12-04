@@ -5,11 +5,12 @@ import { chmod, mkdir, mkdtemp, readFile, readdir, writeFile } from "node:fs/pro
 import os from "node:os";
 import path from "node:path";
 import { MEDIA_LABEL, textCardLayer } from "../src/media/cards.mjs";
+import { synthesizeSentences } from "../src/tts.mjs";
 import { planSceneOverlays } from "../src/video/overlay-generic.mjs";
 import { sceneCues } from "../src/video/overlay-plan.mjs";
 import { spokenSyllables, spokenWeight } from "../src/video/spoken.mjs";
 import { chunkSubtitlePhrases } from "../src/video/subtitle-phrase.mjs";
-import { ScriptVideoError } from "../src/script-video/input.mjs";
+import { ScriptVideoError, errorPayload } from "../src/script-video/input.mjs";
 import { scriptToVideo } from "../src/script-video/run.mjs";
 
 const tmp = () => mkdtemp(path.join(os.tmpdir(), "s2v-m1m-"));
@@ -89,6 +90,28 @@ test("F2: image cục bộ là thư mục → E_FILE; tệp có thật thì qua 
   const mk = (image) => ({ schema: "openreup.scenes/1", aspect: "16:9", kind: "history", scenes: [{ id: "s1", type: "image", narration: "Xin chào các bạn.", image, credit: { author: "A", license: "Public domain", source_page: "https://commons.wikimedia.org/wiki/File:X.jpg" } }] });
   await assert.rejects(scriptToVideo({ doc: mk(sub), job_id: "f2d" }, { outRoot: out, allowedDirs: [dir], deps: { config: {} } }), (e) => e.code === "E_FILE" && e.details[0].reason === "không phải tệp");
   await assert.rejects(scriptToVideo({ doc: mk(real), job_id: "f2ok" }, { outRoot: out, allowedDirs: [dir], deps: { config: {}, resolve: async () => ({}), narrate: async () => { throw new Error("tới TTS"); } } }), /tới TTS/);
+});
+
+// ---------- F3 ----------
+const homeTrace = () => `Traceback (most recent call last):\n  File "${os.homedir()}/.local/lib/python3.12/site-packages/edge_tts/communicate.py", line 588, in stream\n    async for message in self.__stream():\naiohttp.client_exceptions.WSServerHandshakeError: 403, message='Invalid response status', url='wss://speech.platform.bing.com/consumer/speech/synthesize/readaloud/edge/v1?TrustedClientToken=X&Sec-MS-GEC=Y'`;
+
+test("F3: lỗi edge-tts chỉ còn một dòng gọn: không traceback, không đường dẫn home, không lệnh/văn bản câu", async () => {
+  const dir = await tmp(), bin = path.join(dir, "fake-edge");
+  await writeFile(bin, `#!/bin/sh\ncat >&2 <<'EOT'\n${homeTrace()}\nEOT\nexit 1\n`);
+  await chmod(bin, 0o755);
+  await assert.rejects(synthesizeSentences([{ id: "s1#0", text: "Câu bí mật." }], { voice: "vi-VN-NamMinhNeural", dir: path.join(dir, "c"), edgeBin: bin, retryDelayMs: 0 }), (e) => {
+    assert.match(e.message, /^edge-tts lỗi câu s1#0: .*WSServerHandshakeError: 403/);
+    assert.doesNotMatch(e.message, /Traceback|\/home\/|File "|--text|Câu bí mật|wss:|Sec-MS/);
+    return true;
+  });
+});
+
+test("F3: @@ERROR của CLI lược traceback và thay thư mục home", () => {
+  const p = errorPayload(new Error(`edge-tts lỗi: ${os.homedir()}/x\n${homeTrace()}`));
+  assert.equal(p.code, "E_RUN");
+  assert.doesNotMatch(JSON.stringify(p), /Traceback|File "/);
+  assert.ok(!p.message.includes(os.homedir()));
+  assert.match(p.message, /^edge-tts lỗi: ~\/x/);
 });
 
 // ---------- F6 ----------

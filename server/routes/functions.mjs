@@ -13,6 +13,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { API_TOKEN, DATA_DIR } from "../config.mjs";
 import { finishCall as finish, getCall, listCalls, markRunning, markTask, startCall, stopOrphans, waitCall } from "../lib/function-calls.mjs";
+import { redactError } from "../lib/redact-error.mjs";
 import { taskEvents } from "../lib/tasks.mjs";
 
 const LOG_DIR = path.join(DATA_DIR, "function_logs");
@@ -20,7 +21,7 @@ const LOG_DIR = path.join(DATA_DIR, "function_logs");
 /**
  * Thứ tự hàm trong GET /api/functions. { slot: "<module>" } = chỗ đặt mọi hàm do module đó khai (server/modules/<module>/functions.mjs);
  * { ref: "<tên hàm>" } = chỗ đặt 1 hàm do module khai (khi hàm của module nằm xen kẽ). Hàm của module không có chỗ được nối vào cuối. Giữ thứ tự ổn định cho MausBot / snapshot.
- * route: [method, url] của API có sẵn. task: true = chạy nền (trả ngay, kết quả đến sau). nolog: không ghi nhật ký.
+ * route: [method, url] của API có sẵn. task: true = chạy nền (trả ngay, kết quả đến sau). nolog: không ghi nhật ký. safeError: lỗi trả qua API đã lược traceback/đường dẫn home.
  * result(args, sự kiện kết thúc) -> kết quả khi tác vụ nền xong; fail(args) -> lỗi do script ghi lại (nếu có).
  */
 export const FUNCTIONS = [
@@ -51,10 +52,11 @@ export const FUNCTIONS = [
 const pending = new Map(); // task_id -> {callId, def, args}
 
 /** Lỗi đầy đủ của 1 tác vụ: lỗi script tự ghi + nguyên traceback Python (nếu có), không thì 60 dòng cuối nhật ký. */
-function errorText(code, logs, scriptError) {
-  const tb = logs.findLastIndex((l) => l.includes("Traceback (most recent call last)"));
+export function errorText(code, logs, scriptError, { safe = false } = {}) {
+  const tb = safe ? -1 : logs.findLastIndex((l) => l.includes("Traceback (most recent call last)"));
   const tail = (tb >= 0 ? logs.slice(tb) : logs.slice(-60)).join("\n");
-  return [`Tiến trình thoát với mã ${code}.`, scriptError, tail].filter(Boolean).join("\n");
+  const text = [`Tiến trình thoát với mã ${code}.`, scriptError, tail].filter(Boolean).join("\n");
+  return safe ? redactError(text) : text; // safe (def.safeError): không lộ traceback/đường dẫn home qua API
 }
 
 const onTaskStart = ({ task_id }) => {
@@ -73,7 +75,7 @@ const onTaskEnd = (ev) => {
     if (ev.exit_code === 0) return finish(p.callId, "done", { result: p.def.result?.(p.args, ev) ?? {}, logFile });
     const stopped = ev.exit_code === null || ev.exit_code === 130;
     finish(p.callId, stopped ? "stopped" : "error", {
-      error: stopped ? "Tác vụ đã bị dừng trước khi xong (tiến độ đã lưu)." : errorText(ev.exit_code, ev.logs, p.def.fail?.(p.args)),
+      error: stopped ? "Tác vụ đã bị dừng trước khi xong (tiến độ đã lưu)." : errorText(ev.exit_code, ev.logs, p.def.fail?.(p.args), { safe: p.def.safeError }),
       logFile,
     });
   } catch (e) {

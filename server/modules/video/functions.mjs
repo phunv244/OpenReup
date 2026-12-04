@@ -9,6 +9,7 @@ export const VIDEO_FUNCTIONS = [
       "Chạy nền trong hàng đợi chung; xong thì kết quả có mp4, out_dir, duration_sec, timings, mem (peak_tree_rss_mb = đỉnh RSS; peak_tree_rss_swap_mb = đỉnh của tổng RSS+swap từng mẫu; swap_used_delta_mb = swap hệ thống tăng thêm), credits. Ra tại downloads/<kind>/<ngày>-<job_id>/ (không ghi đè). 9:16 chưa hỗ trợ.",
     route: ["POST", "/api/video/script"],
     task: true,
+    safeError: true,
     result: (_a, ev) => {
       for (let i = (ev.logs || []).length - 1; i >= 0; i -= 1) {
         const at = String(ev.logs[i]).indexOf("@@RESULT ");

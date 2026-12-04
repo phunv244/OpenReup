@@ -1,5 +1,5 @@
 /** Lưu dự án canvas: data/projects/<slug>-<thời gian>/{input,assets,output,project.json}. */
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { STORY_PROJECTS_DIR } from "../../config.mjs";
 import { CanvasError } from "./doc-builder.mjs";
@@ -69,4 +69,12 @@ export function listAssets(id) {
   const dir = path.join(projectDir(id), "assets");
   return existsSync(dir) ? readdirSync(dir).filter((n) => IMG_RE.test(n)).sort().map((name) => ({ name, bytes: statSync(path.join(dir, name)).size })) : [];
 }
-export const isImageName = (n) => IMG_RE.test(n);
+export const isImageName = (n) => IMG_RE.test(n) && !path.basename(n).startsWith(".");
+/** Loại ảnh theo magic bytes (không tin đuôi tệp): "png" | "jpg" | "webp" | null. */
+export function sniffImage(buf) {
+  if (buf.length >= 8 && buf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return "png";
+  if (buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return "jpg";
+  if (buf.length >= 12 && buf.toString("latin1", 0, 4) === "RIFF" && buf.toString("latin1", 8, 12) === "WEBP") return "webp";
+  return null;
+}
+export const removeProject = (id) => rmSync(projectDir(id), { recursive: true, force: true });

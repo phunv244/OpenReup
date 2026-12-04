@@ -5,14 +5,19 @@ import fastifyStatic from "@fastify/static";
 import { fileURLToPath } from "node:url";
 
 const UI_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), "ui");
-const wrap = (fn) => async (req, reply) => {
-  try { return await fn(req, reply); } catch (e) {
-    const code = e.statusCode >= 400 ? e.statusCode : 500;
-    return reply.code(code).send({ ok: false, error: e.message, code: e.code ?? "E_INTERNAL", ...(e.details?.length ? { details: e.details } : {}) });
-  }
-};
+const IMAGE_ROUTE_LIMIT = 12_000_000; // ảnh 6 MB → base64 ≈ 8 MB; chừa chỗ để service trả E_IMAGE_BIG thay vì 413 chung của Fastify
 
 export default async function canvasRoutes(app, _ctx, svc) {
+  /** Lỗi nghiệp vụ (CanvasError có mã E_*) trả nguyên; lỗi lạ chỉ trả thông điệp chung, chi tiết vào log (không lộ đường dẫn/hệ thống). */
+  const wrap = (fn) => async (req, reply) => {
+    try { return await fn(req, reply); } catch (e) {
+      const known = typeof e.code === "string" && e.code.startsWith("E_");
+      const code = e.statusCode >= 400 ? e.statusCode : 500;
+      if (!known && code >= 500) { req.log.error(e); return reply.code(500).send({ ok: false, error: "Lỗi nội bộ.", code: "E_INTERNAL" }); }
+      return reply.code(code).send({ ok: false, error: e.message, code: known ? e.code : "E_REQUEST", ...(e.details?.length ? { details: e.details } : {}) });
+    }
+  };
+
   // Giao diện canvas: tệp tĩnh trong ui/ (không cần build Next). decorateReply:false để không đè reply.sendFile của web/out.
   await app.register(fastifyStatic, { root: UI_DIR, prefix: "/canvas/", decorateReply: false, cacheControl: true, maxAge: 0 });
   app.get("/canvas", async (_req, reply) => reply.redirect("/canvas/"));
@@ -23,7 +28,12 @@ export default async function canvasRoutes(app, _ctx, svc) {
   app.get("/api/canvas/projects/:id", wrap(async (req) => svc.view(req.params.id)));
   app.put("/api/canvas/projects/:id/script", wrap(async (req) => svc.saveScript(req.params.id, req.body?.text)));
   app.put("/api/canvas/projects/:id/settings", wrap(async (req) => svc.saveSettings(req.params.id, req.body ?? {})));
-  app.post("/api/canvas/projects/:id/assets", wrap(async (req) => svc.addImage(req.params.id, req.body ?? {})));
+  app.post("/api/canvas/projects/:id/assets", {
+    bodyLimit: IMAGE_ROUTE_LIMIT,
+    errorHandler: (err, _req, reply) => err.code === "FST_ERR_CTP_BODY_TOO_LARGE"
+      ? reply.code(413).send({ ok: false, error: "Ảnh quá lớn (tối đa 6 MB).", code: "E_IMAGE_BIG" })
+      : reply.code(err.statusCode >= 400 ? err.statusCode : 500).send({ ok: false, error: err.statusCode >= 400 ? err.message : "Lỗi nội bộ.", code: "E_REQUEST" }),
+  }, wrap(async (req) => svc.addImage(req.params.id, req.body ?? {})));
   app.post("/api/canvas/projects/:id/assets/sample", wrap(async (req) => svc.addSampleImages(req.params.id)));
   app.delete("/api/canvas/projects/:id/assets/:name", wrap(async (req) => svc.removeImage(req.params.id, req.params.name)));
   app.post("/api/canvas/projects/:id/run", wrap(async (req) => svc.run(req.params.id, { from: req.body?.from, to: req.body?.to })));
@@ -34,6 +44,6 @@ export default async function canvasRoutes(app, _ctx, svc) {
     const { dir, name } = svc.filePath(req.params.id, req.params["*"]);
     const { statusCode, headers, stream, type } = await send(req.raw, encodeURIComponent(name), { root: dir, dotfiles: "allow" });
     if (type !== "file") return reply.code(404).send({ ok: false, error: "Không thấy tệp.", code: "E_FILE_NOT_FOUND" });
-    return reply.code(statusCode).headers(headers).send(stream);
+    return reply.code(statusCode).headers({ ...headers, "x-content-type-options": "nosniff" }).send(stream);
   }) });
 }

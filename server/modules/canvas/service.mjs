@@ -11,11 +11,13 @@ import { isTaskActive, removeQueued, queue as taskQueue, spawnTask, stopTask, ta
 import { CanvasError } from "./doc-builder.mjs";
 import { DISABLED_NODES, NODE_BY_ID, PIPELINE, nodeDefs } from "./nodes/index.mjs";
 import { VOICE_RE } from "./nodes/tts.mjs";
-import { DEFAULT_SETTINGS, createProject, isImageName, listAssets, listProjects, projectDir, readProject, readScript, saveProject, writeScript } from "./repo.mjs";
+import { DEFAULT_SETTINGS, createProject, isImageName, listAssets, listProjects, projectDir, readProject, readScript, removeProject, saveProject, sniffImage, writeScript } from "./repo.mjs";
 import { SAMPLE_SCRIPT, makeSampleImages } from "./samples.mjs";
 
 const STAGE_TYPES = { tts: "canvas_tts", render: "script_to_video" };
 const MAX_IMAGE_BYTES = 6_000_000;
+const MAX_B64_CHARS = Math.ceil(MAX_IMAGE_BYTES / 3) * 4 + 4;
+const B64_RE = /^[A-Za-z0-9+/\s]*={0,2}\s*$/;
 
 /** Lấy mã lỗi từ dòng `@@ERROR {...}` trong log tác vụ; không có thì E_EXIT_<mã thoát>. */
 export function errorFromLogs(logs, exitCode) {
@@ -35,7 +37,7 @@ function resultFromLogs(logs) {
   return null;
 }
 
-export function createCanvasService({ onTaskEnd } = {}) {
+export function createCanvasService({ onTaskEnd, makeImages = makeSampleImages } = {}) {
   /** projectId → { order: [node], i, runId, stop: bool, wait: {type,target} | null } */
   const active = new Map();
 
@@ -51,6 +53,10 @@ export function createCanvasService({ onTaskEnd } = {}) {
     }
     return p;
   }
+
+  // Server vừa khởi động: không có lượt chạy nào còn sống, mọi dự án "running" là tàn dư → đánh dấu E_INTERRUPTED ngay (không đợi mở dự án).
+  const healAll = () => { for (const s of listProjects()) if (s.run_status === "running") { try { heal(readProject(s.id)); } catch { /* dự án hỏng: bỏ qua */ } } };
+  healAll();
 
   function view(id) {
     const p = heal(readProject(id));
@@ -128,20 +134,34 @@ export function createCanvasService({ onTaskEnd } = {}) {
   onTaskEnd?.(onEnd);
 
   return {
-    nodeDefs, list: listProjects, view,
-    create({ name, sample = false } = {}) {
+    nodeDefs, view,
+    list() { healAll(); return listProjects(); },
+    async create({ name, sample = false } = {}) {
       const p = createProject(name);
-      if (sample) { writeScript(p.id, SAMPLE_SCRIPT); }
-      return sample ? this.addSampleImages(p.id).then(() => view(p.id)) : Promise.resolve(view(p.id));
+      if (!sample) return view(p.id);
+      try {
+        writeScript(p.id, SAMPLE_SCRIPT);
+        await makeImages(path.join(projectDir(p.id), "assets"));
+      } catch (e) {
+        removeProject(p.id); // không để lại dự án dở dang (kịch bản mẫu, 0 ảnh)
+        throw new CanvasError("E_SAMPLE", "Không tạo được dự án mẫu (ảnh mẫu lỗi).", 500);
+      }
+      return view(p.id);
     },
-    saveScript(id, text) { readProject(id); writeScript(id, text); const p = readProject(id); saveProject(p); return view(id); },
+    saveScript(id, text) {
+      readProject(id);
+      if (active.has(id)) throw new CanvasError("E_BUSY", "Đang chạy, chưa sửa kịch bản được (tránh lệch lời đọc đã làm).", 409);
+      writeScript(id, text); const p = readProject(id); saveProject(p); return view(id); },
     saveSettings(id, body = {}) {
       const p = readProject(id);
       if (active.has(id)) throw new CanvasError("E_BUSY", "Đang chạy, chưa đổi cài đặt được.", 409);
       const voice = body.voice ?? p.settings.voice;
       if (typeof voice !== "string" || !VOICE_RE.test(voice.normalize("NFC"))) throw new CanvasError("E_VOICE", "Giọng phải dạng vieneu:<tên> (VieNeu cục bộ).", 400);
       p.settings = { ...DEFAULT_SETTINGS, ...p.settings, voice: voice.normalize("NFC") };
-      if (body.name != null) p.name = String(body.name).trim().slice(0, 80) || p.name;
+      if (body.name != null) {
+        if (typeof body.name !== "string") throw new CanvasError("E_ARG", "name phải là chuỗi.", 400);
+        p.name = body.name.trim().slice(0, 80) || p.name;
+      }
       saveProject(p);
       return view(id);
     },
@@ -154,9 +174,13 @@ export function createCanvasService({ onTaskEnd } = {}) {
       readProject(id);
       const base = path.basename(String(name || "")).normalize("NFC").replace(/[^\p{L}\p{N}._-]+/gu, "-");
       if (!isImageName(base)) throw new CanvasError("E_IMAGE_TYPE", "Chỉ nhận ảnh .png .jpg .jpeg .webp.", 400);
-      const buf = Buffer.from(String(data_base64 || ""), "base64");
+      const b64 = typeof data_base64 === "string" ? data_base64 : "";
+      if (b64.length > MAX_B64_CHARS) throw new CanvasError("E_IMAGE_BIG", "Ảnh quá lớn (tối đa 6 MB).", 413);
+      if (!B64_RE.test(b64)) throw new CanvasError("E_IMAGE_TYPE", "Dữ liệu ảnh không phải base64 hợp lệ.", 400);
+      const buf = Buffer.from(b64, "base64");
       if (!buf.length) throw new CanvasError("E_IMAGE_EMPTY", "Tệp ảnh rỗng.", 400);
       if (buf.length > MAX_IMAGE_BYTES) throw new CanvasError("E_IMAGE_BIG", "Ảnh quá lớn (tối đa 6 MB).", 413);
+      if (!sniffImage(buf)) throw new CanvasError("E_IMAGE_TYPE", "Nội dung không phải ảnh PNG/JPEG/WebP.", 400);
       const dir = path.join(projectDir(id), "assets");
       let file = path.join(dir, base);
       for (let n = 2; existsSync(file); n += 1) file = path.join(dir, `${path.parse(base).name}-${n}${path.extname(base)}`);
@@ -183,6 +207,8 @@ export function createCanvasService({ onTaskEnd } = {}) {
       const i0 = from ? PIPELINE.findIndex((n) => n.id === from) : 0, i1 = to ? PIPELINE.findIndex((n) => n.id === to) : PIPELINE.length - 1;
       if (i0 < 0 || i1 < i0) throw new CanvasError("E_RANGE", "Khoảng node không hợp lệ.", 400);
       const order = PIPELINE.slice(i0, i1 + 1);
+      // Kiểm trước khi tốn vài phút TTS: chạy qua node Ảnh/nguồn mà chưa có ảnh nào.
+      if (order.some((n) => n.id === "assets") && !listAssets(id).length) throw new CanvasError("E_NO_IMAGES", "Dự án chưa có ảnh: thêm ít nhất 1 ảnh (hoặc ảnh mẫu) trước khi chạy.", 400);
       // Chạy từ giữa chừng: các node đứng trước phải đã xong.
       for (const prev of PIPELINE.slice(0, i0)) if (p.nodes[prev.id]?.status !== "done") throw new CanvasError("E_PREREQ", `Cần chạy xong "${prev.label}" trước.`, 400);
       for (const n of PIPELINE.slice(i0)) p.nodes[n.id] = { status: "wait" };

@@ -16,8 +16,13 @@ def fail(code, message):
 def main(argv):
     if len(argv) < 4:
         fail("E_ARG", "usage: canvas_tts.py <sentences.json> <cache_dir> <voice> [rate] [key_voice]")
-    items = json.loads(Path(argv[1]).read_text("utf8"))
-    cache = Path(argv[2]); cache.mkdir(parents=True, exist_ok=True)
+    try:
+        items = json.loads(Path(argv[1]).read_text("utf8"))
+        if not isinstance(items, list) or not all(isinstance(it, dict) and isinstance(it.get("text"), str) and "id" in it for it in items):
+            raise ValueError("sentences.json phải là danh sách {id, text}")
+        cache = Path(argv[2]); cache.mkdir(parents=True, exist_ok=True)
+    except Exception as e:
+        fail("E_INPUT", f"Không đọc được đầu vào: {type(e).__name__}: {e}")
     voice, rate = argv[3], (argv[4] if len(argv) > 4 else "+0%")
     key_voice = argv[5] if len(argv) > 5 else voice  # M1 chỉ nhận tên giọng edge: khoá cache dùng tên đó
     from pipeline.common import FFMPEG_BIN

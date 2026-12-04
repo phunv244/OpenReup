@@ -1,8 +1,9 @@
 /** Kịch bản mẫu + ảnh mẫu tự tạo (FFmpeg vẽ gradient + chữ, không tải gì từ mạng, không dùng phim/ảnh người khác). */
 import { execFile } from "node:child_process";
-import { existsSync, mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { promisify } from "node:util";
+import zlib from "node:zlib";
 import { DATA_DIR, FFMPEG_BIN } from "../../config.mjs";
 
 const run = promisify(execFile);
@@ -25,7 +26,23 @@ function fontFile() {
   return existsSync(f) ? f : null;
 }
 
-/** Tạo 4 ảnh PNG 1920×1080 trong dir. Trả danh sách tên tệp. */
+const CRC = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k += 1) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
+const crc32 = (b) => { let c = 0xffffffff; for (const x of b) c = CRC[(c ^ x) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+const chunk = (type, data) => { const t = Buffer.from(type), len = Buffer.alloc(4), crc = Buffer.alloc(4); len.writeUInt32BE(data.length); crc.writeUInt32BE(crc32(Buffer.concat([t, data]))); return Buffer.concat([len, t, data, crc]); };
+const hex = (h) => [(Number(h) >> 16) & 255, (Number(h) >> 8) & 255, Number(h) & 255];
+
+/** PNG gradient chéo thuần Node (không cần ffmpeg): dự phòng khi thiếu ffmpeg, để tạo dự án mẫu không phụ thuộc môi trường. */
+export function gradientPng(c0, c1, w = 1920, h = 1080) {
+  const a = hex(c0), b = hex(c1), row = 1 + w * 3, raw = Buffer.alloc(row * h);
+  for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) {
+    const t = (x / w + y / h) / 2, o = y * row + 1 + x * 3;
+    for (let k = 0; k < 3; k += 1) raw[o + k] = Math.round(a[k] + (b[k] - a[k]) * t);
+  }
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = 2;
+  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk("IHDR", ihdr), chunk("IDAT", zlib.deflateSync(raw, { level: 1 })), chunk("IEND", Buffer.alloc(0))]);
+}
+
+/** Tạo 4 ảnh PNG 1920×1080 trong dir (ffmpeg vẽ chữ; thiếu/lỗi ffmpeg thì dùng gradient thuần Node). Trả danh sách tên tệp. */
 export async function makeSampleImages(dir) {
   mkdirSync(dir, { recursive: true });
   const font = fontFile();
@@ -35,7 +52,7 @@ export async function makeSampleImages(dir) {
     const [c0, c1] = COLORS[i];
     let vf = "format=rgb24";
     if (font) vf += `,drawtext=fontfile='${font}':text='${LABELS[i]}':fontcolor=white@0.92:fontsize=96:x=(w-text_w)/2:y=(h-text_h)/2`;
-    await run(FFMPEG_BIN, ["-y", "-v", "error", "-f", "lavfi", "-i", `gradients=s=1920x1080:c0=${c0}:c1=${c1}:x0=0:y0=0:x1=1920:y1=1080:d=1:r=1`, "-vf", vf, "-frames:v", "1", out]);
+    try { await run(FFMPEG_BIN, ["-y", "-v", "error", "-f", "lavfi", "-i", `gradients=s=1920x1080:c0=${c0}:c1=${c1}:x0=0:y0=0:x1=1920:y1=1080:d=1:r=1`, "-vf", vf, "-frames:v", "1", out]); } catch { writeFileSync(out, gradientPng(c0, c1)); }
     names.push(name);
   }
   return names;

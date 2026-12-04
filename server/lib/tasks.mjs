@@ -84,6 +84,13 @@ function appendLog(line) {
 }
 
 /** Chạy ngay nếu rảnh, không thì xếp hàng. Trả {ok, queued?, position?} hoặc {ok:false, error}. */
+/** Tác vụ cùng loại + cùng target đang chạy hoặc đang chờ (spawnTask sẽ từ chối); cho route kiểm trước khi ghi tệp đầu vào. */
+export function isTaskActive(type, target) {
+  if (!target) return false;
+  const dup = (t) => t.type === type && t.target === target;
+  return Boolean((task.proc && dup(task)) || queue.some(dup));
+}
+
 export function spawnTask(type, cmd, args, target = "", projectId = "") {
   const taskId = ++taskSeq;
   if (!task.proc && !queue.length) return runTask({ taskId, type, cmd, args, target, projectId });

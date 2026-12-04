@@ -3,10 +3,10 @@
  * Thứ tự: chuẩn hoá đầu vào → kiểm sớm (nguồn/credit, trước khi tải) → media (tải/chuyển clip/vẽ bản đồ) → TTS + master → renderScenesVideo(planSceneOverlays).
  * Đầu ra: <outRoot>/<kind>/<date>-<jobId>/{video.mp4, build-report.json, credits.json}. Việc tạm nằm ở <outRoot>/_s2v/<jobId> (xoá khi xong), cache dùng chung ở <outRoot>/_s2v/cache.
  */
-import { mkdir, rm, writeFile } from "node:fs/promises";
+import { access, mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { loadRenderConfig } from "../config.mjs";
-import { renderScenesVideo, sampleTreeMem } from "../video/render.mjs";
+import { outDirOf, renderScenesVideo, sampleTreeMem } from "../video/render.mjs";
 import { planSceneOverlays } from "../video/overlay-generic.mjs";
 import { validateScenes } from "../video/validate.mjs";
 import { ScriptVideoError, normalizeInput } from "./input.mjs";
@@ -58,6 +58,8 @@ export async function scriptToVideo(raw, { outRoot, allowedDirs = [], edgeBin, g
     const cfg = deps.config ?? await loadRenderConfig().catch(() => ({}));
     const root = path.join(path.resolve(outRoot), "_s2v"), workDir = path.join(root, opts.jobId), cacheDir = path.join(root, "cache");
     const dirs = [path.join(workDir, "media"), ...allowedDirs.map((d) => path.resolve(d))];
+    const outDir = outDirOf(outRoot, doc.kind, doc.date, opts.jobId);
+    if (await access(outDir).then(() => true, () => false)) throw new ScriptVideoError("E_ARG", `thư mục ra đã tồn tại, không ghi đè: ${outDir}; đổi job_id`); // kiểm trước TTS/media/bundle
     const warnings = precheck(doc, { allowedDirs: dirs, pacing: opts.pacing }).map((w) => ({ code: w.code, scene_id: w.scene_id, message: w.message }));
     await mkdir(workDir, { recursive: true });
     try {

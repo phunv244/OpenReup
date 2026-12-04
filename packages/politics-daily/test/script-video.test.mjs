@@ -156,6 +156,17 @@ test("scriptToVideo: mem lấy rssSwapMB làm peak_tree_rss_swap_mb + swap_used_
   }
 });
 
+test("scriptToVideo: thư mục ra đã tồn tại → E_ARG ngay ở kiểm sớm, trước media/TTS, không tạo thư mục việc", async () => {
+  const out = await tmp(), boom = async () => { throw new Error("không được gọi"); };
+  await mkdir(path.join(out, "history", "2026-12-04-dup"), { recursive: true });
+  await assert.rejects(scriptToVideo({ doc: { ...okDoc(), date: "2026-12-04" }, job_id: "dup" }, { outRoot: out, deps: { config: {}, resolve: boom, narrate: boom, convert: boom } }), (e) => e.code === "E_ARG" && /đã tồn tại/.test(e.message));
+  assert.deepEqual((await readdir(out)).sort(), ["history"], "không có _s2v");
+  // đối chứng: job_id khác đi tiếp qua kiểm sớm tới bước TTS
+  let tts = 0;
+  await assert.rejects(scriptToVideo({ doc: { ...okDoc(), date: "2026-12-04" }, job_id: "dup2" }, { outRoot: out, deps: { config: {}, narrate: async () => { tts++; throw new Error("dừng ở TTS"); } } }), /dừng ở TTS/);
+  assert.equal(tts, 1);
+});
+
 const hasFfmpeg = await run("ffmpeg", ["-hide_banner", "-encoders"]).then((r) => /libvpx-vp9/.test(r.stdout) && /libx264/.test(r.stdout), () => false);
 
 test("normalizeClip: .webm → mp4 H.264, dùng lại bản mới (mtime), lỗi chuyển → E_FILE kèm visual_ref", { skip: !hasFfmpeg && "thiếu ffmpeg libvpx-vp9/libx264" }, async () => {

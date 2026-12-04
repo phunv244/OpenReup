@@ -110,6 +110,9 @@ export function sampleTreeMem(ms = 500, { ps = async () => (await run("ps", ["-e
   };
 }
 
+/** Thư mục ra của một job: <outRoot>/<kind>/<date>-<jobId>. */
+export const outDirOf = (outRoot, kind, date, jobId) => path.join(path.resolve(outRoot), kind, `${date}-${jobId}`);
+
 const hash8 = (s) => createHash("sha1").update(s).digest("hex").slice(0, 10);
 
 /** Ghi SVG/tệp tư liệu vào publicDir và đổi tham chiếu trong kế hoạch thành đường dẫn tương đối của publicDir. */
@@ -161,7 +164,7 @@ export async function renderScenesVideo(doc, ctx, { audio, outRoot, jobId, range
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(doc?.date))) throw new RenderError("E_ARG", `date phải YYYY-MM-DD, nhận "${doc?.date}"`);
   if (!KINDS.includes(doc?.kind)) throw new RenderError("E_ARG", `kind phải thuộc ${KINDS.join("|")}, nhận "${doc?.kind}"`);
   if (!outRoot || !audio) throw new RenderError("E_ARG", "thiếu outRoot hoặc audio");
-  const outDir = path.join(path.resolve(outRoot), doc.kind, `${doc.date}-${jobId}`);
+  const outDir = outDirOf(outRoot, doc.kind, doc.date, jobId);
   if (!path.resolve(outDir).startsWith(path.resolve(outRoot) + path.sep)) throw new RenderError("E_ARG", "outDir nằm ngoài outRoot");
   const vr = validateScenes(doc, { actualDurations: true, allowedDirs, ...validateOpts });
   if (vr.errors.length) throw new RenderError("E_DOC", `tài liệu cảnh lỗi: ${vr.errors.slice(0, 5).map((e) => `${e.scene_id ?? "-"} ${e.code} ${e.message}`).join("; ")}`, vr.errors);

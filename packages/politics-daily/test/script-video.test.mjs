@@ -233,3 +233,28 @@ test("scriptToVideo: caption quá dài → E_PLAN kèm details, trước khi g�
   assert.deepEqual(await readdir(out), [], "chưa tạo thư mục việc");
 });
 
+
+/* ---- Sửa 4 lỗi M1 (Review): mỗi lỗi có ca sai (phải bị bắt) và ca đúng (không bị chặn nhầm) ---- */
+
+test("chunkSubtitlePhrases: số đi liền đơn vị/danh từ đếm (700 mét, trăm năm tuổi, 5 %), không ngắt ở 'số | đơn vị'", async () => {
+  const { chunkSubtitlePhrases } = await import("../src/video/subtitle-phrase.mjs");
+  const { subtitleWidth } = await import("../src/video/overlay-plan.mjs");
+  // maxW chọn để buộc phải ngắt nhiều chỗ mà vẫn có lời giải hợp lệ: mã cũ ra "khoảng 700 | mét", "gần trăm năm | tuổi", "tới 5 | %"
+  const cases = [
+    ["Eo biển rộng khoảng 700 mét nước chảy xiết và cực kỳ nguy hiểm cho tàu", 860, ["khoảng 700 mét"]],
+    ["Eo biển rộng khoảng 700 mét nước chảy xiết và cực kỳ nguy hiểm cho tàu", 880, ["khoảng 700 mét"]],
+    ["Một thỏa thuận gần trăm năm tuổi được cho là góp phần giữ yên mặt trận", 700, ["gần trăm năm tuổi"]],
+    ["Lũ lụt làm hơn 20 nghìn người mất nhà và thiệt hại tới 5 % sản lượng", 700, ["hơn 20 nghìn người", "tới 5 % sản lượng"]],
+    ["Lũ lụt làm hơn 20 nghìn người mất nhà và thiệt hại tới 5 % sản lượng", 600, ["hơn 20 nghìn", "tới 5 %"]],
+  ];
+  for (const [text, maxW, keep] of cases) {
+    const parts = chunkSubtitlePhrases(text, maxW);
+    assert.equal(parts.join(" "), text);
+    for (const k of keep) assert.ok(parts.some((p) => p.includes(k)), `"${k}" bị tách (maxW ${maxW}): ${JSON.stringify(parts)}`);
+    for (const p of parts.slice(0, -1)) assert.ok(!/(^| )(gần|khoảng|hơn|tới|chỉ|hàng)$/i.test(p), `mảnh kết thúc bằng từ chỉ lượng: ${p}`);
+    assert.ok(parts.every((p) => subtitleWidth(p) <= maxW || !p.includes(" ")), "mảnh có khoảng trắng vượt maxW");
+  }
+  // đối chứng: số ở cuối mệnh đề (có dấu phẩy) vẫn được ngắt ngay sau số; không chặn quá tay
+  const tail = chunkSubtitlePhrases("Quân đội đông tới 700, nhưng trận đánh vẫn kéo dài thêm nhiều ngày liền", 500);
+  assert.ok(tail.some((p) => p.endsWith("700,")), JSON.stringify(tail));
+});

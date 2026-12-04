@@ -13,12 +13,21 @@ const COMPOUNDS = [
   "kiểm soát", "tự do", "hạn chế", "cảnh báo", "tấn công", "phòng thủ", "tuyên bố", "tuyên chiến", "ngoại giao", "kinh tế", "an ninh", "hòa bình",
   "thời bình", "thời chiến", "hạm đội", "căn cứ", "eo biển", "hải cảng", "thủ đô", "thủ tướng", "tổng thống", "nhà nước", "cộng hòa", "vương quốc",
   "đại sứ", "thỏa thuận", "đàm phán", "bản đồ", "tư liệu", "thế giới", "thế kỷ", "chủ quyền", "độc lập", "xâm lược", "xung đột", "vũ khí", "tên lửa",
-  "viện dẫn", "thiệt mạng", "thiệt hại", "nổ ra", "lan ra", "đổ bộ", "liên quân", "tiếp tế", "chiến dịch", "thất bại", "tâm điểm", "chỗ hẹp", "bán đảo", "tư lệnh", "phòng tuyến", "kháng cự", "dự tính", "ký kết", "phê chuẩn", "góp phần", "thông qua", "áp dụng", "hiệu lực", "quyền lực", "lực lượng", "binh sĩ", "tàu ngầm", "tàu sân bay",
+  "viện dẫn", "thiệt mạng", "thiệt hại", "nổ ra", "lan ra", "đổ bộ", "liên quân", "tiếp tế", "chiến dịch", "thất bại", "tâm điểm", "chỗ hẹp", "bán đảo", "tư lệnh", "phòng tuyến", "kháng cự", "dự tính", "ký kết", "phê chuẩn", "góp phần", "thông qua", "áp dụng", "hiệu lực", "quyền lực", "lực lượng", "binh sĩ", "tàu ngầm", "tàu sân bay", "năm tuổi",
 ];
 /** Các cặp âm tiết liền nhau thuộc cùng một từ ghép. */
 const PAIRS = new Set(COMPOUNDS.flatMap((c) => { const p = c.split(" "); return p.slice(1).map((x, k) => `${p[k]} ${x}`); }));
 /** Âm tiết cuối của từ ghép: từ ghép + tên riêng đứng sau (chiến tranh Ukraine, công ước Montreux) là một cụm. */
 const COMPOUND_TAILS = new Set(COMPOUNDS.map((c) => c.split(" ").at(-1)));
+/** Đơn vị / danh từ đếm đi liền sau số: "700 mét", "5 %", "100 năm", "20 nghìn người". Số không được tách khỏi chúng. */
+const UNITS = new Set([
+  "m", "km", "cm", "mm", "kg", "g", "tấn", "mét", "dặm", "hải", "lý", "ki-lô-mét", "km/h", "%", "độ", "phần",
+  "năm", "tháng", "ngày", "giờ", "phút", "giây", "tuổi", "thế",
+  "người", "quân", "lính", "tàu", "chiếc", "con", "lần", "đô", "đồng", "usd", "euro", "binh",
+  "chục", "trăm", "nghìn", "ngàn", "vạn", "triệu", "tỷ", "tỉ",
+]);
+/** Số đếm bằng chữ: đứng trước đơn vị cũng bị giữ liền ("trăm năm", "chục nghìn người"). */
+const NUMERALS = new Set(["chục", "trăm", "nghìn", "ngàn", "vạn", "triệu", "tỷ", "tỉ"]);
 /** Từ đứng đầu mảnh mới là tự nhiên (liên từ, giới từ, từ nối). */
 const OPENERS = new Set(["và", "nhưng", "mà", "nên", "vì", "nếu", "khi", "để", "với", "của", "trong", "tại", "từ", "theo", "sau", "trước", "cho", "trên", "dưới", "qua", "hoặc", "hay", "còn", "rồi", "thì", "bởi", "do", "nhằm", "giữa"]);
 /** Từ không nên là từ cuối của mảnh (cần từ đi sau). */
@@ -43,6 +52,7 @@ function gapCost(words, i) {
   if (endsPunct(a)) return -3;
   if (isCap(a) && isCap(b)) return Infinity;
   if (isNum(a) && isNum(b)) return Infinity;
+  if ((isNum(a) || NUMERALS.has(bare(a))) && UNITS.has(bare(b)) && !endsPunct(a)) return Infinity; // 700 | mét, trăm | năm
   const [pa, pb] = [bare(a), bare(b)];
   if (PAIRS.has(`${pa} ${pb}`)) return Infinity;
   if (QUANTIFIERS.has(pa) && !endsPunct(a)) return Infinity;

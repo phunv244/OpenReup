@@ -1,7 +1,7 @@
 /**
  * Lược lỗi trước khi trả qua API: bỏ traceback Python, thay thư mục home bằng "~".
  * Phạm vi bảo vệ: hàm khai `safeError` (script_to_video), nhật ký tác vụ (GET /api/task, get_task), function_logs và `e.stack`.
- * Làm theo từng dòng; dòng `@@ERROR {json}` được parse để lược riêng `message`/`details` rồi stringify lại, nên luôn còn là JSON hợp lệ.
+ * Làm theo từng dòng; mọi dòng `@@XXX {json}` (ERROR/RESULT/PROGRESS) được parse để lược từng giá trị chuỗi rồi stringify lại, nên luôn còn là JSON hợp lệ.
  */
 import os from "node:os";
 
@@ -20,10 +20,11 @@ function cleanString(s, re) {
 }
 const cleanValue = (v, re) => (typeof v === "string" ? cleanString(v, re) : Array.isArray(v) ? v.map((x) => cleanValue(x, re)) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, cleanValue(x, re)])) : v);
 
-/** Dòng nhật ký `@@ERROR {json}`: lược message/details theo trường; JSON hỏng thì lược cả phần sau như chuỗi thường. */
-function cleanErrorLine(line, at, re) {
-  const head = line.slice(0, at + "@@ERROR ".length), body = line.slice(at + "@@ERROR ".length);
-  try { return head.replace(re ?? /$^/, "~") + JSON.stringify(cleanValue(JSON.parse(body), re)); } catch { return cleanString(head + body, re); }
+/** Dòng giao thức `@@XXX {json}` (ERROR, RESULT, PROGRESS…): lược từng giá trị chuỗi rồi stringify lại; JSON hỏng thì lược cả phần sau như chuỗi thường. */
+const PROTO = /@@[A-Z_]+ /;
+function cleanProtoLine(line, m, re) {
+  const cut = m.index + m[0].length, head = line.slice(0, cut), body = line.slice(cut);
+  try { return (re ? head.replace(re, "~") : head) + JSON.stringify(cleanValue(JSON.parse(body), re)); } catch { return cleanString(line, re); }
 }
 
 /** Lược mảng dòng nhật ký, trả mảng mới (không đổi mảng gốc). */
@@ -35,13 +36,13 @@ export function redactLines(lines, home = os.homedir()) {
     if (inTrace) {
       // Traceback: các dòng thụt vào (File…, mã nguồn) rồi một dòng lỗi cuối không thụt; "@@…" hoặc traceback mới kết thúc/ngắt vùng lược.
       if (/^\s/.test(body)) continue;
-      if (!body.startsWith("@@") && !body.includes(TRACE)) { inTrace = false; continue; }
+      if (!body.startsWith("@@") && !body.startsWith(TRACE)) { inTrace = false; continue; }
       inTrace = false;
     }
-    const at = line.indexOf("@@ERROR ");
-    if (at >= 0) { out.push(cleanErrorLine(line, at, re)); continue; }
-    const t = line.indexOf(TRACE);
-    if (t >= 0) { out.push(cleanString(line.slice(0, t), re) + MARK); inTrace = true; continue; }
+    const m = PROTO.exec(line);
+    if (m && body.startsWith("@@")) { out.push(cleanProtoLine(line, m, re)); continue; }
+    // Chỉ là khối traceback khi dòng (sau dấu giờ) bắt đầu bằng "Traceback (most recent call last):".
+    if (body.startsWith(TRACE)) { out.push(line.slice(0, line.length - body.length) + MARK); inTrace = true; continue; }
     out.push(re ? line.replace(re, "~") : line);
   }
   return out;

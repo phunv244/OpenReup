@@ -56,6 +56,27 @@ test("m-1: traceback nằm trong details → @@ERROR vẫn là JSON hợp lệ, 
   assert.ok(!t.includes(home));
 });
 
+test("N-1: @@RESULT/@@PROGRESS chứa traceback vẫn là JSON hợp lệ, dòng kế tiếp giữ nguyên từng byte", () => {
+  const next = "[14:19:35] Tiến trình kết thúc (exit code: 1).";
+  for (const tag of ["RESULT", "PROGRESS", "ERROR"]) {
+    const o = { ok: false, error: { code: "X", message: "m", details: { fallbackHistory: [{ reason: `Command failed: ${home}/py\n${trace}\nfoo`, path: `${home}/a` }] } }, n: 3 };
+    const logs = [`[14:19:35] @@${tag} ${JSON.stringify(o)}`, next];
+    const out = redactError(logs.join("\n"), home).split("\n");
+    assert.equal(out.length, 2, tag);
+    assert.equal(out[1], next, `${tag}: dòng kế tiếp bị đổi`);
+    const j = JSON.parse(out[0].split(`@@${tag} `)[1]);
+    assert.equal(j.n, 3);
+    assert.equal(j.error.details.fallbackHistory[0].path, "~/a");
+    assert.match(j.error.details.fallbackHistory[0].reason, /^Command failed: ~\/py\n\[traceback đã lược\]$/);
+    assert.ok(!out[0].includes(home));
+  }
+});
+
+test("N-1: chữ \"Traceback\" giữa dòng thường không mở khối traceback (chỉ dòng bắt đầu bằng nó)", () => {
+  const logs = ["[14:00:00] ghi chú: Traceback (most recent call last): chỉ là chữ", "[14:00:01]   thụt vào, phải giữ", "[14:00:02] hết"];
+  assert.deepEqual(redactError(logs.join("\n"), home).split("\n"), logs);
+});
+
 test("m-2: chỉ thay home khi là đoạn đường dẫn trọn vẹn (/home/phuong không bị đổi)", () => {
   assert.equal(redactError("/home/phuong/x và /home/phu/x và /home/phu", "/home/phu"), "/home/phuong/x và ~/x và ~");
   assert.equal(redactError(`mở "/home/phu": lỗi, /home/phu-x`, "/home/phu"), `mở "~": lỗi, /home/phu-x`);

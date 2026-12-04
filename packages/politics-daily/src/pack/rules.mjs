@@ -1,8 +1,14 @@
 // Luật nội dung cho gói chạy thử bản tin: trạng thái dữ kiện, thương vong, lời đọc, ảnh bị chặn.
 export const STATUSES = ["XAC_NHAN", "THEO_BEN", "MAU_THUAN", "CAN_KIEM"];
 export const CASUALTY_RE = /thiệt mạng|người chết|\bchết\b|bị thương|tử vong|thương vong|thủy thủ/i;
-// Dấu hiệu câu đã nêu bên công bố/nguồn.
-export const ATTRIB_RE = /\btheo\b|\bnói\b|\bdẫn\b|cho biết|công bố|tuyên bố|thông báo|\bbáo\b|các nguồn|tổng hợp/i;
+const WORD_L = "(?<![\\p{L}\\p{N}])";
+const WORD_R = "(?![\\p{L}\\p{N}])";
+const escRe = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/** Câu đã nêu bên công bố: có "theo <tên>" hoặc có tên một nguồn/bên thật (outlets). Không dựa vào động từ ("nói", "báo"…). */
+export function isAttributed(sentence, outlets = []) {
+  if (new RegExp(`${WORD_L}theo\\s+\\S`, "iu").test(sentence)) return true;
+  return outlets.some((o) => o && new RegExp(`${WORD_L}${escRe(o)}${WORD_R}`, "iu").test(sentence));
+}
 export const STATUS_TAG_RE = /\[(XÁC NHẬN|THEO[^\]]*|MÂU THUẪN|CẦN KIỂM)\]/;
 // Ghi chú biên tập của Research (hướng dẫn người đọc) — không được lọt vào lời đọc.
 export const NOTE_RE = /^(Khi đọc|Khi nói|Lưu ý|Không được|Không có nguồn|Không nên|Tốt nhất|Kịch bản phải)/i;
@@ -65,9 +71,13 @@ export function scrubNarrative(topic) {
   const removed = [];
   const redact = (s) => redactions.reduce((a, r) => a.split(r.find).join(r.replace), s);
   const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const detag = (s) => s
-    .replace(/\s*\[THEO ([^\]]+)\]/g, (_, p) => (new RegExp(`theo ${esc(p)}`, "i").test(s) ? "" : ` (theo ${p})`))
-    .replace(/\s*\[(XÁC NHẬN|MÂU THUẪN)\]/g, "");
+  // Bỏ nhãn thô; nếu câu (đã bỏ nhãn) chưa nêu "theo <bên>" thì thay bằng "(theo <bên>)" để không mất bên công bố.
+  const detag = (s) => {
+    const bare = s.replace(/\s*\[(THEO [^\]]+|XÁC NHẬN|MÂU THUẪN)\]/g, "");
+    return s.replace(/\s*\[THEO ([^\]]+)\]/g, (_, p) => (new RegExp(`theo ${esc(p)}`, "i").test(bare) ? "" : ` (theo ${p})`))
+      .replace(/\s*\[(XÁC NHẬN|MÂU THUẪN)\]/g, "");
+  };
+  const outlets = topic.sources.map((x) => x.outlet);
   const clean = (s) => s.replace(/\s+([.,;:])/g, "$1").replace(/:\s*(?=[.;]|$)/g, "").replace(/\s+/g, " ").trim();
 
   const summary = [];
@@ -76,7 +86,10 @@ export function scrubNarrative(topic) {
     for (const s of sentences(redact(item))) {
       if (STATUS_TAG_RE.test(s) && /\[CẦN KIỂM\]/.test(s)) { removed.push({ where: "summary", text: s, reason: "nhãn CẦN KIỂM" }); continue; }
       if (hasHidden(s, terms)) { removed.push({ where: "summary", text: s, reason: "chứa dữ kiện CAN_KIEM" }); continue; }
-      keep.push(clean(detag(s)));
+      const out = clean(detag(s));
+      // Summary không có cột nguồn: câu thương vong không nêu bên thì bỏ (ghi vào removed).
+      if (CASUALTY_RE.test(out) && !isAttributed(out, outlets)) { removed.push({ where: "summary", text: s, reason: "thương vong không nêu bên công bố" }); continue; }
+      keep.push(out);
     }
     if (keep.length) summary.push(keep.join(" "));
   }
@@ -88,7 +101,7 @@ export function scrubNarrative(topic) {
       if (/\[CẦN KIỂM\]/.test(s)) { removed.push({ where: "timeline", time_vn: row.time_vn, text: s, reason: "nhãn CẦN KIỂM" }); continue; }
       if (hasHidden(s, terms)) { removed.push({ where: "timeline", time_vn: row.time_vn, text: s, reason: "chứa dữ kiện CAN_KIEM" }); continue; }
       let out = clean(detag(s));
-      if (CASUALTY_RE.test(out) && !ATTRIB_RE.test(out) && row.source_refs.length) out = out.replace(/[.]?$/, ` (theo ${row.source_refs.join(", ")}).`);
+      if (CASUALTY_RE.test(out) && !isAttributed(out, outlets) && row.source_refs.length) out = out.replace(/[.]?$/, ` (theo ${row.source_refs.join(", ")}).`);
       keep.push(out);
     }
     if (keep.length) timeline.push({ ...row, event: keep.join(" ") });
@@ -106,6 +119,7 @@ export function validateTopic(t) {
   need(Array.isArray(t.summary) && t.summary.length >= 3 && t.summary.length <= 5, `summary phải 3–5 ý (có ${t.summary?.length})`);
   need(Array.isArray(t.timeline_vn) && t.timeline_vn.length > 0, "thiếu mốc giờ VN");
   const terms = hiddenTerms(t);
+  const outletNames = t.sources.map((x) => x.outlet);
   t.facts.forEach((f, i) => {
     const id = `facts[${i}]`;
     need(STATUSES.includes(f.status), `${id} status sai: ${f.status}`);
@@ -135,8 +149,9 @@ export function validateTopic(t) {
     need(!STATUS_TAG_RE.test(text), `${where} còn nhãn thô: ${text.slice(0, 60)}`);
     need(!hasHidden(text, terms), `${where} chứa dữ kiện CAN_KIEM: ${text.slice(0, 60)}`);
     need(!NOTE_ANYWHERE_RE.test(text), `${where} còn ghi chú biên tập: ${text.slice(0, 60)}`);
-    need(!CASUALTY_RE.test(text) || ATTRIB_RE.test(text), `${where} thương vong không kèm bên công bố: ${text.slice(0, 80)}`);
+    for (const sent of sentences(text)) need(!CASUALTY_RE.test(sent) || isAttributed(sent, outletNames), `${where} thương vong không kèm bên công bố: ${sent.slice(0, 80)}`);
   }
+  need(!hasHidden(t.title ?? "", terms), `tiêu đề chứa dữ kiện CAN_KIEM: ${t.title}`);
   t.images.forEach((im, i) => {
     const id = `images[${i}] ${im.id}`;
     const block = imageBlockReason(im);

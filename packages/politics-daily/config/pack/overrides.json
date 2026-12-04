@@ -69,8 +69,8 @@
     {
       "topic": "T1",
       "match": "Số người chết ở Kiev ngày 2/12",
-      "decided_by": "PM (giao 9eaab8b0, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
-      "reason": "MÂU THUẪN: tách theo phạm vi và ghi từng con số kèm nguồn (variants).",
+      "decided_by": "PM (giao 1a9bfe4d, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
+      "reason": "MÂU THUẪN: tách theo phạm vi và ghi từng con số kèm nguồn (variants). Summary: thay câu \"các nguồn đưa con số khác nhau\" bằng câu nêu từng bên (N4); thêm bị thương 59 ở Kiev (md dòng 68).",
       "replace": [
         {
           "text": "Số người chết ở Kiev ngày 2/12",
@@ -81,7 +81,9 @@
               9,
               10
             ],
-            "injured": null,
+            "injured": [
+              59
+            ],
             "scope": "Kiev, 2/12"
           },
           "variants": [
@@ -105,6 +107,12 @@
             "Meduza",
             "Tuổi Trẻ",
             "Kyiv Independent"
+          ],
+          "redactions": [
+            {
+              "find": "Riêng ngày 2/12, các nguồn đưa con số khác nhau: 9 hoặc 10 người chết ở Kiev và 24–25 người trên toàn Ukraine.",
+              "replace": "Riêng ngày 2/12, số người chết ở Kiev là 10 theo BBC và Meduza, hoặc 9 theo Tuổi Trẻ dẫn Kyiv Independent; trên toàn Ukraine là 25 theo BBC, hoặc 24 theo Tuổi Trẻ dẫn AFP."
+            }
           ]
         },
         {
@@ -253,18 +261,41 @@
     {
       "topic": "T3",
       "match": "Ít nhất 150 vụ tấn công tàu",
-      "decided_by": "PM (giao 9eaab8b0, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
-      "reason": "Thương vong cần bên công bố: Al Jazeera dẫn IMO; VietnamPlus dẫn Anadolu.",
-      "set": {
-        "party": "Al Jazeera dẫn IMO; VietnamPlus dẫn Anadolu (UKMTO và phía Iran)",
-        "casualty": {
-          "killed": [
-            26
+      "decided_by": "PM (giao 1a9bfe4d, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
+      "reason": "Tách 150 vụ (Al Jazeera dẫn IMO; VietnamPlus dẫn Anadolu) khỏi 26 thủy thủ (chỉ Al Jazeera dẫn IMO); thương vong phải kèm đúng bên công bố.",
+      "replace": [
+        {
+          "text": "Ít nhất 150 vụ tấn công tàu",
+          "status": "XAC_NHAN",
+          "party": "Al Jazeera dẫn IMO; VietnamPlus dẫn Anadolu (UKMTO và phía Iran)",
+          "read_note": "Lưu ý cách đếm: Al Jazeera dẫn IMO ghi \"150 vụ\" tính đến 2/12; VietnamPlus dẫn Anadolu (tổng hợp từ UKMTO và phía Iran) ghi \"150 tàu\". Khi đọc nên nói \"khoảng 150 vụ tấn công nhằm vào tàu\".",
+          "source_refs": [
+            "Al Jazeera",
+            "VietnamPlus"
+          ]
+        },
+        {
+          "text": "26 thủy thủ thiệt mạng",
+          "status": "XAC_NHAN",
+          "party": "Al Jazeera dẫn IMO",
+          "casualty": {
+            "killed": [
+              26
+            ],
+            "injured": null,
+            "scope": "tàu ở Hormuz và vùng lân cận, đến 2/12"
+          },
+          "source_refs": [
+            "Al Jazeera"
           ],
-          "injured": null,
-          "scope": "tàu ở Hormuz và vùng lân cận, đến 2/12"
+          "redactions": [
+            {
+              "find": "Ít nhất 26 thủy thủ thiệt mạng và 52 người bị thương.",
+              "replace": "Cũng theo Al Jazeera dẫn IMO, ít nhất 26 thủy thủ thiệt mạng."
+            }
+          ]
         }
-      }
+      ]
     },
     {
       "topic": "T3",
@@ -426,5 +457,24 @@
       "decided_by": "PM (giao 9eaab8b0, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
       "reason": "Bỏ chữ \"độc lập\" (không có căn cứ trong md); nguồn đưa lời là BBC."
     }
-  }
+  },
+  "titles": {
+    "T3": {
+      "title": "Eo biển Hormuz sau 9 tháng chiến tranh Mỹ–Iran: 150 tàu bị tấn công, Mỹ phong tỏa",
+      "decided_by": "PM (tạm, chờ Juno/Research Lead xác nhận)",
+      "reason": "Tiêu đề gốc nêu UAV Iran được cho là phá hủy radar Patriot ở Bahrain, dữ kiện CẦN KIỂM (một nguồn NYT, Lầu Năm Góc bác) nên bỏ cụm đó."
+    }
+  },
+  "quotes": [
+    {
+      "topic": "T2",
+      "match": "giả mạo thô thiển",
+      "set": {
+        "speaker": "Bộ Ngoại giao Pháp",
+        "party": "Pháp"
+      },
+      "decided_by": "PM (giao 1a9bfe4d, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
+      "reason": "md: câu này là của Bộ Ngoại giao Pháp nói với Le Parisien (Meduza; TASS dẫn AFP), không phải của Élysée."
+    }
+  ]
 }

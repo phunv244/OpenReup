@@ -6,8 +6,8 @@ import { test } from "node:test";
 import { DEFAULT_OUT, DEFAULT_SHA, DEFAULT_SRC, buildPack } from "../src/pack/build.mjs";
 import { creditLines, voiceScript } from "../src/pack/export.mjs";
 import { toJunoTopic, validateJuno } from "../src/pack/juno.mjs";
-import { applyFactOverrides, normalizeTimeVn, parseFact, parseImages, parsePack, parsePackDate, parseSources } from "../src/pack/parse-md.mjs";
-import { imageBlockReason, imageCredit, renderFact, speakableFacts, validateTopic } from "../src/pack/rules.mjs";
+import { applyFactOverrides, applyQuoteOverrides, normalizeTimeVn, parseFact, parseImages, parsePack, parsePackDate, parseSources } from "../src/pack/parse-md.mjs";
+import { imageBlockReason, imageCredit, isAttributed, renderFact, scrubNarrative, speakableFacts, validateTopic } from "../src/pack/rules.mjs";
 
 const SHA = "3c4814af3ef7f412a914aa9169f5f1b0985c157b3eb99e813a2a047ee02aee9f";
 const topics = readdirSync(DEFAULT_OUT).filter((f) => /^T\d\.audit\.json$/.test(f)).sort()
@@ -198,4 +198,93 @@ test("(E2E) T1: lệnh xuất ra Juno + lời đọc + dòng ghi công; CẦN KI
   assert.match(credits, /T1-4: Ảnh tư liệu: nạp đạn/); assert.doesNotMatch(credits, /T1-5/);
   const sa = creditLines(byId.T3).find((l) => l.startsWith("T3-4:"));
   assert.match(sa, /Zairon · CC BY-SA 4\.0/); assert.match(sa, /giữ cùng giấy phép/);
+});
+
+// ---------- N1–N5 (Review 0666658) ----------
+const MD = existsSync(DEFAULT_SRC) ? readFileSync(DEFAULT_SRC, "utf8") : null;
+const mdSection = (n) => MD.split(/^## CHỦ ĐỀ /m).find((x) => x.startsWith(`${n} `));
+
+test("(N1) mỗi lời trích có reported_by khớp ngoặc nguồn của chính câu đó trong md", { skip: !MD }, () => {
+  const want = [
+    ["T1", "Các cuộc không kích dữ dội", "Ukrinform dẫn Die Welt"], ["T1", "Không quan trọng là cố ý", "BBC"],
+    ["T1", "hạ tầng năng lượng phục vụ", "TASS"], ["T1", "cơ sở hậu cần", "TASS"],
+    ["T2", "Đây dĩ nhiên là đồ giả", "BBC"], ["T2", "giả mạo thô thiển", "Meduza; TASS dẫn AFP"],
+    ["T2", "chủ nghĩa sô vanh", "BBC"], ["T2", "hành động cụ thể", "TASS"], ["T4", "dấu hiệu cảnh báo", "BBC"],
+  ];
+  for (const [t, frag, via] of want) {
+    const qs = byId[t].quotes.filter((q) => q.text.includes(frag));
+    assert.equal(qs.length, 1, `${t} ${frag}`); assert.equal(qs[0].reported_by, via, `${t} ${frag}`);
+    // đối chiếu md: ngoặc đầu tiên sau lời trích trong md phải chứa đúng nguồn này
+    const full = mdSection(t.slice(1)); const sec = full.slice(full.indexOf("Phát ngôn các bên")); const at = sec.indexOf(`"${qs[0].text}`) >= 0 ? sec.indexOf(`"${qs[0].text}`) : sec.indexOf(qs[0].text);
+    assert.ok(at >= 0, `${t} ${frag} có trong md`);
+    assert.ok(sec.slice(at).match(/\((?:Nguồn: )?([^()"]+?)\.?\)/)[1].includes(via.split(";")[0].split(" dẫn")[0]), `${t} ${frag} khớp ngoặc md`);
+  }
+  assert.equal(byId.T2.quotes.find((q) => /giả mạo thô thiển/.test(q.text)).speaker, "Bộ Ngoại giao Pháp");
+  assert.equal(byId.T2.quotes.find((q) => /đồ giả trắng trợn/.test(q.text)).speaker, "Élysée");
+  for (const t of topics) for (const q of t.quotes) assert.ok(q.reported_by, `${t.topic_id} ${q.speaker}: thiếu nguồn lời trích`);
+  const qs = [{ speaker: "A", text: "một lời trích dài", party: "p" }, { speaker: "B", text: "lời khác dài", party: "p" }];
+  assert.throws(() => applyQuoteOverrides(qs, [{ topic: "T1", match: "không khớp lời nào", decided_by: "d", reason: "r", set: { party: "x" } }], "T1"), /khớp 0/);
+  assert.throws(() => applyQuoteOverrides(qs, [{ topic: "T1", match: "lời trích dài", set: { party: "x" } }], "T1"), /thiếu decided_by/);
+});
+
+test("(N2) tiêu đề không chứa hidden_terms của dữ kiện CẦN KIỂM; T3 bỏ cụm radar Patriot; override có người quyết", () => {
+  for (const t of topics) {
+    const terms = t.facts.filter((f) => f.status === "CAN_KIEM").flatMap((f) => f.hidden_terms ?? []);
+    assert.ok(terms.every((h) => !t.title.toLowerCase().includes(h.toLowerCase())), `${t.topic_id}: ${t.title}`);
+    assert.ok(terms.every((h) => !junoOf(t.topic_id).title.toLowerCase().includes(h.toLowerCase())), `${t.topic_id} title Juno`);
+  }
+  assert.doesNotMatch(byId.T3.title, /radar|Patriot/i);
+  assert.match(byId.T3.title_original, /radar Patriot/);
+  assert.match(byId.T3.title_override.decided_by, /chờ Juno\/Research Lead/);
+  assert.doesNotMatch(voiceScript(byId.T3), /radar|Patriot/i);
+  const bad = structuredClone(byId.T3); bad.title = byId.T3.title_original;
+  assert.ok(validateTopic(bad).some((e) => /tiêu đề chứa dữ kiện CAN_KIEM/.test(e)));
+});
+
+test("(N3) isAttributed theo tên bên/nguồn, không theo động từ; thương vong trong timeline kèm bên", () => {
+  assert.equal(isAttributed("Còi báo động đã tắt; ít nhất 5 người chết.", ["BBC"]), false);
+  assert.equal(isAttributed("Các nguồn nói 5 người chết.", ["BBC"]), false);
+  assert.equal(isAttributed("Ít nhất 5 người chết (theo BBC).", []), true);
+  assert.equal(isAttributed("BBC đưa tin 5 người chết.", ["BBC"]), true);
+  assert.equal(isAttributed("Tin từ APPLE: 5 người chết.", ["AP"]), false);
+  const row = byId.T1.timeline_vn.find((r) => /còi báo động/.test(r.event));
+  assert.match(row.event, /ít nhất 5 người chết \(theo BBC, Meduza/);
+  assert.match(row.event, /Klitschko nói có 31 người bị thương[^.]*\(theo /);
+  const bad = structuredClone(byId.T1); bad.timeline_vn[0].event = "Còi báo động đã tắt; ít nhất 5 người chết.";
+  assert.ok(validateTopic(bad).some((e) => /thương vong không kèm bên/.test(e)));
+});
+
+test("(N4) summary T1 nêu bên cho từng con số, không còn 'các nguồn đưa con số khác nhau'", () => {
+  const s = byId.T1.summary.join(" ");
+  assert.doesNotMatch(s, /các nguồn đưa con số khác nhau/);
+  assert.match(s, /10 theo BBC và Meduza/); assert.match(s, /9 theo Tuổi Trẻ dẫn Kyiv Independent/);
+  assert.match(s, /25 theo BBC/); assert.match(s, /24 theo Tuổi Trẻ dẫn AFP/);
+  assert.doesNotMatch(s, /ít nhất 20 người/);
+  for (const t of topics) for (const item of t.summary) for (const sent of item.split(/(?<=[.!?])\s+/)) {
+    if (/thiệt mạng|người chết|bị thương|thủy thủ/.test(sent)) assert.ok(isAttributed(sent, t.sources.map((x) => x.outlet)), `${t.topic_id}: ${sent}`);
+  }
+  assert.match(byId.T3.summary[0], /Cũng theo Al Jazeera dẫn IMO, ít nhất 26 thủy thủ/);
+  const k = byId.T1.facts.find((f) => f.status === "MAU_THUAN" && /Kiev ngày 2\/12/.test(f.text));
+  assert.deepEqual(k.casualty.injured, [59]);
+});
+
+test("(N5) bỏ nhãn [THEO <bên>] thì thay bằng '(theo <bên>)', không mất bên công bố", () => {
+  const topic = {
+    sources: [{ outlet: "Meduza" }], facts: [], quotes: [],
+    summary: ["Tấn công Obolon: 5 người chết [THEO số liệu Ukraine, Meduza tổng hợp]."],
+    timeline_vn: [{ time_vn: "01/12", event: "Tấn công: 5 người chết [THEO số liệu Ukraine, Meduza tổng hợp]. Câu khác theo Meduza: 3 người [THEO Meduza].", source_refs: ["Meduza"] }],
+  };
+  const r = scrubNarrative(topic);
+  assert.equal(r.summary[0], "Tấn công Obolon: 5 người chết (theo số liệu Ukraine, Meduza tổng hợp).");
+  assert.match(r.timeline_vn[0].event, /5 người chết \(theo số liệu Ukraine, Meduza tổng hợp\)\./);
+  assert.doesNotMatch(r.timeline_vn[0].event, /\(theo Meduza\)/, "câu đã có 'theo Meduza' thì không lặp");
+  assert.match(byId.T1.timeline_vn.find((x) => x.time_vn.startsWith("2026-12-01")).event, /\(theo số liệu Ukraine, Meduza tổng hợp\)/);
+});
+
+test("(N6) party thương vong T3: thủy thủ chỉ Al Jazeera/IMO; 150 vụ tách riêng", () => {
+  const sailors = byId.T3.facts.find((f) => /26 thủy thủ/.test(f.text));
+  assert.equal(sailors.party, "Al Jazeera dẫn IMO"); assert.deepEqual(sailors.casualty.killed, [26]);
+  const attacks = byId.T3.facts.find((f) => /150 vụ/.test(f.text));
+  assert.ok(!attacks.casualty && /VietnamPlus dẫn Anadolu/.test(attacks.party));
+  assert.match(renderFact(sailors), /^Theo Al Jazeera dẫn IMO: 26 thủy thủ/);
 });

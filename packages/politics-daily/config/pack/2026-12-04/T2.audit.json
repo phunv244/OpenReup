@@ -252,13 +252,17 @@
       "speaker": "Élysée",
       "party": "Pháp",
       "text": "Đây dĩ nhiên là đồ giả trắng trợn. Tuyên truyền của Nga không đáng được quảng bá",
-      "reported_by": "Meduza; TASS dẫn AFP"
+      "reported_by": "BBC"
     },
     {
-      "speaker": "Élysée",
+      "speaker": "Bộ Ngoại giao Pháp",
       "party": "Pháp",
       "text": "giả mạo thô thiển",
-      "reported_by": "Meduza; TASS dẫn AFP"
+      "reported_by": "Meduza; TASS dẫn AFP",
+      "override": {
+        "decided_by": "PM (giao 1a9bfe4d, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
+        "reason": "md: câu này là của Bộ Ngoại giao Pháp nói với Le Parisien (Meduza; TASS dẫn AFP), không phải của Élysée."
+      }
     },
     {
       "speaker": "Lavrov",
@@ -288,7 +292,7 @@
       "speaker": "Zakharova",
       "party": "Nga",
       "text": "chủ nghĩa sô vanh cực độ",
-      "reported_by": "TASS"
+      "reported_by": "BBC"
     },
     {
       "speaker": "Zakharova",

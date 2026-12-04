@@ -3,14 +3,14 @@
   "title": "Nga tấn công Kiev ban ngày 3 ngày liền; đêm 4/12 đánh lưới điện; Đức gửi thêm tên lửa IRIS-T",
   "summary": [
     "Từ ngày 1 đến 3/12, Nga liên tiếp tấn công Kiev vào ban ngày bằng UAV và tên lửa. Các đòn đánh trúng khu Obolon, một trung tâm thương mại, và khu phố quanh Nhà hát Opera Quốc gia, nơi có Đại sứ quán Đức.",
-    "Riêng ngày 2/12, các nguồn đưa con số khác nhau: 9 hoặc 10 người chết ở Kiev và 24–25 người trên toàn Ukraine.",
+    "Riêng ngày 2/12, số người chết ở Kiev là 10 theo BBC và Meduza, hoặc 9 theo Tuổi Trẻ dẫn Kyiv Independent; trên toàn Ukraine là 25 theo BBC, hoặc 24 theo Tuổi Trẻ dẫn AFP.",
     "Đêm 3 rạng sáng 4/12, Nga đánh vào hạ tầng năng lượng. Phía Ukraine báo mất điện ở một số khu vực thuộc 4 tỉnh, nặng nhất ở Dnipropetrovsk và Zaporizhzhia. Bộ Quốc phòng Nga nói đã đánh các trạm biến áp 330 kV phục vụ công nghiệp quốc phòng.",
     "Đức triệu tập đại sứ Nga và tuyên bố gửi thêm tên lửa IRIS-T rút từ kho của Bundeswehr. Phía Nga cho rằng việc cung cấp vũ khí chỉ kéo dài xung đột."
   ],
   "timeline": [
     {
       "time_vn": "2026-12-01",
-      "event": "Tấn công ban ngày vào Obolon (Kiev): 5 người chết, 62 người bị thương (theo Meduza). Một trường học kết hợp mẫu giáo bị trúng UAV.",
+      "event": "Tấn công ban ngày vào Obolon (Kiev): 5 người chết, 62 người bị thương (theo số liệu Ukraine, Meduza tổng hợp). Một trường học kết hợp mẫu giáo bị trúng UAV.",
       "source_refs": [
         "Meduza"
       ]
@@ -35,7 +35,7 @@
     },
     {
       "time_vn": "2026-12-03 (sáng)",
-      "event": "Trung tâm thương mại ở Obolon bị đánh trúng mái vài phút sau khi còi báo động đã tắt; ít nhất 5 người chết. Klitschko nói có 31 người bị thương ở Obolon và Shevchenkivskyi. Kiev để tang ngày 4/12.",
+      "event": "Trung tâm thương mại ở Obolon bị đánh trúng mái vài phút sau khi còi báo động đã tắt; ít nhất 5 người chết (theo BBC, Meduza, AP). Klitschko nói có 31 người bị thương ở Obolon và Shevchenkivskyi (theo BBC, Meduza, AP). Kiev để tang ngày 4/12.",
       "source_refs": [
         "BBC",
         "Meduza",
@@ -153,7 +153,9 @@
           9,
           10
         ],
-        "injured": null,
+        "injured": [
+          59
+        ],
         "scope": "Kiev, 2/12"
       },
       "variants": [
@@ -279,7 +281,7 @@
       "speaker": "Pistorius",
       "party": "Đức",
       "text": "Các cuộc không kích dữ dội của Nga là khủng bố nhắm vào dân thường",
-      "via": "BBC"
+      "via": "Ukrinform dẫn Die Welt"
     },
     {
       "speaker": "Pistorius",
@@ -303,13 +305,13 @@
       "speaker": "Bộ Quốc phòng Nga",
       "party": "Nga",
       "text": "hạ tầng năng lượng phục vụ công nghiệp quốc phòng",
-      "via": "BBC"
+      "via": "TASS"
     },
     {
       "speaker": "Bộ Quốc phòng Nga",
       "party": "Nga",
       "text": "cơ sở hậu cần",
-      "via": "BBC"
+      "via": "TASS"
     },
     {
       "speaker": "Phía Nga về IRIS-T",

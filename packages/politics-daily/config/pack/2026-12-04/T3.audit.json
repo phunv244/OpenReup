@@ -1,9 +1,14 @@
 {
   "schema_version": 2,
   "topic_id": "T3",
-  "title": "Eo biển Hormuz sau 9 tháng chiến tranh Mỹ–Iran: 150 tàu bị tấn công, Mỹ phong tỏa, UAV Iran được cho là phá hủy radar Patriot ở Bahrain",
+  "title": "Eo biển Hormuz sau 9 tháng chiến tranh Mỹ–Iran: 150 tàu bị tấn công, Mỹ phong tỏa",
+  "title_original": "Eo biển Hormuz sau 9 tháng chiến tranh Mỹ–Iran: 150 tàu bị tấn công, Mỹ phong tỏa, UAV Iran được cho là phá hủy radar Patriot ở Bahrain",
+  "title_override": {
+    "decided_by": "PM (tạm, chờ Juno/Research Lead xác nhận)",
+    "reason": "Tiêu đề gốc nêu UAV Iran được cho là phá hủy radar Patriot ở Bahrain, dữ kiện CẦN KIỂM (một nguồn NYT, Lầu Năm Góc bác) nên bỏ cụm đó."
+  },
   "summary": [
-    "Theo Al Jazeera dẫn Tổ chức Hàng hải Quốc tế (IMO), tính đến ngày 2/12 đã có ít nhất 150 vụ tấn công nhằm vào tàu thuyền ở eo biển Hormuz và vùng lân cận. Ít nhất 26 thủy thủ thiệt mạng.",
+    "Theo Al Jazeera dẫn Tổ chức Hàng hải Quốc tế (IMO), tính đến ngày 2/12 đã có ít nhất 150 vụ tấn công nhằm vào tàu thuyền ở eo biển Hormuz và vùng lân cận. Cũng theo Al Jazeera dẫn IMO, ít nhất 26 thủy thủ thiệt mạng.",
     "Phía Mỹ nói hải quân Mỹ đã chặn 163 tàu theo lệnh phong tỏa. Tổng thống Trump gọi đây là \"cuộc phong tỏa trên biển hiệu quả nhất lịch sử\".",
     "Quân đội Iran cảnh báo trả đũa nhằm vào cơ sở năng lượng nếu bị tấn công."
   ],
@@ -72,9 +77,29 @@
   ],
   "facts": [
     {
-      "text": "Ít nhất 150 vụ tấn công tàu và 26 thủy thủ thiệt mạng.",
+      "text": "Ít nhất 150 vụ tấn công tàu",
       "status": "XAC_NHAN",
       "party": "Al Jazeera dẫn IMO; VietnamPlus dẫn Anadolu (UKMTO và phía Iran)",
+      "casualty": null,
+      "casualty_suspect": false,
+      "source_refs": [
+        "Al Jazeera",
+        "VietnamPlus"
+      ],
+      "raw": "Ít nhất 150 vụ tấn công tàu và 26 thủy thủ thiệt mạng: [XÁC NHẬN]. Lưu ý cách đếm: Al Jazeera dẫn IMO ghi \"150 vụ\" tính đến 2/12; VietnamPlus dẫn Anadolu (tổng hợp từ UKMTO và phía Iran) ghi \"150 tàu\". Khi đọc nên nói \"khoảng 150 vụ tấn công nhằm vào tàu\".",
+      "read_note": "Lưu ý cách đếm: Al Jazeera dẫn IMO ghi \"150 vụ\" tính đến 2/12; VietnamPlus dẫn Anadolu (tổng hợp từ UKMTO và phía Iran) ghi \"150 tàu\". Khi đọc nên nói \"khoảng 150 vụ tấn công nhằm vào tàu\".",
+      "override": {
+        "match": "Ít nhất 150 vụ tấn công tàu",
+        "decided_by": "PM (giao 1a9bfe4d, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
+        "reason": "Tách 150 vụ (Al Jazeera dẫn IMO; VietnamPlus dẫn Anadolu) khỏi 26 thủy thủ (chỉ Al Jazeera dẫn IMO); thương vong phải kèm đúng bên công bố."
+      },
+      "unverified": false,
+      "speakable": true
+    },
+    {
+      "text": "26 thủy thủ thiệt mạng",
+      "status": "XAC_NHAN",
+      "party": "Al Jazeera dẫn IMO",
       "casualty": {
         "killed": [
           26
@@ -82,17 +107,24 @@
         "injured": null,
         "scope": "tàu ở Hormuz và vùng lân cận, đến 2/12"
       },
-      "casualty_suspect": true,
-      "source_refs": [],
-      "read_note": "Lưu ý cách đếm: Al Jazeera dẫn IMO ghi \"150 vụ\" tính đến 2/12; VietnamPlus dẫn Anadolu (tổng hợp từ UKMTO và phía Iran) ghi \"150 tàu\". Khi đọc nên nói \"khoảng 150 vụ tấn công nhằm vào tàu\".",
+      "casualty_suspect": false,
+      "source_refs": [
+        "Al Jazeera"
+      ],
       "raw": "Ít nhất 150 vụ tấn công tàu và 26 thủy thủ thiệt mạng: [XÁC NHẬN]. Lưu ý cách đếm: Al Jazeera dẫn IMO ghi \"150 vụ\" tính đến 2/12; VietnamPlus dẫn Anadolu (tổng hợp từ UKMTO và phía Iran) ghi \"150 tàu\". Khi đọc nên nói \"khoảng 150 vụ tấn công nhằm vào tàu\".",
-      "unverified": false,
-      "speakable": true,
+      "redactions": [
+        {
+          "find": "Ít nhất 26 thủy thủ thiệt mạng và 52 người bị thương.",
+          "replace": "Cũng theo Al Jazeera dẫn IMO, ít nhất 26 thủy thủ thiệt mạng."
+        }
+      ],
       "override": {
         "match": "Ít nhất 150 vụ tấn công tàu",
-        "decided_by": "PM (giao 9eaab8b0, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
-        "reason": "Thương vong cần bên công bố: Al Jazeera dẫn IMO; VietnamPlus dẫn Anadolu."
-      }
+        "decided_by": "PM (giao 1a9bfe4d, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
+        "reason": "Tách 150 vụ (Al Jazeera dẫn IMO; VietnamPlus dẫn Anadolu) khỏi 26 thủy thủ (chỉ Al Jazeera dẫn IMO); thương vong phải kèm đúng bên công bố."
+      },
+      "unverified": false,
+      "speakable": true
     },
     {
       "text": "52 người bị thương; tháng 10 có 35 vụ.",
@@ -412,6 +444,7 @@
     },
     {
       "where": "quotes",
+      "speaker": "Lầu Năm Góc",
       "text": "Chúng tôi không thể bình luận về các khí tài cụ thể, cách bố trí lực lượng hay đánh giá thiệt hại trên chiến trường. Phần lớn thông tin này không chính xác",
       "reason": "chứa dữ kiện CAN_KIEM"
     }

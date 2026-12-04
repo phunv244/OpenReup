@@ -202,8 +202,17 @@ function partyOf(speaker, map) {
   return hit?.party ?? "";
 }
 
-/** speakers: {"Tên người nói": {party, via?, decided_by, reason}}; `used` ghi lại mục đã dùng. */
-export function parseQuotes(lines, map, speakers = {}, used = new Set()) {
+/** Nguồn của MỘT lời trích: ngoặc "(…)" gần nhất đứng sau lời trích đó; chỉ nhận khi có tên một nguồn thật của chủ đề. */
+export function viaOfQuote(body, endIdx, outlets) {
+  const m = body.slice(endIdx).match(/\((?:Nguồn:\s*)?([^()"]+?)\.?\)/);
+  return m && refsFrom(m[1], outlets.length ? outlets : [""]).length ? m[1].trim() : undefined;
+}
+
+/**
+ * speakers: {"Tên người nói": {party, via?, decided_by, reason}}; `used` ghi lại mục đã dùng.
+ * Mỗi lời trích lấy `via` từ ngoặc nguồn gần nhất sau chính nó; không xác định được nguồn thì không có reported_by.
+ */
+export function parseQuotes(lines, map, speakers = {}, used = new Set(), outlets = []) {
   const out = [];
   for (const b of bullets(lines)) {
     const m = b.text.match(/^\*\*([^*]+?):?\*\*\s*(\([^)]*\))?:?\s*(.*)$/);
@@ -213,11 +222,27 @@ export function parseQuotes(lines, map, speakers = {}, used = new Set()) {
     if (ov) used.add(speaker);
     const party = ov?.party ?? partyOf(speaker, map);
     const body = [m[3], ...b.children].join(" ");
-    const outlet = ov?.via ?? body.match(/\((?:Nguồn: )?([^()"]+?)\.?\)\.?\s*$/)?.[1];
     for (const q of body.matchAll(/"([^"]+)"/g)) {
+      const outlet = ov?.via ?? viaOfQuote(body, q.index + q[0].length, outlets);
       out.push({ speaker, party, text: q[1].trim(), ...(m[2] ? { speaker_note: m[2].slice(1, -1) } : {}), ...(outlet ? { reported_by: outlet } : {}), ...(ov ? { override: { decided_by: ov.decided_by, reason: ov.reason } } : {}) });
     }
   }
+  return out;
+}
+
+/** Sửa riêng từng lời trích: {topic, match (đoạn text ≥10 ký tự, khớp đúng 1 lời), set:{speaker?,party?,reported_by?}, decided_by, reason}. */
+export function applyQuoteOverrides(quotes, entries, topicId) {
+  const out = quotes.map((q) => ({ ...q }));
+  const errs = [];
+  for (const [i, e] of entries.entries()) {
+    const id = `quote override ${topicId}[${i}] "${String(e.match).slice(0, 30)}"`;
+    if (!e.decided_by || !e.reason || !e.set) errs.push(`${id}: thiếu decided_by/reason/set`);
+    if (typeof e.match !== "string" || e.match.length < 10) { errs.push(`${id}: match phải ≥10 ký tự`); continue; }
+    const hits = out.filter((q) => q.text.includes(e.match));
+    if (hits.length !== 1) { errs.push(`${id}: khớp ${hits.length} lời trích (cần đúng 1)`); continue; }
+    Object.assign(hits[0], e.set, { override: { decided_by: e.decided_by, reason: e.reason } });
+  }
+  if (errs.length) throw new Error(`Override lời trích không hợp lệ:\n- ${errs.join("\n- ")}`);
   return out;
 }
 
@@ -264,7 +289,8 @@ export function parsePack(md, { sha256, sourceFile, overrides = {} }) {
   const speakers = overrides.speakers ?? {};
   const topics = splitTopics(md);
   const known = new Set(topics.map((t) => `T${t.n}`));
-  for (const e of [...entries, ...Object.keys(speakers).map((k) => ({ topic: k.split("|")[0] }))]) {
+  const titles = overrides.titles ?? {};
+  for (const e of [...entries, ...(overrides.quotes ?? []), ...Object.keys(speakers).map((k) => ({ topic: k.split("|")[0] })), ...Object.keys(titles).map((k) => ({ topic: k }))]) {
     if (!known.has(e.topic)) throw new Error(`Override trỏ tới chủ đề không tồn tại: ${e.topic}`);
   }
   return topics.map((t) => {
@@ -276,11 +302,13 @@ export function parsePack(md, { sha256, sourceFile, overrides = {} }) {
     const facts = applyFactOverrides(bullets(s.facts ?? []).map((b) => parseFact(b.text, outlets)), entries.filter((e) => e.topic === id), id);
     const mySpeakers = Object.fromEntries(Object.entries(speakers).filter(([k]) => k.startsWith(`${id}|`)).map(([k, v]) => [k.slice(id.length + 1), v]));
     const usedSpeakers = new Set();
-    const quotesAll = parseQuotes(s.quotes ?? [], map, mySpeakers, usedSpeakers);
+    const quotesAll = applyQuoteOverrides(parseQuotes(s.quotes ?? [], map, mySpeakers, usedSpeakers, outlets), (overrides.quotes ?? []).filter((e) => e.topic === id), id);
     for (const k of Object.keys(mySpeakers)) if (!usedSpeakers.has(k)) throw new Error(`Override người nói không khớp: ${id}|${k}`);
 
+    const tov = titles[id];
+    if (tov && !(tov.title && tov.decided_by && tov.reason)) throw new Error(`Override tiêu đề ${id} thiếu title/decided_by/reason`);
     const topic = {
-      schema_version: SCHEMA_VERSION, topic_id: id, title: t.title,
+      schema_version: SCHEMA_VERSION, topic_id: id, title: tov?.title ?? t.title, ...(tov ? { title_original: t.title, title_override: { decided_by: tov.decided_by, reason: tov.reason } } : {}),
       summary: numbered(s.summary ?? []), context: bullets(s.context ?? []).map((b) => strip(b.text)),
       parties: bullets(s.parties ?? []).map((b) => strip([b.text, ...b.children].join(" "))),
       timeline_vn: parseTimeline(s.timeline ?? [], outlets, pack), facts, quotes: quotesAll, sources,
@@ -290,10 +318,11 @@ export function parsePack(md, { sha256, sourceFile, overrides = {} }) {
     // Luật nội dung áp cho phần tường thuật và phát ngôn, không chỉ facts[].
     const scrub = scrubNarrative(topic);
     const terms = hiddenTerms(topic);
-    const quotes = topic.quotes.filter((q) => !hasHidden(q.text, terms));
+    const dropReason = (q) => (hasHidden(q.text, terms) ? "chứa dữ kiện CAN_KIEM" : !q.reported_by ? "không rõ nguồn của lời trích" : null);
+    const quotes = topic.quotes.filter((q) => !dropReason(q));
     topic.narrative_removed = [
       ...scrub.removed,
-      ...topic.quotes.filter((q) => hasHidden(q.text, terms)).map((q) => ({ where: "quotes", text: q.text, reason: "chứa dữ kiện CAN_KIEM" })),
+      ...topic.quotes.filter((q) => dropReason(q)).map((q) => ({ where: "quotes", speaker: q.speaker, text: q.text, reason: dropReason(q) })),
     ];
     return { ...topic, summary: scrub.summary, timeline_vn: scrub.timeline_vn, quotes };
   });

@@ -1,8 +1,8 @@
 {
   "topic_id": "T3",
-  "title": "Eo biển Hormuz sau 9 tháng chiến tranh Mỹ–Iran: 150 tàu bị tấn công, Mỹ phong tỏa, UAV Iran được cho là phá hủy radar Patriot ở Bahrain",
+  "title": "Eo biển Hormuz sau 9 tháng chiến tranh Mỹ–Iran: 150 tàu bị tấn công, Mỹ phong tỏa",
   "summary": [
-    "Theo Al Jazeera dẫn Tổ chức Hàng hải Quốc tế (IMO), tính đến ngày 2/12 đã có ít nhất 150 vụ tấn công nhằm vào tàu thuyền ở eo biển Hormuz và vùng lân cận. Ít nhất 26 thủy thủ thiệt mạng.",
+    "Theo Al Jazeera dẫn Tổ chức Hàng hải Quốc tế (IMO), tính đến ngày 2/12 đã có ít nhất 150 vụ tấn công nhằm vào tàu thuyền ở eo biển Hormuz và vùng lân cận. Cũng theo Al Jazeera dẫn IMO, ít nhất 26 thủy thủ thiệt mạng.",
     "Phía Mỹ nói hải quân Mỹ đã chặn 163 tàu theo lệnh phong tỏa. Tổng thống Trump gọi đây là \"cuộc phong tỏa trên biển hiệu quả nhất lịch sử\".",
     "Quân đội Iran cảnh báo trả đũa nhằm vào cơ sở năng lượng nếu bị tấn công."
   ],
@@ -53,16 +53,28 @@
   ],
   "facts": [
     {
-      "text": "Ít nhất 150 vụ tấn công tàu và 26 thủy thủ thiệt mạng.",
+      "text": "Ít nhất 150 vụ tấn công tàu",
       "status": "XAC_NHAN",
       "party": "Al Jazeera dẫn IMO; VietnamPlus dẫn Anadolu (UKMTO và phía Iran)",
+      "source_refs": [
+        "Al Jazeera",
+        "VietnamPlus"
+      ]
+    },
+    {
+      "text": "26 thủy thủ thiệt mạng",
+      "status": "XAC_NHAN",
+      "party": "Al Jazeera dẫn IMO",
       "casualty": {
         "killed": [
           26
         ],
         "injured": null,
         "scope": "tàu ở Hormuz và vùng lân cận, đến 2/12"
-      }
+      },
+      "source_refs": [
+        "Al Jazeera"
+      ]
     },
     {
       "text": "52 người bị thương; tháng 10 có 35 vụ.",

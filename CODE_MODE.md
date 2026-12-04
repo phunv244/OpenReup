@@ -121,6 +121,13 @@ Mọi hàm đều trả về `CodeModeResult<T>` (`{ ok, success, data | error, 
 | `renderScenesVideo(..., {validateOpts, planner})` | `video/render.mjs` | Tham số mới, mặc định giữ hành vi cũ (nhịp 5–8 s, `planOverlays`). |
 | `sampleTreeMem(ms)` | `video/render.mjs` | Lấy mẫu cả cây tiến trình; mỗi mẫu cộng VmRSS + VmSwap rồi lấy đỉnh. `stop()` (gọi lại được) trả `{rssMB, swapMB, rssSwapMB, swapDeltaMB, samples, warning}`; `warning` ≠ null khi đo hỏng. `sampleTreeRss` giữ nguyên chữ ký. `renderScenesVideo` nhận `memSampler` để dùng chung một sampler. |
 
+### Module `canvas` (`server/modules/canvas/`, REST `/api/canvas/*`, UI `/canvas/`)
+
+Workflow Kịch bản → Đọc lời → Ảnh/nguồn → Dựng video M1 → Xuất MP4 theo từng dự án (`data/projects/<slug>-<thời gian>/`). Không thêm hàm `/api/functions` hay MCP, không đổi CLI `script-video`; tài liệu chạy thử: `docs/canvas-mvp.md`.
+- Node = 1 file `nodes/<id>.mjs` (`script`, `tts`, `assets`, `render`, `export`; `disabled.mjs` cho muse/gemini/login/publish/paid: chạy trả `400 E_NODE_DISABLED`). `tts` và `render` đi qua `spawnTask` (loại `canvas_tts`, `script_to_video`), tuần tự với mọi job khác.
+- Worker mới `pipeline/canvas_tts.py <sentences.json> <cache_dir> <voice> [rate] [key_voice]`: VieNeu cục bộ → wav 48 kHz mono vào `<outRoot>/_s2v/cache/tts/<sha1(key_voice|rate|câu)[:16]>.wav`; M1 gặp cache thì không gọi edge-tts. `key_voice` = `vi-VN-HoaiMyNeural` (M1 chỉ nhận tên giọng edge). Bộ tách câu `doc-builder.splitSentences` phải bằng `script-video/narrate.mjs` (có test).
+- Mã lỗi thêm: `E_SCRIPT_EMPTY`, `E_SCRIPT_LONG`, `E_NO_IMAGES`, `E_NODE_DISABLED`, `E_NODE_UNKNOWN`, `E_PREREQ`, `E_RANGE`, `E_BUSY`, `E_VOICE`, `E_IMAGE_TYPE`, `E_IMAGE_EMPTY`, `E_IMAGE_BIG`, `E_INTERRUPTED`, `E_NO_VIDEO`; lỗi M1 giữ nguyên mã (`E_PLAN`, `E_MEDIA`…).
+
 ---
 
 ## 5. Lệnh kiểm thử & Build chuẩn

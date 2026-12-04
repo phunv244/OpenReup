@@ -1,0 +1,59 @@
+# Canvas MVP — hướng dẫn chạy thử
+
+Workflow thật: **Kịch bản → Đọc lời (VieNeu cục bộ) → Ảnh/nguồn → Dựng video M1 16:9 → Xuất MP4**, trên giao diện canvas C v2.1.
+
+## 1. Khởi động
+
+```bash
+cd <thư mục repo>          # nhánh feat/canvas-mvp
+node server.mjs            # mặc định cổng 3456 (đổi bằng PORT=...)
+```
+
+Mở: **http://localhost:3456/canvas/**
+
+Cần có sẵn trên máy: `.venv` (gói `vieneu`), `packages/politics-daily/node_modules` (Remotion), FFmpeg. Không cần `.env`, không đăng nhập, không gọi API trả phí, không tải phim.
+
+## 2. Các bước bấm (kịch bản mẫu + ảnh mẫu)
+
+1. Vào `/canvas/` → hộp **Dự án** tự mở. Gõ tên (tuỳ chọn) → **Tạo từ mẫu**. Dự án có sẵn kịch bản mẫu (4 đoạn, 8 câu) và 4 ảnh mẫu tự vẽ bằng FFmpeg.
+2. Bấm **Start** (thanh giữa phía trên). Thanh trạng thái dưới tiêu đề hiện 5 bước; mỗi node đổi nhãn **Chờ → Chạy n% → ✓** (hoặc **Lỗi**).
+3. Chờ khoảng 3 phút trên CPU (đo thực tế: 2 phút 45 giây cho kịch bản mẫu) (VieNeu đọc ~8 câu rồi Remotion dựng). Giao diện không bị khoá: vẫn kéo, zoom, mở node khác được.
+4. Xong: node **Dựng video** hiện trình phát MP4; node **Xuất MP4** (bấm để mở) hiện đường dẫn tệp và liên kết tải. Tệp nằm ở `data/projects/<slug>-<thời gian>/output/<slug>.mp4` (1920×1080, H.264 + AAC).
+
+Dùng kịch bản/ảnh của riêng bạn: **Tạo trống** → dán chữ vào node **Kịch bản** (dòng `# Tiêu đề`, mỗi đoạn cách nhau một dòng trống; hoặc **Chọn file .txt**) → bấm node **Ảnh / nguồn** → **Thêm ảnh** (.png .jpg .webp, ≤ 6 MB) hoặc **Dùng ảnh mẫu**. Mỗi đoạn là một cảnh, ảnh gán theo thứ tự tên tệp.
+
+## 3. Thao tác khác
+
+| Việc | Cách làm |
+|---|---|
+| Mở lại dự án | Bấm tên dự án ở giữa thanh trên → chọn dự án trong danh sách |
+| Chạy một node / chạy lại từ node | Bấm node → panel phải → **Chạy node này** / **Chạy lại từ đây** |
+| Dừng | **Stop** |
+| Đổi giọng | Node **Đọc lời** → panel → ô giọng (`vieneu:<tên>`, mặc định `vieneu:Hải Đăng`) → **Lưu giọng** |
+| Pan / zoom | Kéo nền để pan; lăn chuột hoặc nút +/−/vừa khung để zoom |
+| Xem lỗi | Node lỗi hiện **mã lỗi** (ví dụ `E_NO_IMAGES`, `E_SCRIPT_EMPTY`) và thông báo; panel phải hiện chi tiết |
+
+Hàng dưới của canvas (Đăng nhập, Muse/Flow, Biến thể Gemini, API trả phí, Đăng video) ghi **Chưa bật**, nút chạy bị khoá; gọi API trực tiếp trả `400 E_NODE_DISABLED`.
+
+## 4. Dữ liệu
+
+```
+data/projects/<slug>-<YYYYMMDD-HHMMSS>/
+  input/    script.txt, doc.json, sentences.json, m1-input.json
+  assets/   ảnh đầu vào
+  output/   <slug>.mp4 (không ghi đè: thêm -2, -3…), video/<ngày>-<job>/ (đầu ra M1), _s2v/ (cache TTS)
+  project.json   trạng thái từng node, lần chạy, lỗi
+```
+
+Thư mục `data/` đã nằm trong `.gitignore`.
+
+## 5. API (`/api/canvas/*`)
+
+`GET /nodes` · `GET|POST /projects` · `GET /projects/:id` · `PUT /projects/:id/script {text}` · `PUT /projects/:id/settings {voice,name?}` · `POST /projects/:id/assets {name,data_base64}` · `POST /projects/:id/assets/sample` · `DELETE /projects/:id/assets/:name` · `POST /projects/:id/run {from?,to?}` · `POST /projects/:id/stop` · `GET /projects/:id/file/(assets|output)/<tên>` (có Range).
+
+## 6. Lỗi thường gặp
+
+- `E_BUSY` (409): dự án đang chạy; chờ xong hoặc **Stop**.
+- `E_INTERRUPTED`: server khởi động lại giữa lúc chạy → bấm **Start** lại (bước đã xong vẫn giữ trạng thái nếu chạy lại từ node đó).
+- `E_TTS_ENGINE`: thiếu gói `vieneu` trong `.venv` hoặc tên giọng sai.
+- `E_PLAN`/`E_MEDIA` từ M1: chữ phủ không vừa khung / tư liệu lỗi; xem `details` trong panel.

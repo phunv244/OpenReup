@@ -173,3 +173,23 @@ test("PR13 m-4: sceneCues mặc định bit-identical với 69409cc (19 921 cue,
   assert.ok(Math.abs(two[0].to - 4.85) < 1e-9, `lead/tail: ranh giới ${two[0].to}`); // lead 0,3 + phần đọc (10 − 0,9) × 1/2
 });
 
+// ---------- F6 m-5 ----------
+test("PR13 m-5: ngoại trưởng / bộ trưởng / không phận không bị tách ở khung hẹp (600–1759 px), kể cả sau nhãn có dấu hai chấm", () => {
+  const cases = [["ngoại", "trưởng"], ["bộ", "trưởng"], ["thứ", "trưởng"], ["không", "phận"]];
+  let checked = 0;
+  for (const [a, b] of cases) {
+    const Cap = (w) => w[0].toUpperCase() + w.slice(1);
+    for (const text of [`Ảnh tư liệu: ${Cap(a)} ${b} Ukraine phát biểu tại cuộc họp báo ở thủ đô.`, `Máy bay bay trên ${a} ${b} Ukraine suốt nhiều giờ liền trước khi quay về căn cứ.`, `Sáng nay ${Cap(a)} ${b} Mỹ Rubio nói chuyện qua điện thoại với đối tác ở Ankara.`]) {
+      for (let maxW = 600; maxW <= 1759; maxW += 23) {
+        const pieces = chunkSubtitlePhrases(text, maxW);
+        for (let i = 0; i + 1 < pieces.length; i++) {
+          const last = pieces[i].toLowerCase().split(" ").at(-1), first = pieces[i + 1].toLowerCase().split(" ")[0];
+          assert.ok(!(last === a && first === b), `"${a} ${b}" bị tách ở maxW=${maxW}: ${pieces[i]} | ${pieces[i + 1]}`);
+        }
+        checked++;
+      }
+    }
+  }
+  assert.ok(checked > 600);
+});
+

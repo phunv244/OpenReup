@@ -1,0 +1,19 @@
+/* Phần thêm cho bản chạy thật — giữ nguyên token/bo góc/chữ của C v2.1 */
+.nb textarea,#insp textarea,#insp input[type=text],#pmenu input{width:100%;background:var(--field);border:1px solid var(--edge);border-radius:var(--r1);color:var(--tx);font:12px/1.5 var(--f);padding:8px;resize:none;outline:0}
+.nb textarea:focus,#insp textarea:focus,#insp input:focus,#pmenu input:focus{border-color:var(--ac)}
+.nb textarea{height:150px;cursor:text}
+.thumbs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}.thumbs img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:var(--r1);background:var(--field);display:block}
+.empty{font-size:12px;color:var(--mu)}
+.errbox{border:1px solid #ff6b6b66;background:var(--stopbg);color:var(--stop);border-radius:var(--r1);padding:8px;font-size:12px;word-break:break-word}.errbox b{display:block;font-size:11px;letter-spacing:.02em}
+.sp2.error{color:var(--stop)}
+.node.media .nb video{width:100%;aspect-ratio:16/9;border-radius:var(--r2);background:#000;display:block}
+.bar{height:3px;border-radius:3px;background:#ffffff1f;overflow:hidden}.bar i{display:block;height:100%;width:0;background:var(--ac);transition:width .3s}
+#pmenu{left:50%;transform:translateX(-50%);top:56px;width:340px;background:var(--panel);border:1px solid var(--edge);border-radius:var(--r3);padding:12px;display:flex;flex-direction:column;gap:8px;box-shadow:var(--sh);z-index:36}#pmenu[hidden]{display:none}
+#pmenu .li{cursor:pointer;height:auto;min-height:32px;padding:4px 8px}#pmenu .li b{font-weight:500}
+#pmenu .row{display:flex;gap:8px}
+#toast{left:50%;transform:translateX(-50%);bottom:24px;background:var(--panel);border:1px solid var(--edge);border-radius:999px;padding:8px 16px;font-size:12px;box-shadow:var(--sh);z-index:50}#toast[hidden]{display:none}#toast.err{color:var(--stop);border-color:#ff6b6b66}
+.cb:disabled,.cb[disabled]{opacity:.5;cursor:not-allowed}
+.lnk{color:var(--ac);text-decoration:none;word-break:break-all}.lnk:hover{text-decoration:underline}
+#insp .logbox{font:11px/1.5 ui-monospace,Menlo,monospace;color:var(--mu);background:var(--field);border-radius:var(--r1);padding:8px;max-height:120px;overflow:auto;white-space:pre-wrap}
+.w.dis{stroke-dasharray:3 5}
+#runline .st.error{color:var(--stop);font-weight:500}#runline .st.error:before{background:var(--stop)}

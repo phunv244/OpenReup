@@ -175,3 +175,26 @@ test("tạo dự án mẫu lỗi ảnh: không để lại dự án dở dang, t
   await assert.rejects(svc.create({ name: "Mẫu hỏng", sample: true }), (e) => e.code === "E_SAMPLE" && !/secret/.test(e.message));
   assert.equal((await j("GET", "/api/canvas/projects")).body.projects.length, before);
 });
+
+test("N1: base64 100k khoảng trắng + '!' không gây ReDoS: 400 E_IMAGE_TYPE dưới 1 s; base64 có xuống dòng vẫn nhận", async () => {
+  const id = (await j("POST", "/api/canvas/projects", { name: "ReDoS" })).body.project.id;
+  const t0 = Date.now();
+  const r = await j("POST", `/api/canvas/projects/${id}/assets`, { name: "a.png", data_base64: " ".repeat(100_000) + "!" });
+  assert.equal(r.status, 400); assert.equal(r.body.code, "E_IMAGE_TYPE");
+  assert.ok(Date.now() - t0 < 1000, `${Date.now() - t0} ms`);
+  const wrapped = PNG.replace(/(.{20})/g, "$1\n");
+  assert.equal((await j("POST", `/api/canvas/projects/${id}/assets`, { name: "b.png", data_base64: wrapped })).status, 200);
+});
+
+test("N2: thêm ảnh khi dự án đang chạy bị chặn E_BUSY (như xoá ảnh)", async () => {
+  const { createCanvasService } = await import("../modules/canvas/service.mjs");
+  const svc = createCanvasService({ onTaskEnd: () => {} });
+  const id = (await svc.create({ name: "Khoá ảnh" })).project.id;
+  svc.saveScript(id, "Một câu để đọc.");
+  svc.run(id, { from: "script", to: "tts" });
+  try {
+    assert.throws(() => svc.addImage(id, { name: "a.png", data_base64: PNG }), (e) => e.code === "E_BUSY" && e.statusCode === 409);
+    assert.throws(() => svc.removeImage(id, "a.png"), (e) => e.code === "E_BUSY");
+  } finally { svc.stop(id); }
+  // dự án rảnh vẫn thêm được ảnh (đường API ở các test trên)
+});

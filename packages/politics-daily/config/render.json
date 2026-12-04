@@ -1,0 +1,16 @@
+{
+  "voice": "vi-VN-HoaiMyNeural",
+  "rate": "+10%",
+  "edgeTtsBin": "edge-tts",
+  "ttsConcurrency": 2,
+  "briefDir": "${RESEARCH_DIR}/03-reports/politics-daily",
+  "briefSchemaPath": "${RESEARCH_DIR}/04-library/politics-daily-brief.schema.json",
+  "cacheTtlDays": 7,
+  "geoVnmDir": "${RESEARCH_DIR}/04-library/natural-earth/ne_10m_admin_0_countries_vnm",
+  "exclude": {
+    "sourceIds": ["tin-nasams"],
+    "visualIds": ["img-ukraine-front-air-defence-05", "img-ukraine-front-air-defence-06"],
+    "bannedTerms": ["NASAMS"],
+    "reason": "Tin tin-nasams chỉ có một nguồn (phía Nga), chưa kiểm chứng độc lập; không đưa vào lời đọc, hình, phụ đề, credit."
+  }
+}

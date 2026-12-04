@@ -1,30 +1,33 @@
 #!/usr/bin/env node
-/** Dựng video mẫu: tin → kịch bản → TTS → hình → nền FFmpeg → lớp phủ Remotion → ghép. Không đụng app 3456. */
+/** Bản MẪU 9:16 (RSS + chủ đề cấu hình tay), giữ để tái hiện; luồng chính thức đọc bản tin Research approved.
+ * Dựng video mẫu: tin → kịch bản → TTS → hình → nền FFmpeg → lớp phủ Remotion → ghép. Không đụng app 3456. */
 import { execFile } from "node:child_process";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { buildAss } from "./ass.mjs";
-import { dayCacheDir, resolveShots } from "./media/index.mjs";
+import { buildAss } from "../ass.mjs";
+import { dayCacheDir, resolveShots } from "../media/index.mjs";
 import { fetchFeeds, matchTopics } from "./news.mjs";
-import { renderOverlays } from "./overlay.mjs";
-import { composeFinal, renderBackground } from "./render.mjs";
-import { buildScript, scriptToMarkdown } from "./script.mjs";
-import { mixMaster, probeDuration, synthesizeSentences } from "./tts.mjs";
+import { renderOverlays } from "../overlay.mjs";
+import { composeFinal, renderBackground } from "../render.mjs";
+import { buildScript, scriptToMarkdown } from "../script.mjs";
+import { loadRenderConfig, resolveEdgeBin } from "../config.mjs";
+import { mixMaster, probeDuration, synthesizeSentences } from "../tts.mjs";
 
 const run = promisify(execFile);
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const PKG = path.join(HERE, "..");
+const PKG = path.join(HERE, "..", "..");
 const REPO = path.join(PKG, "..", "..");
-const cfgFile = process.argv[2] ?? path.join(PKG, "config", "topics.2026-12-03.json");
+const cfgFile = process.argv[2] ?? path.join(PKG, "config", "sample", "topics.2026-12-03.json");
 
 const timings = {};
 const timed = async (name, fn) => { const t = performance.now(); try { return await fn(); } finally { timings[name] = +((performance.now() - t) / 1000).toFixed(1); console.log(`[${name}] ${timings[name]}s`); } };
 const t0 = performance.now();
 
-const cfg = JSON.parse(await readFile(cfgFile, "utf8"));
-const feedCfg = JSON.parse(await readFile(path.join(PKG, "config", "feeds.json"), "utf8"));
+const render = await loadRenderConfig();
+const cfg = { voice: render.voice, rate: render.rate, ...JSON.parse(await readFile(cfgFile, "utf8")) };
+const feedCfg = JSON.parse(await readFile(path.join(PKG, "config", "sample", "feeds.json"), "utf8"));
 const jobId = Date.now().toString(36);
 const outDir = path.join(REPO, "downloads", "news", `politics-${cfg.date}-${jobId}`);
 const work = path.join(outDir, "_work");
@@ -46,7 +49,7 @@ await writeFile(path.join(outDir, "script.md"), scriptToMarkdown(script, cfg));
 
 // 3. TTS
 const { timeline, total, audioFile } = await timed("tts", async () => {
-  const clips = await synthesizeSentences(script.sentences, { voice: cfg.voice, dir: path.join(REPO, "downloads", "news", "_cache", "tts"), rate: cfg.rate });
+  const clips = await synthesizeSentences(script.sentences, { voice: cfg.voice, dir: path.join(REPO, "downloads", "news", "_cache", "tts"), rate: cfg.rate, edgeBin: resolveEdgeBin(render), concurrency: render.ttsConcurrency });
   const gaps = script.sentences.map((s, i) => { const nx = script.sentences[i + 1]; return !nx ? 0.6 : nx.topicId !== s.topicId || nx.kind !== s.kind ? 0.8 : 0.3; });
   const audioFile = path.join(work, "master.wav");
   const m = await mixMaster(clips, gaps, audioFile);

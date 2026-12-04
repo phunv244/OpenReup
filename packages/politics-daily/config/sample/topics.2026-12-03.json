@@ -153,52 +153,6 @@
           "text": "BBC lưu ý Tổng thống Mỹ Donald Trump muốn gặp ông Kim, nhưng cho đến nay ông Kim chưa đáp lại."
         }
       ]
-    },
-    {
-      "id": "scotus",
-      "title": "Tòa Tối cao Mỹ xem xét lệnh cấm súng trường kiểu AR-15",
-      "match": [
-        "supreme court"
-      ],
-      "mustMatch": [
-        "(rifle|ar-15|assault)"
-      ],
-      "bullets": [
-        "Chín thẩm phán nghe tranh luận về lệnh cấm súng trường",
-        "Vụ án liên quan Tu chính án thứ Hai",
-        "BBC: các thẩm phán chia rẽ"
-      ],
-      "shots": [
-        {
-          "id": "scotus-building",
-          "query": "US Supreme Court building",
-          "pick": "US Supreme Court\\.JPG"
-        },
-        {
-          "id": "ar15",
-          "query": "AR-15 rifle",
-          "pick": "AR-15"
-        },
-        {
-          "id": "scotus-building-2",
-          "query": "Supreme Court of the United States building",
-          "pick": "Supreme Court"
-        }
-      ],
-      "sentences": [
-        {
-          "shot": "scotus-building",
-          "text": "Tin cuối cùng đến từ nước Mỹ. Tòa án Tối cao đang nghe tranh luận về việc các bang có thể cấm súng trường kiểu AR-15 hay không."
-        },
-        {
-          "shot": "ar15",
-          "text": "Theo BBC, loại súng này từng được dùng trong nhiều vụ xả súng hàng loạt gần đây."
-        },
-        {
-          "shot": "scotus-building-2",
-          "text": "Hàng triệu người Mỹ đang sở hữu loại súng này, nên Al Jazeera cho rằng phán quyết có thể định ra giới hạn quyền của các bang. BBC cho biết chín thẩm phán đang chia rẽ."
-        }
-      ]
     }
   ],
   "extraShots": [

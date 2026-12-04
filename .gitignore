@@ -1,5 +1,6 @@
 # Dependencies & environments
 node_modules/
+node_modules
 .venv/
 .local/
 __pycache__/

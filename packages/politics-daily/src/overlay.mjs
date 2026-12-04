@@ -1,12 +1,13 @@
 /** Remotion chỉ xuất PNG trong suốt (renderStill); nền và ghép do FFmpeg. */
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { bundle } from "@remotion/bundler";
-import { openBrowser, renderStill, selectComposition } from "@remotion/renderer";
 
 const ENTRY = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "remotion", "index.jsx");
 
 export async function renderOverlays(overlays, outDir) {
+  // Nạp muộn: unit test/CI không cần node_modules của Remotion.
+  const { bundle } = await import("@remotion/bundler");
+  const { openBrowser, renderStill, selectComposition } = await import("@remotion/renderer");
   const serveUrl = await bundle({ entryPoint: ENTRY, onProgress: () => {} });
   const browser = await openBrowser("chrome", { chromeMode: "headless-shell" });
   try {

@@ -4,7 +4,7 @@ import { assertCredit } from "../src/media/index.mjs";
 import { checkLicense } from "../src/media/license.mjs";
 import { chunkWords } from "../src/ass.mjs";
 import { findVerbatimOverlap } from "../src/script.mjs";
-import { matchTopics, parseRss } from "../src/news.mjs";
+import { matchTopics, parseRss } from "../src/sample/news.mjs";
 
 const meta = (short, artist = "A", url = "https://x") => ({ LicenseShortName: { value: short }, Artist: { value: artist }, LicenseUrl: { value: url } });
 

@@ -1,0 +1,13 @@
+{
+  "allowedHosts": ["commons.wikimedia.org", "upload.wikimedia.org", "thumb.wikimedia.org"],
+  "bannedHosts": "(^|\\.)(youtube\\.com|youtu\\.be|reuters\\.com|reutersmedia\\.net|apnews\\.com|ap\\.org|apimages\\.com|afp\\.com|afpforum\\.com|gettyimages\\.[a-z.]+|getty\\.edu|ttxvn\\.vn|vnanet\\.vn)$",
+  "imageExt": [".jpg", ".jpeg", ".png"],
+  "videoExt": [".webm", ".mp4", ".ogv"],
+  "maxBytes": 120000000,
+  "minWidth": 1000,
+  "thumbWidth": 1920,
+  "concurrency": 1,
+  "delayMs": 1500,
+  "retries": 4,
+  "label": "Ảnh tư liệu"
+}

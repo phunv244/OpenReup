@@ -1,0 +1,1084 @@
+{
+  "schema_version": "1.0",
+  "date": "2026-12-03",
+  "timezone": "Asia/Ho_Chi_Minh",
+  "language": "vi",
+  "generated_at": "2026-12-03T10:45:00+07:00",
+  "data_cutoff": "2026-12-03T10:30:00+07:00",
+  "edition_note": "Bản tin mẫu đầu tiên. Dữ liệu từ 30 nguồn RSS/API đã kiểm, xem 04-library/politics-sources.json. Tin thô lưu ở 01-raw/2026-12-03_politics-feeds/.",
+  "verification": {
+    "status": "approved",
+    "written_by": "Research Lead",
+    "checked_by": "Data Analyst",
+    "checked_at": "2026-12-03T10:37:00+07:00",
+    "approved_at": "2026-12-03T10:39:11+07:00",
+    "notes": "Kiểm chéo 2 lượt (02-analysis/2026-12-03_politics-brief-factcheck.md). Lượt 2 đạt 17/17 lỗi bắt buộc; 3 mục nên sửa còn lại (dịch \"Zionist unity\", múi giờ VietnamPlus, nguồn câu Rutte) đã được Research Lead sửa khi nghiệm thu. Giới hạn: Reuters/AP chỉ đọc tiêu đề qua Google News; SCMP bị chặn 403; tin tàu chở dầu trúng thủy lôi chỉ dựa tiêu đề Reuters (claimed); câu Estonia \"không có công dân Nga trong số nghi phạm\" chỉ một nguồn (VnExpress); trong các con số thương vong toàn Ukraine chỉ BBC được đọc toàn văn; ngày Trump điện đàm Eisenkot chưa thống nhất (30/11 hay 1/12)."
+  },
+  "hotness_method": "score = 40×min(số đầu báo đưa tin/20,1) + 30×min(tốc độ/3,1) + 30×impact/5. Tốc độ = (số tin 12h gần nhất/12)/(số tin 12–36h trước/24). Đếm theo tiêu đề tin trong các RSS đã kiểm, cửa sổ tính tới 03/12 10:30 giờ VN. Hạn chế: số đầu báo đếm theo feed (các feed Google News gộp có thể trùng chủ sở hữu) và lọc chủ đề bằng từ khóa trong tiêu đề nên có thể bắt nhầm tin; Data Analyst ước tính sau khi lọc nhiễu, điểm NATO khoảng 83, Iran khoảng 84, Estonia khoảng 42, thứ hạng không đổi.",
+  "topics": [
+    {
+      "id": "ukraine-russia-strikes-dec2",
+      "rank": 1,
+      "title": "Nga tấn công Kyiv, Kharkiv và nhiều vùng Ukraine ngày 2/12; Đại sứ quán Đức bị hư hại",
+      "short_title": "Nga không kích dồn dập Ukraine, ĐSQ Đức hư hại",
+      "region": "Châu Âu",
+      "tracked_theme": "russia-ukraine",
+      "summary": "Ngày 2/12, Nga tấn công bằng UAV và tên lửa vào Kyiv, Kharkiv và nhiều vùng khác của Ukraine. Theo quan chức Ukraine, ít nhất 21–25 người thiệt mạng trên cả nước, tùy thời điểm thống kê. Mặt tiền Đại sứ quán Đức và Nhà hát Opera Quốc gia ở trung tâm Kyiv bị hư hại.",
+      "background": "Chiến sự Nga–Ukraine bước sang mùa đông thứ năm kể từ cuộc tấn công toàn diện tháng 2/2022. Đây là ngày thứ hai liên tiếp Kyiv bị tấn công ban ngày. Theo The Kyiv Independent, Nga đồng thời nhắm vào hạ tầng năng lượng khi nhiệt độ giảm. Phía Ukraine cũng tấn công vào lãnh thổ Nga.",
+      "parties": [
+        {
+          "name": "Ukraine (Tổng thống Zelensky và chính quyền)",
+          "position": "Tổng thống Zelensky mô tả vụ tấn công là \"khủng bố vì khủng bố\" và kêu gọi thêm trừng phạt, sức ép chính trị lên Nga.",
+          "source_ids": [
+            "bbc-kyiv-25",
+            "ki-kharkiv"
+          ]
+        },
+        {
+          "name": "Đức",
+          "position": "Xác nhận mặt tiền đại sứ quán ở Kyiv bị hư hại, không ai bị thương.",
+          "source_ids": [
+            "bbc-kyiv-25"
+          ]
+        },
+        {
+          "name": "Nga (Bộ Quốc phòng, thống đốc các tỉnh, truyền thông nhà nước)",
+          "position": "Bộ Quốc phòng Nga nói các đòn ngày 2/12 nhằm vào \"cơ sở hạ tầng năng lượng và hậu cần\" của Ukraine, trong đó có Sumy, cảng Odesa và một tàu chở hàng ở Biển Đen; thông báo không nhắc đến Kyiv hay Kharkiv (theo BBC). Thống đốc tỉnh Bryansk và thống đốc do Nga bổ nhiệm ở tỉnh Zaporizhzhia nói UAV Ukraine làm chết trẻ em; thống đốc Belgorod nói đòn tấn công của Ukraine làm mất điện thành phố.",
+          "source_ids": [
+            "bbc-kyiv-25",
+            "tass-bryansk",
+            "tass-zap-girl",
+            "meduza-belgorod"
+          ]
+        }
+      ],
+      "facts": [
+        {
+          "text": "Ngày 2/12, Nga tấn công bằng UAV vào trung tâm Kyiv. Mặt tiền Đại sứ quán Đức bị hư hại nhưng không ai bị thương.",
+          "status": "confirmed",
+          "source_ids": [
+            "bbc-kyiv-25",
+            "reuters-embassy",
+            "scmp-24"
+          ]
+        },
+        {
+          "text": "Số người chết trên toàn Ukraine trong ngày 2/12 được các hãng tin cập nhật tăng dần theo giờ.",
+          "status": "disputed",
+          "figures": "Reuters: ít nhất 21 (15:39 giờ VN 2/12, chỉ đọc tiêu đề); SCMP: ít nhất 24 (00:51 giờ VN 3/12, chỉ đọc RSS); BBC: ít nhất 25 (07:15 giờ VN 3/12, đọc toàn văn); AP: 14 người ở riêng Kyiv và Kharkiv (08:28 giờ VN 3/12, chỉ đọc tiêu đề), phạm vi hẹp hơn nên không mâu thuẫn trực tiếp. Tất cả dẫn lời quan chức Ukraine. Số mới nhất đã đọc toàn văn: ít nhất 25 (BBC).",
+          "attributed_to": "Quan chức Ukraine",
+          "as_of": "2026-12-03T07:15:42+07:00",
+          "source_ids": [
+            "reuters-embassy",
+            "scmp-24",
+            "bbc-kyiv-25",
+            "ap-14"
+          ]
+        },
+        {
+          "text": "Theo quan chức Ukraine, tên lửa Nga đánh trúng bến xe buýt chính ở Kharkiv sáng 2/12, làm 6 người chết. Số người bị thương khác nhau giữa các nguồn.",
+          "status": "claimed",
+          "figures": "Chết: 6 (BBC và The Kyiv Independent khớp). Bị thương: 13 (The Kyiv Independent, cập nhật 03:59 giờ VN 3/12) so với 34 (BBC, 07:15 giờ VN 3/12). Có thể do khác thời điểm cập nhật; chưa thống nhất.",
+          "source_ids": [
+            "ki-kharkiv",
+            "bbc-kyiv-25"
+          ],
+          "attributed_to": "Quan chức Ukraine (theo BBC và The Kyiv Independent)",
+          "as_of": "2026-12-03T07:15:42+07:00"
+        },
+        {
+          "text": "Nhà hát Opera Quốc gia Ukraine bị hư hại mặt tiền. Một nhạc công 80 tuổi của dàn nhạc thiệt mạng, đoàn tạm dừng hoạt động.",
+          "status": "confirmed",
+          "source_ids": [
+            "bbc-kyiv-25",
+            "reuters-opera"
+          ]
+        },
+        {
+          "text": "Thống đốc Belgorod (Nga) cho biết một đòn tấn công của Ukraine làm mất điện thành phố và một số huyện lân cận.",
+          "status": "claimed",
+          "attributed_to": "Thống đốc Belgorod Alexander Shuvaev",
+          "source_ids": [
+            "meduza-belgorod"
+          ]
+        },
+        {
+          "text": "Theo TASS, thống đốc Bryansk nói UAV Ukraine làm chết một bé gái 4 tuổi ở huyện Pogarsky; thống đốc do Nga bổ nhiệm ở phần tỉnh Zaporizhzhia do Nga kiểm soát nói một bé gái 11 tuổi thiệt mạng ở làng Skelki.",
+          "status": "claimed",
+          "attributed_to": "Thống đốc Bryansk Yegor Kovalchuk và thống đốc do Nga bổ nhiệm ở Zaporizhzhia Yevgeny Balitsky (theo TASS)",
+          "source_ids": [
+            "tass-bryansk",
+            "tass-zap-girl"
+          ]
+        },
+        {
+          "text": "Bộ Quốc phòng Nga tuyên bố đã tấn công cơ sở hạ tầng năng lượng và hậu cần của Ukraine ngày 2/12; thông báo không nhắc đến Kyiv hay Kharkiv.",
+          "status": "claimed",
+          "attributed_to": "Bộ Quốc phòng Nga (theo BBC)",
+          "as_of": "2026-12-03T07:15:42+07:00",
+          "source_ids": [
+            "bbc-kyiv-25"
+          ]
+        }
+      ],
+      "significance": "Chiến dịch tấn công ban ngày vào thủ đô và các đô thị lớn, cùng lúc nhắm vào hạ tầng năng lượng đầu mùa đông, cho thấy giao tranh leo thang trong khi các nỗ lực hòa bình chưa có kết quả. Đại sứ quán một nước NATO bị hư hại làm tăng sức ép ngoại giao lên Nga.",
+      "watch_next": [
+        "Số thương vong cuối cùng do Cơ quan Khẩn cấp Ukraine (DSNS) công bố",
+        "Phản ứng chính thức của Berlin sau khi đại sứ quán bị hư hại",
+        "Tình trạng lưới điện Ukraine và Belgorod trong những ngày tới"
+      ],
+      "hotness": {
+        "score": 95,
+        "distinct_outlets": 19,
+        "items_last_12h": 39,
+        "items_prev_24h": 29,
+        "impact": 5
+      },
+      "visual_keywords": [
+        "Kyiv",
+        "Kharkiv",
+        "Ukraine air defense",
+        "National Opera of Ukraine",
+        "Embassy of Germany Kyiv"
+      ],
+      "sources": [
+        {
+          "id": "bbc-kyiv-25",
+          "outlet": "BBC News",
+          "tier": 2,
+          "title": "German embassy in Kyiv damaged as 25 killed in Russian attacks across Ukraine, officials say",
+          "url": "https://www.bbc.co.uk/news/articles/cx7v2m90p87qo",
+          "published_at": "2026-12-03T00:15:42+00:00",
+          "accessed_at": "2026-12-03T10:30:00+07:00",
+          "language": "en"
+        },
+        {
+          "id": "ki-kharkiv",
+          "outlet": "The Kyiv Independent",
+          "tier": 3,
+          "title": "'Terror for the sake of terror' — Russian missile strike on Kharkiv bus station kills 6, injures 13",
+          "url": "https://kyivindependent.com/russian-missile-strike-on-kharkiv-bus-station-kills-6-injures-13/",
+          "published_at": "2026-12-02T09:50:29+00:00",
+          "accessed_at": "2026-12-03T10:30:00+07:00",
+          "language": "en"
+        },
+        {
+          "id": "reuters-embassy",
+          "outlet": "Reuters",
+          "tier": 1,
+          "title": "German embassy damaged as Russia pounds Ukraine, killing at least 21 - Reuters",
+          "url": "https://news.google.com/rss/articles/CBMivwFBVV95cUxQUEJOTXhnOWprb0w3TVFVQk04UEJNdnVLSExIVnJSOGRBMEZQTW1qUVdqQXc1MFFJYjIxWEZiZGppUXFFYXg5aE5zODliT0NhWjRkNWIyLWlsU0NoYk1Bdy1uVnNDeWx1dU1ERFpEVS03UEpwZXIzb0FPUUwtb1pKcFdpUEllQUMxNkdCQVJfSkxsdFUwbzZkU3NRdHFlakt5TjJqNEpsSXNGUldpZFFVOEpKcWpabXlvc3VBOXdIVQ?oc=5",
+          "published_at": "2026-12-02T08:39:00+00:00",
+          "accessed_at": "2026-12-03T10:30:00+07:00",
+          "language": "en",
+          "access_note": "Chỉ đọc được tiêu đề qua Google News RSS; reuters.com/apnews.com chặn truy cập tự động."
+        },
+        {
+          "id": "scmp-24",
+          "outlet": "South China Morning Post",
+          "tier": 2,
+          "title": "Russian strikes kill at least 24 across Ukraine, damage German embassy",
+          "url": "https://www.scmp.com/news/world/russia-central-asia/article/3376630/russian-strikes-ukraine-leave-17-dead-germany-embassy-hit",
+          "published_at": "2026-12-02T17:51:41+00:00",
+          "accessed_at": "2026-12-03T10:30:00+07:00",
+          "language": "en",
+          "access_note": "SCMP chặn truy cập tự động (403); chỉ đọc được tiêu đề và mô tả trong RSS."
+        },
+        {
+          "id": "ap-14",
+          "outlet": "AP",
+          "tier": 1,
+          "title": "Russian attacks in Kyiv and Kharkiv kill 14 people, Ukrainian officials say - AP News",
+          "url": "https://news.google.com/rss/articles/CBMimAFBVV95cUxQMHZHdDVrM05jN3JUZ0pncVJma3JpV0xDS2dMSU5xQzNFLVY0U2tvUWtXeXVVYk5zNExTelpMdzgyQ1p0YnhOUXVWT1dFR1NKR3lQVWRMREl4cEJFandlem9oSUFfd19US2lWaFg3R3ZkWW1BX1dyV3NUS3oxc2NmYnpybEJwWE9KYklCVldsREtVcDQxNG9oUw?oc=5",
+          "published_at": "2026-12-03T01:28:00+00:00",
+          "accessed_at": "2026-12-03T10:30:00+07:00",
+          "language": "en",
+          "access_note": "Chỉ đọc được tiêu đề qua Google News RSS; reuters.com/apnews.com chặn truy cập tự động."
+        },
+        {
+          "id": "reuters-opera",
+          "outlet": "Reuters",
+          "tier": 1,
+          "title": "Russian drone attack kills orchestra member, Ukrainian opera suspends activity - Reuters",
+          "url": "https://news.google.com/rss/articles/CBMiuwFBVV95cUxPTFF3dGR5YnB6Wk0zbUdRRGFEU1lzWm12bzRpQzUyN3Rwb0NObElzSUtiX0t1cDZCVjc4eFpfVGRvdHBBOGF6Mmdsb0hfbVV3NGh6c2JtQVlvazl6Rk1nZE43cmxtSUN0OEZpb2hfc2plNjh0RmZQcGRiWTFHWjlMN1IycldJci12MmhpR2VOUWNYbWU0aFc4OEJ3R0U3ZEpjd29oc0pPaWpDbno2TlRHbks0alFVNUQ1dncw?oc=5",
+          "published_at": "2026-12-02T23:49:33+00:00",
+          "accessed_at": "2026-12-03T10:30:00+07:00",
+          "language": "en",
+          "access_note": "Chỉ đọc được tiêu đề qua Google News RSS; reuters.com/apnews.com chặn truy cập tự động."
+        },
+        {
+          "id": "meduza-belgorod",
+          "outlet": "Meduza",
+          "tier": 3,
+          "title": "Ukrainian strike blacks out Belgorod and nearby districts, governor says, and water may be next",
+          "url": "https://meduza.io/en/news/2026/12/02/ukrainian-strike-blacks-out-belgorod-and-nearby-districts-governor-says-and-water-may-be-next",
+          "published_at": "2026-12-02T20:50:46+03:00",
+          "accessed_at": "2026-12-03T10:30:00+07:00",
+          "language": "en"
+        },
+        {
+          "id": "tass-bryansk",
+          "outlet": "TASS",
+          "tier": 3,
+          "title": "Ukrainian drone kills four-year-old girl, wounds her mother in Bryansk Region",
+          "url": "https://tass.com/emergencies/2228509",
+          "published_at": "2026-12-02T20:26:42+03:00",
+          "accessed_at": "2026-12-03T10:30:00+07:00",
+          "language": "en"
+        },
+        {
+          "id": "tass-zap-girl",
+          "outlet": "TASS",
+          "tier": 3,
+          "title": "Ukrainian drone strike kills 11-year-old girl in Zaporozhye Region",
+          "url": "https://tass.com/emergencies/2228507",
+          "published_at": "2026-12-02T20:21:16+03:00",
+          "accessed_at": "2026-12-03T10:30:00+07:00",
+          "language": "en"
+        }
+      ],
+      "updated_at": "2026-12-03T11:15:00+07:00"
+    },
+    {
+      "id": "nato-ministers-spillover-risk",
+      "rank": 2,
+      "title": "Hội nghị Ngoại trưởng NATO: Mỹ cảnh báo chiến sự Ukraine có thể lan rộng, chưa đồng thuận về đề xuất bắn hạ tên lửa Nga",
+      "short_title": "NATO lo chiến sự Ukraine lan rộng",
+      "region": "Châu Âu / Bắc Mỹ",
+      "tracked_theme": "russia-ukraine",
+      "summary": "Tại cuộc họp Ngoại trưởng NATO ở Brussels ngày 2/12, Ngoại trưởng Mỹ Marco Rubio cảnh báo chiến sự Ukraine có nguy cơ lan sang các nước khác. Ba Lan đề xuất NATO bắn hạ tên lửa Nga ngay trên không phận Ukraine khi chúng hướng về lãnh thổ NATO. Tổng thư ký Mark Rutte cho biết khối chưa đạt đồng thuận về đề xuất này.",
+      "background": "BBC cho biết tuần trước ba tên lửa hành trình Nga rơi xuống lãnh thổ Ba Lan. Ngày 22/11, Ukraine dùng xuồng không người lái tấn công tàu Nga gần cảng Benghazi (Libya). Nga cáo buộc xuồng được phóng từ bờ biển Albania, Albania bác bỏ.",
+      "parties": [
+        {
+          "name": "Mỹ (Ngoại trưởng Rubio)",
+          "position": "Rubio cảnh báo chiến sự có thể lan sang nước khác. Ông tỏ ra cởi mở với đề xuất của Ba Lan, nói: \"Nếu bạn bắn tên lửa vào một nước, nước đó có quyền bắn hạ nó\", và cho rằng việc này cần phối hợp với Ukraine. Đây là phát biểu của Rubio, chưa phải quyết định chính sách của Mỹ hay NATO.",
+          "source_ids": [
+            "bbc-rubio",
+            "ki-rubio"
+          ]
+        },
+        {
+          "name": "Ba Lan, Lithuania, Phần Lan, Iceland",
+          "position": "Ba Lan đề xuất bắn hạ tên lửa Nga trên không phận Ukraine và coi đó là tự vệ. Lithuania ủng hộ. Phần Lan và Iceland sẵn sàng thảo luận.",
+          "source_ids": [
+            "bbc-rubio",
+            "ki-rubio"
+          ]
+        },
+        {
+          "name": "Đức (Ngoại trưởng Wadephul)",
+          "position": "Thận trọng: NATO bảo vệ từng tấc đất của đồng minh, \"không hơn, không kém\".",
+          "source_ids": [
+            "bbc-rubio"
+          ]
+        },
+        {
+          "name": "NATO (Tổng thư ký Rutte)",
+          "position": "Rutte nói các thành viên chưa có đồng thuận về đề xuất của Ba Lan (theo BBC, The Kyiv Independent). Ông kêu gọi tiếp tục hỗ trợ Ukraine, trong đó có phòng không (theo TASS).",
+          "source_ids": [
+            "bbc-rubio",
+            "ki-rubio",
+            "tass-rutte"
+          ]
+        },
+        {
+          "name": "Nga (Phát ngôn viên Bộ Ngoại giao Zakharova)",
+          "position": "Cho rằng phương Tây chỉ lo cho an ninh của chính mình khi nói về nguy cơ lan rộng. Đã triệu tập đại sứ Albania và Libya để phản đối vụ tấn công ở Benghazi.",
+          "source_ids": [
+            "tass-zakharova",
+            "tass-albania"
+          ]
+        },
+        {
+          "name": "Albania",
+          "position": "Bác bỏ cáo buộc lãnh thổ Albania bị dùng cho vụ tấn công, nói Nga không có bằng chứng kiểm chứng được.",
+          "source_ids": [
+            "ki-albania"
+          ]
+        }
+      ],
+      "facts": [
+        {
+          "text": "Ngày 2/12, Ngoại trưởng Mỹ Rubio cảnh báo chiến sự Ukraine có nguy cơ lan sang các nước khác. Ông phát biểu trước cuộc họp Ngoại trưởng NATO ở Brussels.",
+          "status": "confirmed",
+          "source_ids": [
+            "bbc-rubio",
+            "ki-rubio",
+            "ap-rubio"
+          ]
+        },
+        {
+          "text": "Theo Tổng thư ký Rutte, các thành viên NATO chưa đạt đồng thuận về đề xuất bắn hạ tên lửa Nga trên không phận Ukraine.",
+          "status": "claimed",
+          "source_ids": [
+            "bbc-rubio",
+            "ki-rubio"
+          ],
+          "attributed_to": "Tổng thư ký NATO Mark Rutte (theo BBC và The Kyiv Independent)"
+        },
+        {
+          "text": "Bộ Ngoại giao Nga cho biết đã triệu tập đại sứ Albania và Libya, cáo buộc Ukraine dùng lãnh thổ hai nước cho vụ tấn công tàu Nga ngày 22/11 gần Benghazi.",
+          "status": "claimed",
+          "source_ids": [
+            "tass-albania",
+            "ki-albania"
+          ],
+          "attributed_to": "Bộ Ngoại giao Nga"
+        },
+        {
+          "text": "Nga cho rằng xuồng không người lái được phóng từ bờ biển Albania và được binh sĩ Ukraine đóng ở miền tây Libya điều khiển, \"cùng với các đơn vị của các nước thành viên NATO\".",
+          "status": "claimed",
+          "attributed_to": "Bộ Ngoại giao Nga",
+          "source_ids": [
+            "ki-albania"
+          ]
+        }
+      ],
+      "significance": "Lần đầu Ngoại trưởng Mỹ công khai tỏ ra cởi mở với ý tưởng đồng minh bắn hạ tên lửa Nga trên trời Ukraine. Nếu được áp dụng, NATO sẽ tham gia trực tiếp hơn vào xung đột. Các vụ tấn công ở Địa Trung Hải cho thấy chiến sự đang lan khỏi Biển Đen.",
+      "watch_next": [
+        "NATO có ra quyết định chính thức về đề xuất của Ba Lan không",
+        "Biện pháp đáp trả của Nga nhắm vào Albania hoặc Libya",
+        "Tiến triển của đàm phán hòa bình do Mỹ làm trung gian"
+      ],
+      "hotness": {
+        "score": 90,
+        "distinct_outlets": 19,
+        "items_last_12h": 25,
+        "items_prev_24h": 18,
+        "impact": 4
+      },
+      "visual_keywords": [
+        "NATO headquarters Brussels",
+        "Marco Rubio",
+        "NATO foreign ministers meeting",
+        "Mark Rutte",
+        "Polish air force"
+      ],
+      "sources": [
+        {
+          "id": "bbc-rubio",
+          "outlet": "BBC News",
+          "tier": 2,
+          "title": "Rubio warns Ukraine war risks spreading into other countries",
+          "url": "https://www.bbc.co.uk/news/articles/cqe85n2mmkg3o",
+          "published_at": "2026-12-02T23:41:16+00:00",
+          "accessed_at": "2026-12-03T10:30:00+07:00",
+          "language": "en"
+        },
+        {
+          "id": "ki-rubio",
+          "outlet": "The Kyiv Independent",
+          "tier": 3,
+          "title": "'I don't see why that would be controversial' — Rubio signals openness to Poland's proposal to intercept Russian missiles over Ukraine",
+          "url": "https://kyivindependent.com/i-dont-see-why-that-would-be-controversial-rubio-signals-openness-to-intercepting-russian-missiles-over-ukraine/",
+          "published_at": "2026-12-03T02:29:06+00:00",
+          "accessed_at": "2026-12-03T10:30:00+07:00",
+          "language": "en"
+        },
+        {
+          "id": "ap-rubio",
+          "outlet": "AP",
+          "tier": 1,
+          "title": "Rubio warns against widening the Ukraine war as Poland seeks missile shootdowns at NATO - AP News",
+          "url": "https://news.google.com/rss/articles/CBMiqgFBVV95cUxPOFM0NExsd29HS0dpaGpjNFFGN242T3lIZDZnb3RJVy1zMEhfcExKMG9HNHlNRm4tUmhybUtXeW5LOERnZlVVOGp0UUZVUjcxRHlqMUNlTzMxaTZ5ZWVOTVFRTlAxTWxSSXk5LVg5ZnRuM1BZNWpKV2I5VHRXOHNleFAwOGNobkZfb01qR2tlanp2cHBUT2YtZUVHYzVRSU9wOVVYTlNrdU4xdw?oc=5",
+          "published_at": "2026-12-02T17:11:00+00:00",
+          "accessed_at": "2026-12-03T10:30:00+07:00",
+          "language": "en",
+          "access_note": "Chỉ đọc được tiêu đề qua Google News RSS; reuters.com/apnews.com chặn truy cập tự động."
+        },
+        {
+          "id": "tass-rutte",
+          "outlet": "TASS",
+          "tier": 3,
+          "title": "Rutte announces no practical decisions after meeting of NATO foreign ministers",
+          "url": "https://tass.com/world/2228567",
+          "published_at": "2026-12-02T23:17:01+03:00",
+          "accessed_at": "2026-12-03T10:30:00+07:00",
+          "language": "en"
+        },
+        {
+          "id": "tass-zakharova",
+          "outlet": "TASS",
+          "tier": 3,
+          "title": "West only looking out for itself warning Ukraine about conflict spreading — Russian MFA",
+          "url": "https://tass.com/politics/2228241",
+          "published_at": "2026-12-02T15:48:10+03:00",
+          "accessed_at": "2026-12-03T10:30:00+07:00",
+          "language": "en"
+        },
+        {
+          "id": "tass-albania",
+          "outlet": "TASS",
+          "tier": 3,
+          "title": "Russia lodges protest with Albania, Libya over Ukrainian attack on port of Benghazi",
+          "url": "https://tass.com/politics/2228369",
+          "published_at": "2026-12-02T17:45:45+03:00",
+          "accessed_at": "2026-12-03T10:30:00+07:00",
+          "language": "en"
+        },
+        {
+          "id": "ki-albania",
+          "outlet": "The Kyiv Independent",
+          "tier": 3,
+          "title": "Russia claims Ukraine attacked ships from Albanian ports, summons ambassadors",
+          "url": "https://kyivindependent.com/russia-claims-ukraine-attacked-ships-from-albanian-ports-summons-ambassadors/",
+          "published_at": "2026-12-03T00:55:13+00:00",
+          "accessed_at": "2026-12-03T10:30:00+07:00",
+          "language": "en"
+        }
+      ],
+      "updated_at": "2026-12-03T11:15:00+07:00"
+    },
+    {
+      "id": "iran-hormuz-energy-threats",
+      "rank": 3,
+      "title": "Iran đe dọa tấn công hạ tầng năng lượng vùng Vịnh; sự cố tàu chở dầu, khí tiếp diễn quanh eo biển Hormuz",
+      "short_title": "Căng thẳng eo biển Hormuz",
+      "region": "Trung Đông",
+      "tracked_theme": "middle-east",
+      "summary": "Ngày 2/12, Tổng tham mưu trưởng lực lượng vũ trang Iran tuyên bố sẽ tấn công hạ tầng năng lượng toàn khu vực, kể cả cảng xuất khẩu dầu, nếu cơ sở năng lượng của Iran bị đánh. Cùng ngày, Iran cho biết thêm một tàu chở dầu bốc cháy sau khi trúng thủy lôi ở eo Hormuz. Cơ quan hàng hải Anh UKMTO báo một tàu LNG bị vật thể không rõ bắn trúng.",
+      "background": "Theo các nguồn, Mỹ và Iran đang trong chiến sự từ năm 2026. Al Jazeera gọi đây là \"Iran war\". Mỹ đang phong tỏa hải quân các cảng của Iran. Eo biển Hormuz là tuyến vận chuyển dầu khí trọng yếu của thế giới.",
+      "parties": [
+        {
+          "name": "Iran (Tổng tham mưu trưởng Abdollahi; Chủ tịch Quốc hội Ghalibaf)",
+          "position": "Tổng tham mưu trưởng Abdollahi đe dọa đánh vào hạ tầng năng lượng khu vực nếu Iran bị tấn công. Chủ tịch Quốc hội Ghalibaf nói nếu dầu Iran bị chặn thì các nước vùng Vịnh cũng không xuất khẩu được, gọi lệnh phong tỏa của Mỹ là \"tội ác chiến tranh\", đồng thời nói Iran ưu tiên đối thoại và sẽ không tấn công phủ đầu.",
+          "source_ids": [
+            "vnp-iran",
+            "tt-ghalibaf",
+            "reuters-iran-threat"
+          ]
+        },
+        {
+          "name": "Mỹ",
+          "position": "Theo Tuổi Trẻ dẫn Reuters, Tổng thống Trump ngày 1/12 nói Washington không còn tìm kiếm thỏa thuận với Iran và muốn chấm dứt hẳn cuộc chiến. Bộ Tài chính Mỹ cho rằng các biện pháp cô lập kinh tế Iran đang có tác dụng (theo tiêu đề Reuters). Chưa thấy tuyên bố riêng của Nhà Trắng về lời đe dọa ngày 2/12 trong các nguồn đã kiểm.",
+          "source_ids": [
+            "tt-trump-eisenkot",
+            "reuters-treasury"
+          ]
+        },
+        {
+          "name": "Ả Rập Xê Út",
+          "position": "Cơ quan Phòng vệ Dân sự cho biết mảnh vỡ tên lửa hành trình Houthi bị đánh chặn rơi trúng một tòa văn phòng ở Riyadh, 4 người bị thương.",
+          "source_ids": [
+            "aj-iran-live"
+          ]
+        }
+      ],
+      "facts": [
+        {
+          "text": "Tổng tham mưu trưởng lực lượng vũ trang Iran tuyên bố sẽ tấn công hạ tầng năng lượng khu vực nếu cơ sở của Iran bị tấn công. Nhiều hãng tin (VietnamPlus, Reuters, Al Jazeera) cùng đưa tuyên bố này.",
+          "status": "claimed",
+          "source_ids": [
+            "vnp-iran",
+            "reuters-iran-threat",
+            "aj-iran-live"
+          ],
+          "attributed_to": "Tổng tham mưu trưởng lực lượng vũ trang Iran Abdollahi"
+        },
+        {
+          "text": "Iran cho biết một tàu chở dầu bốc cháy sau khi trúng thủy lôi ở eo Hormuz ngày 2/12.",
+          "status": "claimed",
+          "attributed_to": "Phía Iran (theo tiêu đề Reuters)",
+          "source_ids": [
+            "reuters-mine"
+          ]
+        },
+        {
+          "text": "UKMTO cho biết một tàu LNG bị vật thể không rõ bắn trúng khi đi ra khỏi eo Hormuz, không có thương vong.",
+          "status": "claimed",
+          "attributed_to": "UKMTO (theo TASS)",
+          "source_ids": [
+            "tass-ukmto"
+          ]
+        },
+        {
+          "text": "Mảnh vỡ tên lửa Houthi bị đánh chặn rơi trúng tòa văn phòng ở Riyadh, 4 người bị thương.",
+          "status": "claimed",
+          "attributed_to": "Phòng vệ Dân sự Ả Rập Xê Út (theo Al Jazeera)",
+          "source_ids": [
+            "aj-iran-live"
+          ]
+        }
+      ],
+      "significance": "Lời đe dọa nhắm thẳng vào hạ tầng dầu khí vùng Vịnh. Nếu thực hiện, nguồn cung năng lượng toàn cầu sẽ bị ảnh hưởng mạnh. Các sự cố tàu thuyền liên tiếp làm tăng rủi ro vận tải và giá năng lượng.",
+      "watch_next": [
+        "Có thêm sự cố tàu hoặc thủy lôi ở Hormuz không",
+        "Quyết định tiếp theo của Mỹ về Iran",
+        "Giá dầu và cước bảo hiểm vận tải biển"
+      ],
+      "hotness": {
+        "score": 89,
+        "distinct_outlets": 16,
+        "items_last_12h": 24,
+        "items_prev_24h": 18,
+        "impact": 5
+      },
+      "visual_keywords": [
+        "Strait of Hormuz",
+        "oil tanker",
+        "Persian Gulf map",
+        "Iran flag",
+        "LNG carrier"
+      ],
+      "sources": [
+        {
+          "id": "vnp-iran",
+          "outlet": "VietnamPlus (TTXVN)",
+          "tier": 2,
+          "title": "Iran cảnh báo sẽ đáp trả mạnh mẽ nếu hạ tầng năng lượng bị tấn công",
+          "url": "https://www.vietnamplus.vn/iran-canh-bao-se-dap-tra-manh-me-neu-ha-tang-nang-luong-bi-tan-cong-post1152025.vnp",
+          "published_at": "2026-12-03T05:52:30+07:00",
+          "accessed_at": "2026-12-03T10:30:00+07:00",
+          "language": "vi"
+        },
+        {
+          "id": "tt-ghalibaf",
+          "outlet": "Tuổi Trẻ",
+          "tier": 2,
+          "title": "Iran cảnh báo: Nếu dầu Iran bị chặn, cả vùng Vịnh cũng đừng mong xuất khẩu dầu",
+          "url": "https://tuoitre.vn/iran-canh-bao-neu-dau-iran-bi-chan-ca-vung-vinh-cung-dung-mong-xuat-khau-dau-100261202135942351.htm",
+          "published_at": "2026-12-02T14:42:00+07:00",
+          "accessed_at": "2026-12-03T10:30:00+07:00",
+          "language": "vi"
+        },
+        {
+          "id": "reuters-iran-threat",
+          "outlet": "Reuters",
+          "tier": 1,
+          "title": "Iran threatens to destroy regional energy infrastructure if its own facilities are attacked - Reuters",
+          "url": "https://news.google.com/rss/articles/CBMizgFBVV95cUxNeUswaU10bzFLcVFiUXB4MEtidi1ZOWs0Wk03c0xvYVIzd3V1U1NLMEVvQVpDcUlXYzAwUmkweDQzSy1JX24xLWpBUG00LVE5OWZMWE5HaG5NVzZVQ3pYRDZWYlRFTWV1eEtkQThldGNEWnktOTRxYUZ6WE1iWDJXakVMZWpxaGFsRGthNWxNWjh6aXRPN1lxNHVxSy15MERJZVR6czZmSjRkZHVucmZORWJBaEJuLXhMUlNETjJyV281ZXh2YURmRC1uY1V6QQ?oc=5",
+          "published_at": "2026-12-02T19:03:44+00:00",
+          "accessed_at": "2026-12-03T10:30:00+07:00",
+          "language": "en",
+          "access_note": "Chỉ đọc được tiêu đề qua Google News RSS; reuters.com/apnews.com chặn truy cập tự động."
+        },
+        {
+          "id": "reuters-mine",
+          "outlet": "Reuters",
+          "tier": 1,
+          "title": "Iran says tanker catches fire after hitting sea mine in Strait of Hormuz - Reuters",
+          "url": "https://news.google.com/rss/articles/CBMivAFBVV95cUxPNU1fcDNLdUhuZlc1eXV1V2g4T3k5UHBIUEQybndLWXo0UnZ0LXlxMm1TRzRIUzZTWG9qdHVEYmZEMDlLRnQ0SVFmUTlmNjNVSDM3aWttY2g2RnZJdGdWX1d3NUtsT0pJckRwUnNRdHp2VzNHSFFsb1pvd05LMHZMcUpLbHMwUG5pMVFhX1YxV2JyVzl4TjZtSWpYOE9zaHl1Qy1RREJlaTgzRENJZmtHdHlSYy1RZFhka09OYQ?oc=5",
+          "published_at": "2026-12-02T08:31:16+00:00",
+          "accessed_at": "2026-12-03T10:30:00+07:00",
+          "language": "en",
+          "access_note": "Chỉ đọc được tiêu đề qua Google News RSS; reuters.com/apnews.com chặn truy cập tự động."
+        },
+        {
+          "id": "reuters-treasury",
+          "outlet": "Reuters",
+          "tier": 1,
+          "title": "US Treasury says its moves to isolate Iran's economy are working - Reuters",
+          "url": "https://news.google.com/rss/articles/CBMiswFBVV95cUxQajZVcEQ2V01ma01JTWtOTXJua1RsVHRNWXdtZTRhRkZFZkhKLU82UjctWTJ4eElYeWNZYlNhOFpWd0VIWW5lR0t0THo4MTlpWWp6Nk1RY3k4MjhaeFpzeFppVEVxcFBIUzgyRllneFJQQmlzYTlNVjcwbjVPOFliTU9NeFdTQ2JqMEh3RF8xOTNlbkpVZWNjM2ZaMEg3ZEptMEk5bTl2dVVNTmIxZGRIRE5sUQ?oc=5",
+          "published_at": "2026-12-02T11:14:48+00:00",
+          "accessed_at": "2026-12-03T10:30:00+07:00",
+          "language": "en",
+          "access_note": "Chỉ đọc được tiêu đề qua Google News RSS; reuters.com/apnews.com chặn truy cập tự động."
+        },
+        {
+          "id": "aj-iran-live",
+          "outlet": "Al Jazeera",
+          "tier": 2,
+          "title": "Iran war live: Houthi missile debris hits Riyadh office tower; four injured",
+          "url": "https://www.aljazeera.com/news/liveblog/2026/12/3/iran-war-live-tehran-threatens-to-hit-regional-energy-hubs-if-attacked",
+          "published_at": "2026-12-03T00:00:00+00:00",
+          "accessed_at": "2026-12-03T10:30:00+07:00",
+          "language": "en"
+        },
+        {
+          "id": "tass-ukmto",
+          "outlet": "TASS",
+          "tier": 3,
+          "title": "LNG tanker comes under attack off Omani coast — UKMTO",
+          "url": "https://tass.com/economy/2228357",
+          "published_at": "2026-12-02T17:37:11+03:00",
+          "accessed_at": "2026-12-03T10:30:00+07:00",
+          "language": "en"
+        },
+        {
+          "id": "tt-trump-eisenkot",
+          "outlet": "Tuổi Trẻ",
+          "tier": 2,
+          "title": "Tin tức thế giới 2-12: Tổng thống Trump tuyên bố không cần thỏa thuận với Iran",
+          "url": "https://tuoitre.vn/tin-tuc-the-gioi-2-12-tong-thong-trump-tuyen-bo-khong-can-thoa-thuan-voi-iran-10026120205150521.htm",
+          "published_at": "2026-12-02T05:52:00+07:00",
+          "accessed_at": "2026-12-03T10:30:00+07:00",
+          "language": "vi"
+        }
+      ],
+      "updated_at": "2026-12-03T11:15:00+07:00"
+    },
+    {
+      "id": "israel-government-formation",
+      "rank": 4,
+      "title": "Israel: nỗ lực lập chính phủ thay ông Netanyahu của Gadi Eisenkot gặp trở ngại",
+      "short_title": "Israel: cuộc đua lập chính phủ",
+      "region": "Trung Đông",
+      "tracked_theme": "middle-east",
+      "summary": "Sau bầu cử ngày 27/10, lãnh đạo đảng Yashar Gadi Eisenkot công bố đã có thỏa thuận liên minh với các đảng đối tác và chuẩn bị lập chính phủ. Ngày 2/12, cựu Thủ tướng Naftali Bennett, người nắm 7 ghế then chốt, tuyên bố không ủng hộ một chính phủ thiểu số dựa vào liên minh các đảng Ả Rập Joint List. Lựa chọn của Eisenkot vì thế bị thu hẹp.",
+      "background": "Theo VnExpress, cả phe ông Eisenkot lẫn phe Thủ tướng Netanyahu đều chưa có đa số trong Quốc hội 120 ghế. Al Jazeera cho biết hạn chót lập chính phủ là Chủ nhật (6/12).",
+      "parties": [
+        {
+          "name": "Gadi Eisenkot (Yashar)",
+          "position": "Tự tin sẽ sớm lập chính phủ. Kêu gọi kiên nhẫn và tiếp tục đàm phán với các đối tác.",
+          "source_ids": [
+            "vne-eisenkot",
+            "aj-bennett"
+          ]
+        },
+        {
+          "name": "Naftali Bennett",
+          "position": "Không chấp nhận chính phủ đứng vững nhờ Joint List. Phản đối miễn nghĩa vụ quân sự cho sinh viên chủng viện Do Thái chính thống.",
+          "source_ids": [
+            "aj-bennett"
+          ]
+        },
+        {
+          "name": "United Torah Judaism (UTJ)",
+          "position": "Sẵn sàng ủng hộ Eisenkot nếu có luật miễn nghĩa vụ quân sự cho sinh viên chủng viện.",
+          "source_ids": [
+            "aj-bennett"
+          ]
+        },
+        {
+          "name": "Benjamin Netanyahu (Likud)",
+          "position": "Trong video tối 30/11, ông Netanyahu kêu gọi người ủng hộ biểu tình trước Quốc hội (Knesset) ngày 1/12, phản đối liên minh của Eisenkot. Ông kêu gọi lập một \"chính phủ đoàn kết Zionist\" (Zionist unity government) và nói phải \"chấm dứt sự điên rồ này\", sau khi đàm phán lập chính phủ đoàn kết giữa Likud và Eisenkot đổ vỡ.",
+          "source_ids": [
+            "aj-netanyahu"
+          ]
+        },
+        {
+          "name": "Mỹ (Tổng thống Trump)",
+          "position": "Ông Trump nói đã điện đàm với Eisenkot và hai bên \"cùng quan điểm\" rằng Iran không được có vũ khí hạt nhân. Ngày điện đàm chưa thống nhất: Tuổi Trẻ dẫn AP ghi 30/11, VnExpress ghi cùng ngày Eisenkot công bố liên minh (1/12). Ngoại trưởng Rubio nói Mỹ chờ kết quả, không bình luận trước.",
+          "source_ids": [
+            "tt-trump-eisenkot",
+            "vne-eisenkot"
+          ]
+        }
+      ],
+      "facts": [
+        {
+          "text": "Ông Eisenkot công bố ngày 1/12 đã đạt thỏa thuận liên minh với lãnh đạo các đảng đối tác, trong đó có Bennett và Lapid.",
+          "status": "confirmed",
+          "source_ids": [
+            "vne-eisenkot",
+            "wiki-dec1-aj",
+            "aj-bennett"
+          ]
+        },
+        {
+          "text": "Ngày 2/12, ông Bennett bác bỏ một chính phủ thiểu số được Joint List hậu thuẫn.",
+          "status": "confirmed",
+          "source_ids": [
+            "aj-bennett",
+            "reuters-narrows"
+          ]
+        },
+        {
+          "text": "Theo phân tích của Al Jazeera, nếu có thêm UTJ và Ra'am, phe ông Eisenkot có thể có 63 phiếu tín nhiệm. Đây là kịch bản, chưa xảy ra.",
+          "status": "claimed",
+          "attributed_to": "Phân tích của Al Jazeera",
+          "source_ids": [
+            "aj-bennett"
+          ]
+        }
+      ],
+      "significance": "Kết quả quyết định ông Netanyahu có rời ghế hay không. Điều này ảnh hưởng tới chính sách của Israel với Iran, Gaza và Liban, cũng như quan hệ Mỹ–Israel.",
+      "watch_next": [
+        "Eisenkot có đạt thỏa thuận với UTJ và Ra'am trước hạn chót Chủ nhật (6/12) không",
+        "Phản ứng và các động thái của phe Netanyahu",
+        "Khả năng Israel phải bầu cử lại"
+      ],
+      "hotness": {
+        "score": 72,
+        "distinct_outlets": 9,
+        "items_last_12h": 11,
+        "items_prev_24h": 3,
+        "impact": 4
+      },
+      "visual_keywords": [
+        "Knesset",
+        "Gadi Eisenkot",
+        "Benjamin Netanyahu",
+        "Naftali Bennett",
+        "Jerusalem"
+      ],
+      "sources": [
+        {
+          "id": "aj-bennett",
+          "outlet": "Al Jazeera",
+          "tier": 2,
+          "title": "Israel’s Bennett rejects an Eisenkot government backed by Arab-led parties",
+          "url": "https://www.aljazeera.com/news/2026/12/3/israels-bennett-rejects-an-eisenkot-government-backed-by-arab-led-parties",
+          "published_at": "2026-12-03T01:30:20+00:00",
+          "accessed_at": "2026-12-03T10:30:00+07:00",
+          "language": "en"
+        },
+        {
+          "id": "vne-eisenkot",
+          "outlet": "VnExpress",
+          "tier": 2,
+          "title": "Đối thủ của ông Netanyahu tự tin sắp trở thành Thủ tướng Israel",
+          "url": "https://vnexpress.net/doi-thu-cua-ong-netanyahu-tu-tin-sap-tro-thanh-thu-tuong-israel-5151224.html",
+          "published_at": "2026-12-02T07:12:42+07:00",
+          "accessed_at": "2026-12-03T10:30:00+07:00",
+          "language": "vi"
+        },
+        {
+          "id": "reuters-narrows",
+          "outlet": "Reuters",
+          "tier": 1,
+          "title": "Eisenkot's path to ousting Netanyahu narrows as coalition ally sets new demand - Reuters",
+          "url": "https://news.google.com/rss/articles/CBMiwwFBVV95cUxPWVhkT3MzV01jQ1JYbjgxY1lCVU5RMDBvak9vS2pLRXdPNVMwcjYwWGJSMUxVa2NGVXozOVh5MVZldzJ3SlRVc0RoYUJBc0ZlZmtSSmljNXo2Snk0dVpvc01yOHhYckV2cXZtc00wbmwwSTFNZWFjeG1RaDMzYkN3S2h4UVlLZS1yVE9MMEM4MzRGRm8ydENTMTRsOG1vZUM3N2gteTVQbzVGVnQ1MUlFT3R3MWxJNGFWSmJPRjJnQzAyYmM?oc=5",
+          "published_at": "2026-12-02T21:47:11+00:00",
+          "accessed_at": "2026-12-03T10:30:00+07:00",
+          "language": "en",
+          "access_note": "Chỉ đọc được tiêu đề qua Google News RSS; reuters.com/apnews.com chặn truy cập tự động."
+        },
+        {
+          "id": "tt-trump-eisenkot",
+          "outlet": "Tuổi Trẻ",
+          "tier": 2,
+          "title": "Tin tức thế giới 2-12: Tổng thống Trump tuyên bố không cần thỏa thuận với Iran",
+          "url": "https://tuoitre.vn/tin-tuc-the-gioi-2-12-tong-thong-trump-tuyen-bo-khong-can-thoa-thuan-voi-iran-10026120205150521.htm",
+          "published_at": "2026-12-02T05:52:00+07:00",
+          "accessed_at": "2026-12-03T10:30:00+07:00",
+          "language": "vi"
+        },
+        {
+          "id": "wiki-dec1-aj",
+          "outlet": "Al Jazeera",
+          "tier": 2,
+          "title": "Israel's Eisenkot reaches coalition deal with Naftali Bennett, Yair Lapid",
+          "url": "https://www.aljazeera.com/news/2026/12/1/israels-eisenkot-reaches-coalition-deal-with-naftali-bennett-yair-lapid",
+          "published_at": "2026-12-01T12:25:28+00:00",
+          "accessed_at": "2026-12-03T11:00:00+07:00",
+          "language": "en",
+          "access_note": "Link lấy từ Wikipedia Portal:Current events 1/12/2026; đã mở và đọc bài gốc."
+        },
+        {
+          "id": "aj-netanyahu",
+          "outlet": "Al Jazeera",
+          "tier": 2,
+          "title": "What's behind Netanyahu's call for protests against Eisenkot's coalition?",
+          "url": "https://www.aljazeera.com/news/2026/12/2/whats-behind-netanyahus-call-for-protests-against-eisenkots-coalition",
+          "published_at": "2026-12-02T15:26:09+00:00",
+          "accessed_at": "2026-12-03T11:00:00+07:00",
+          "language": "en"
+        }
+      ],
+      "updated_at": "2026-12-03T11:15:00+07:00"
+    },
+    {
+      "id": "kim-jong-un-china-state-visit",
+      "rank": 5,
+      "title": "Ông Kim Jong Un thăm cấp nhà nước Trung Quốc lần đầu; Bắc Kinh và Bình Nhưỡng cam kết tăng cường hợp tác",
+      "short_title": "Kim Jong Un thăm Trung Quốc",
+      "region": "Châu Á",
+      "tracked_theme": "us-china",
+      "summary": "Lãnh đạo Triều Tiên Kim Jong Un có chuyến thăm cấp nhà nước tới Trung Quốc từ ngày 1/12. Đây là chuyến thăm cấp nhà nước đầu tiên của một lãnh đạo Triều Tiên kể từ năm 1982. Ông Tập Cận Bình và ông Kim nhất trí mở rộng hợp tác chính trị, kinh tế. Theo KCNA, ông Kim còn thăm Thiên Tân.",
+      "background": "Trung Quốc là đối tác thương mại lớn nhất và chỗ dựa ngoại giao chính của Triều Tiên. Theo NPR, những năm gần đây Bình Nhưỡng ưu tiên quan hệ với Nga, cung cấp vũ khí và binh sĩ cho cuộc chiến ở Ukraine. Đây là lần thứ bảy ông Kim tới Trung Quốc.",
+      "parties": [
+        {
+          "name": "Trung Quốc (Chủ tịch Tập Cận Bình)",
+          "position": "Theo thông tin truyền thông nhà nước hai nước công bố (BBC, VnExpress tường thuật), ông Tập cam kết \"kiên định ủng hộ\" Triều Tiên dưới sự lãnh đạo của ông Kim, kêu gọi thúc đẩy hợp tác thực chất, hạ tầng xuyên biên giới và thương mại.",
+          "source_ids": [
+            "bbc-kim",
+            "vne-kim"
+          ]
+        },
+        {
+          "name": "Triều Tiên (Chủ tịch Kim Jong Un)",
+          "position": "Theo truyền thông nhà nước (KCNA, qua BBC và VnExpress), ông Kim coi phát triển quan hệ với Trung Quốc là \"lựa chọn chiến lược kiên định nhất\" và hướng tới quan hệ chiến lược bền vững.",
+          "source_ids": [
+            "bbc-kim",
+            "vne-kim"
+          ]
+        },
+        {
+          "name": "Mỹ (Ngoại trưởng Rubio)",
+          "position": "Theo SCMP, ông Rubio nói ông Trump \"không nóng lòng\" sắp xếp gặp ông Kim.",
+          "source_ids": [
+            "scmp-rubio-kim"
+          ]
+        }
+      ],
+      "facts": [
+        {
+          "text": "Đây là chuyến thăm cấp nhà nước đầu tiên tới Trung Quốc của một lãnh đạo Triều Tiên kể từ năm 1982.",
+          "status": "confirmed",
+          "source_ids": [
+            "bbc-kim",
+            "vne-kim"
+          ]
+        },
+        {
+          "text": "Ông Tập và ông Kim hội đàm ngày 1/12, nhất trí tăng cường hợp tác và giao lưu cấp cao.",
+          "status": "confirmed",
+          "source_ids": [
+            "bbc-kim",
+            "npr-kim",
+            "vne-kim"
+          ]
+        },
+        {
+          "text": "Theo KCNA, ông Kim thăm thành phố Thiên Tân của Trung Quốc; SCMP mô tả đây là điểm dừng cuối của chuyến thăm.",
+          "status": "claimed",
+          "source_ids": [
+            "scmp-tianjin",
+            "reuters-tianjin"
+          ],
+          "attributed_to": "Hãng thông tấn trung ương Triều Tiên KCNA (theo tiêu đề Reuters)"
+        }
+      ],
+      "significance": "Chuyến thăm củng cố vị thế của Bắc Kinh với Bình Nhưỡng trong lúc Triều Tiên xích lại gần Nga. Hai bên cũng có dịp phối hợp thông điệp gửi Washington.",
+      "watch_next": [
+        "Các thỏa thuận kinh tế, thương mại cụ thể được công bố",
+        "Phản ứng của Mỹ và Hàn Quốc",
+        "Mối quan hệ tam giác Nga–Triều–Trung"
+      ],
+      "hotness": {
+        "score": 58,
+        "distinct_outlets": 12,
+        "items_last_12h": 7,
+        "items_prev_24h": 14,
+        "impact": 4
+      },
+      "visual_keywords": [
+        "Kim Jong Un",
+        "Xi Jinping",
+        "Great Hall of the People",
+        "Tianjin",
+        "Pyongyang"
+      ],
+      "sources": [
+        {
+          "id": "bbc-kim",
+          "outlet": "BBC News",
+          "tier": 2,
+          "title": "North Korea and China pledged closer ties in Kim's first state visit",
+          "url": "https://www.bbc.co.uk/news/articles/c6j9myvpx1xvo",
+          "published_at": "2026-12-02T05:04:02+00:00",
+          "accessed_at": "2026-12-03T10:30:00+07:00",
+          "language": "en"
+        },
+        {
+          "id": "npr-kim",
+          "outlet": "NPR",
+          "tier": 2,
+          "title": "China and North Korea draw closer as Xi and Kim agree to deepen cooperation",
+          "url": "https://www.npr.org/2026/12/02/nx-s1-6061713/china-north-korea",
+          "published_at": "2026-12-02T05:22:26-05:00",
+          "accessed_at": "2026-12-03T10:30:00+07:00",
+          "language": "en"
+        },
+        {
+          "id": "vne-kim",
+          "outlet": "VnExpress",
+          "tier": 2,
+          "title": "Ông Tập hội đàm với ông Kim Jong-un, cam kết kiên định ủng hộ Triều Tiên",
+          "url": "https://vnexpress.net/ong-tap-hoi-dam-voi-ong-kim-jong-un-cam-ket-kien-dinh-ung-ho-trieu-tien-5151211.html",
+          "published_at": "2026-12-02T00:43:34+07:00",
+          "accessed_at": "2026-12-03T10:30:00+07:00",
+          "language": "vi"
+        },
+        {
+          "id": "scmp-tianjin",
+          "outlet": "South China Morning Post",
+          "tier": 2,
+          "title": "North Korean leader Kim tours Tianjin on final stop of China state visit",
+          "url": "https://www.scmp.com/news/china/diplomacy/article/3376628/north-koreas-kim-stops-tianjin-way-home-china-state-visit",
+          "published_at": "2026-12-02T17:32:17+00:00",
+          "accessed_at": "2026-12-03T10:30:00+07:00",
+          "language": "en",
+          "access_note": "SCMP chặn truy cập tự động (403); chỉ đọc được tiêu đề và mô tả trong RSS."
+        },
+        {
+          "id": "reuters-tianjin",
+          "outlet": "Reuters",
+          "tier": 1,
+          "title": "North Korean leader Kim visits Tianjin in China, KCNA reports - Reuters",
+          "url": "https://news.google.com/rss/articles/CBMiqAFBVV95cUxQZVpnYjFXelF4WHF1UkNMTTVsaEFwVnM4dExkZkVFVE14Tm1kWHZYYV9oczRLQ2hLX3N5a05NbU52OFl0OERLd25qWlJDcnRhcDZWVlFuOFZQbEROSmdkYUtMbEZBNHRDaWlVZi0xZU9HNUFjZHBGa1VOV3gyMjVZMlgtNGRlNzByT3haNUdlOXdNZGlHeDlscHdJZGQwUU8zaWREMGRDMkI?oc=5",
+          "published_at": "2026-12-02T22:55:35+00:00",
+          "accessed_at": "2026-12-03T10:30:00+07:00",
+          "language": "en",
+          "access_note": "Chỉ đọc được tiêu đề qua Google News RSS; reuters.com/apnews.com chặn truy cập tự động."
+        },
+        {
+          "id": "scmp-rubio-kim",
+          "outlet": "South China Morning Post",
+          "tier": 2,
+          "title": "Rubio claims Trump ‘not desperate’ to schedule meeting with Kim Jong-un",
+          "url": "https://www.scmp.com/news/us/diplomacy/article/3376634/rubio-claims-trump-not-desperate-schedule-meeting-kim-jong-un",
+          "published_at": "2026-12-02T21:51:58+00:00",
+          "accessed_at": "2026-12-03T10:30:00+07:00",
+          "language": "en",
+          "access_note": "SCMP chặn truy cập tự động (403); chỉ đọc được tiêu đề và mô tả trong RSS."
+        }
+      ],
+      "updated_at": "2026-12-03T11:15:00+07:00"
+    },
+    {
+      "id": "estonia-russia-border-closure",
+      "rank": 6,
+      "title": "Estonia đóng toàn bộ cửa khẩu đường bộ với Nga; Latvia và Lithuania siết an ninh biên giới",
+      "short_title": "Estonia đóng cửa biên giới với Nga",
+      "region": "Châu Âu",
+      "tracked_theme": "russia-ukraine",
+      "summary": "Từ ngày 1/12, Estonia đóng cả 5 cửa khẩu đường bộ với Nga trong ít nhất 6 tháng. Lý do được nêu là các vụ phá hoại nhằm vào doanh nghiệp quốc phòng mà Estonia quy cho tình báo Nga. Latvia không đóng biên giới nhưng siết kiểm soát. Lithuania điều quân tới biên giới giáp Kaliningrad.",
+      "background": "Các vụ phóng hỏa, phá hoại nhằm vào công ty quốc phòng ở Estonia đều liên quan tới các nhà cung cấp cho Ukraine. Cơ quan An ninh Nội địa Estonia (KAPO) quy trách nhiệm cho tình báo Nga.",
+      "parties": [
+        {
+          "name": "Estonia",
+          "position": "Cho rằng an ninh phải đặt trên các lo ngại nhân đạo. Sẽ mở lại cửa khẩu nếu Nga \"điều chỉnh hành vi\". Theo Meduza, Ngoại trưởng Tsahkna nói mục tiêu thực sự là gia tăng sức ép lên Nga.",
+          "source_ids": [
+            "vne-estonia",
+            "tt-estonia",
+            "meduza-latvia"
+          ]
+        },
+        {
+          "name": "Nga (Phát ngôn viên Bộ Ngoại giao Zakharova)",
+          "position": "Phát ngôn viên Zakharova nói Moskva sẽ xây dựng biện pháp đáp trả việc Estonia đóng biên giới và thông báo sau. Trong các nguồn đã kiểm, chưa thấy phía Nga trả lời trực tiếp cáo buộc của Estonia về các vụ phá hoại.",
+          "source_ids": [
+            "tass-estonia"
+          ]
+        },
+        {
+          "name": "Latvia",
+          "position": "Chưa đóng biên giới, nhưng tăng cường kiểm soát và có thể áp thêm biện pháp nếu tình hình xấu đi.",
+          "source_ids": [
+            "meduza-latvia",
+            "reuters-latvia"
+          ]
+        },
+        {
+          "name": "Lithuania",
+          "position": "Điều binh sĩ tới biên giới giáp vùng Kaliningrad của Nga, viện dẫn các hành động khiêu khích.",
+          "source_ids": [
+            "meduza-lithuania"
+          ]
+        }
+      ],
+      "facts": [
+        {
+          "text": "Estonia đóng cả 5 cửa khẩu đường bộ với Nga từ 1/12, trong ít nhất 6 tháng.",
+          "status": "confirmed",
+          "source_ids": [
+            "vne-estonia",
+            "tt-estonia"
+          ]
+        },
+        {
+          "text": "Estonia quy các vụ phá hoại nhằm vào doanh nghiệp quốc phòng cho tình báo Nga.",
+          "status": "claimed",
+          "attributed_to": "Cơ quan An ninh Nội địa Estonia (KAPO)",
+          "source_ids": [
+            "vne-estonia"
+          ]
+        },
+        {
+          "text": "Latvia quyết định chưa đóng biên giới với Nga nhưng siết kiểm soát.",
+          "status": "claimed",
+          "source_ids": [
+            "meduza-latvia",
+            "reuters-latvia"
+          ],
+          "attributed_to": "Chính phủ Latvia (theo Meduza và tiêu đề Reuters)"
+        },
+        {
+          "text": "Theo VnExpress, Estonia thừa nhận trong số nghi phạm không có công dân Nga và không ai đi từ Nga vào Estonia. Chưa kiểm được qua nguồn thứ hai.",
+          "status": "claimed",
+          "attributed_to": "Phía Estonia (theo VnExpress)",
+          "source_ids": [
+            "vne-estonia"
+          ]
+        }
+      ],
+      "significance": "Đây là bước leo thang đáng kể trong đối đầu \"chiến tranh lai\" giữa Nga và các nước Baltic thuộc NATO. Biện pháp đáp trả của Nga có thể làm căng thẳng ở sườn đông NATO tăng thêm.",
+      "watch_next": [
+        "Biện pháp đáp trả cụ thể của Nga",
+        "Latvia hoặc Phần Lan có làm theo Estonia không",
+        "Tác động nhân đạo với cư dân vùng biên Narva"
+      ],
+      "hotness": {
+        "score": 51,
+        "distinct_outlets": 8,
+        "items_last_12h": 5,
+        "items_prev_24h": 6,
+        "impact": 3
+      },
+      "visual_keywords": [
+        "Estonia Russia border",
+        "Narva",
+        "Narva border crossing",
+        "Baltic states map",
+        "Estonian Defence Forces"
+      ],
+      "sources": [
+        {
+          "id": "vne-estonia",
+          "outlet": "VnExpress",
+          "tier": 2,
+          "title": "Estonia đóng cửa biên giới với Nga",
+          "url": "https://vnexpress.net/estonia-dong-cua-bien-gioi-voi-nga-5151245.html",
+          "published_at": "2026-12-02T09:46:12+07:00",
+          "accessed_at": "2026-12-03T10:30:00+07:00",
+          "language": "vi"
+        },
+        {
+          "id": "meduza-latvia",
+          "outlet": "Meduza",
+          "tier": 3,
+          "title": "Latvia won’t follow Estonia in closing its Russian border — for now",
+          "url": "https://meduza.io/en/news/2026/12/02/latvia-won-t-follow-estonia-in-closing-its-russian-border-for-now",
+          "published_at": "2026-12-02T22:15:03+03:00",
+          "accessed_at": "2026-12-03T10:30:00+07:00",
+          "language": "en"
+        },
+        {
+          "id": "reuters-latvia",
+          "outlet": "Reuters",
+          "tier": 1,
+          "title": "Latvia tightens Russia border crossing security, but will not shut frontier - Reuters",
+          "url": "https://news.google.com/rss/articles/CBMimgFBVV95cUxOYmstLTRDT1NqaExyZy1iY2dyTmptVV9ZQ2RrdXVjRXlMQ2s2S2hjRnF0LU5HbnZUTEFfcTZMdk1uaDV6bUJvZldycDNkZjlqaTJIUmtFb25qNWc4ZEdGU2tHdUNuZ1BDejhnMWI2TUZZYXZuZHhiZk54UjhRc0xGNDVXU2NxNENUS05TX1RmYk91SEFtdEhQY21B?oc=5",
+          "published_at": "2026-12-02T12:35:19+00:00",
+          "accessed_at": "2026-12-03T10:30:00+07:00",
+          "language": "en",
+          "access_note": "Chỉ đọc được tiêu đề qua Google News RSS; reuters.com/apnews.com chặn truy cập tự động."
+        },
+        {
+          "id": "meduza-lithuania",
+          "outlet": "Meduza",
+          "tier": 3,
+          "title": "Lithuania sends troops to its border with Russia’s Kaliningrad exclave, citing Russian provocations and threats",
+          "url": "https://meduza.io/en/news/2026/12/02/lithuania-sends-troops-to-its-border-with-russia-s-kaliningrad-exclave-citing-russian-provocations-and-threats",
+          "published_at": "2026-12-02T10:20:29+03:00",
+          "accessed_at": "2026-12-03T10:30:00+07:00",
+          "language": "en"
+        },
+        {
+          "id": "tass-estonia",
+          "outlet": "TASS",
+          "tier": 3,
+          "title": "Russia to develop response to Estonia’s border closure — diplomat",
+          "url": "https://tass.com/politics/2228239",
+          "published_at": "2026-12-02T15:42:41+03:00",
+          "accessed_at": "2026-12-03T10:30:00+07:00",
+          "language": "en"
+        },
+        {
+          "id": "tt-estonia",
+          "outlet": "Tuổi Trẻ",
+          "tier": 2,
+          "title": "Estonia kêu gọi các nước châu Âu đóng cửa biên giới với Nga",
+          "url": "https://tuoitre.vn/estonia-keu-goi-cac-nuoc-chau-au-dong-cua-bien-gioi-voi-nga-100261202183056016.htm",
+          "published_at": "2026-12-02T18:44:00+07:00",
+          "accessed_at": "2026-12-03T11:00:00+07:00",
+          "language": "vi"
+        }
+      ],
+      "updated_at": "2026-12-03T11:15:00+07:00"
+    }
+  ],
+  "disclaimer": "Bản tin do team Research tóm tắt bằng lời của mình từ các nguồn dẫn kèm, không chép nguyên văn. Tuyên bố của các bên được ghi rõ là tuyên bố. Số liệu thương vong do các bên công bố, chưa được kiểm chứng độc lập."
+}

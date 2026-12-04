@@ -5,9 +5,17 @@
   "type": "module",
   "description": "Mẫu bản tin chính trị hằng ngày 9:16: thu tin RSS, hình Wikimedia Commons (kiểm giấy phép), TTS, Remotion. Chạy độc lập, không đụng app 3456.",
   "scripts": {
-    "build:video": "node src/build.mjs",
+    "build:video": "node src/sample/build.mjs",
     "build:pack": "node src/pack/build.mjs",
     "export:pack": "node src/pack/export.mjs",
-    "test": "node --test test/*.test.mjs"
+    "test": "node --test test/*.test.mjs",
+    "lint": "npx --yes eslint@9 -c eslint.config.mjs src test"
+  },
+  "dependencies": {
+    "@remotion/bundler": "4.0.484",
+    "@remotion/renderer": "4.0.484",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "remotion": "4.0.484"
   }
 }

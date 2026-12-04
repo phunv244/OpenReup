@@ -13,7 +13,7 @@ import { assignVisuals, dropCopied, topicItems } from "./template.mjs";
 import { findBannedTerm } from "../adapter/research-brief.mjs";
 import { briefCorpus, ngramSet, scanCopied, quotesOf, validateScript } from "./validate.mjs";
 
-export const PROMPT_VERSION = "v1";
+export const PROMPT_VERSION = "v2"; // v2: dặn nêu câu disputed; tùy chọn lowerThird
 /** Id model của agy đã gồm mức suy luận (…-low|medium|high|xhigh); `--effort` đi kèm sẽ bị agy từ chối. */
 export const DEFAULT_MODEL = "gemini-4-neon-low";
 /** Mỗi tin một lần gọi (Boss chốt); tin hỏng/quá giờ chỉ riêng tin đó dùng template. */
@@ -56,6 +56,7 @@ export function buildPrompt(topic, visuals, { format = "long", lowerThird = true
     facts: topic.facts.map((f) => ({ text: f.text, status: f.status, figures: f.figures, attributed_to: f.attributed_to, source_ids: f.source_ids })),
     watch_next: topic.watchNext, sources: topic.sources.map((s) => ({ id: s.id, outlet: s.outlet })),
   };
+  const hasDisputed = topic.facts.some((f) => f.status === "disputed");
   const sections = format === "long" ? "title, body, background, parties, analysis, watch_next" : "title, body";
   return [
     "Bạn là biên tập viên bản tin video chính trị thế giới bằng tiếng Việt. Viết lời đọc cho MỘT tin dưới đây, chỉ dựa trên dữ liệu đã cho, không thêm sự kiện mới.",
@@ -63,6 +64,7 @@ export function buildPrompt(topic, visuals, { format = "long", lowerThird = true
     `- Giọng trung lập, tự diễn đạt lại bằng lời của bạn; tuyệt đối không có chuỗi 8 từ liên tiếp trùng với tiêu đề/mô tả nguồn. Số liệu gây tranh cãi phải nêu rõ ai nói và thời điểm.`,
     `- Mỗi phần \`section\` theo đúng thứ tự: ${sections}. Chỉ dùng các phần này (không viết intro/outro).`,
     format === "long" ? `- Phần parties: mỗi bên trong \`parties\` có ít nhất một câu${lowerThird ? ", mỗi câu đặt `overlay_type`=\"lower_third\" và `party`=tên bên đó" : ", mỗi câu đặt `overlay_type`=\"none\" và `party`=tên bên đó"} (giữ tên như dữ liệu). Nêu cả hai phía khi có xung đột.` : "- Bản short: 1 câu title và 1–2 câu body.",
+    hasDisputed ? "- Tin này có fact status=\"disputed\": BẮT BUỘC có ít nhất một câu body nêu rõ chỗ còn tranh cãi/chưa kiểm chứng độc lập (ai nói con số nào, các nguồn khác nhau ra sao); không viết như thể số liệu đã chắc chắn." : "",
     `- Tổng khoảng ${lo}–${hi} từ. Mỗi phần tử là MỘT câu nói, tối đa 18 từ, kết thúc bằng dấu câu.`,
     "- Với body/background/parties/analysis: `source_ids` là các id nguồn (lấy từ `sources`) làm cơ sở cho câu đó; không được để trống.",
     "- Mỗi câu chọn đúng 1 hình bằng `visual_ref` (id từ danh sách hình), chọn hình có `depicts` khớp nội dung câu đang nói; các câu liền nhau về cùng một ý thì dùng chung hình (một cảnh dài 5–8 giây ≈ 2–3 câu). Mỗi hình dùng cho tối đa 2 cảnh. Không chọn hình xoay vòng vô nghĩa.",

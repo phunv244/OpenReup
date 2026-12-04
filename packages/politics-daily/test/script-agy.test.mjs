@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { loadApprovedBrief } from "../src/adapter/research-brief.mjs";
-import { DEFAULT_MODEL, buildPrompt, extractJson, runAgy, writeTopic } from "../src/script/agy.mjs";
+import { DEFAULT_MODEL, agyCacheKey, buildPrompt, extractJson, runAgy, writeTopic } from "../src/script/agy.mjs";
 import { buildScript } from "../src/script/build.mjs";
 import { toScriptVisual } from "../src/script/format.mjs";
 
@@ -233,4 +233,17 @@ test("M2/M4: bản cache hết hạn theo cacheTtlDays bị gọi lại agy; cò
     assert.equal(await calls(), n0 + 1);
     assert.equal((await writeTopic(T, { ...base, cacheTtlDays: 7 })).call.cached, true, "bản mới ghi lại có hạn");
   } finally { await f.done(); }
+});
+
+test("buildPrompt: tin có fact disputed dặn phải nêu câu tranh cãi; tắt lowerThird thì không đòi lower_third; khóa cache đổi theo cờ và phiên bản prompt", () => {
+  const visuals = pool.map(toScriptVisual);
+  const withDisp = { ...T, facts: [...T.facts, { text: "Số liệu khác nhau.", status: "disputed", source_ids: [T.sources[0].id] }] };
+  const noDisp = { ...T, facts: T.facts.filter((f) => f.status !== "disputed") };
+  assert.match(buildPrompt(withDisp, visuals), /BẮT BUỘC có ít nhất một câu body nêu rõ chỗ còn tranh cãi/);
+  assert.doesNotMatch(buildPrompt(noDisp, visuals), /status=\"disputed\"/);
+  assert.match(buildPrompt(T, visuals), /overlay_type`="lower_third"/);
+  const off = buildPrompt(T, visuals, { lowerThird: false });
+  assert.doesNotMatch(off, /lower_third/);
+  const k = { date: "2026-12-03", briefSha: "x", topicId: T.id, model: "m", format: "long", visuals };
+  assert.notEqual(agyCacheKey(k), agyCacheKey({ ...k, lowerThird: false }));
 });

@@ -6,6 +6,7 @@ import { setupApp } from "./helpers.mjs";
 
 const { cleanup } = await setupApp();
 const { errorText } = await import("../routes/functions.mjs");
+const { redactError } = await import("../lib/redact-error.mjs");
 const { VIDEO_FUNCTIONS } = await import("../modules/video/functions.mjs");
 
 const home = os.homedir();
@@ -29,6 +30,33 @@ test("errorText safe: traceback dạng dòng thô và dạng JSON của @@ERROR 
 
 test("errorText không safe giữ nguyên hành vi cũ (traceback đầy đủ cho hàm khác)", () => {
   assert.match(errorText(1, logsRaw), /Traceback \(most recent call last\)/);
+});
+
+const errLine = (o) => `[14:21:04] @@ERROR ${JSON.stringify(o)}`;
+const parseErr = (t) => JSON.parse(t.split("\n").find((l) => l.includes("@@ERROR ")).split("@@ERROR ")[1]);
+
+test("m-1: traceback thô đứng trước dòng @@ERROR → dòng @@ERROR vẫn còn và parse được", () => {
+  const logs = ["[14:21:03] chạy", ...trace.split("\n"), errLine({ code: "E_RUN", message: `lỗi ${home}/x`, details: [] })];
+  const t = errorText(1, logs, undefined, { safe: true });
+  const e = parseErr(t);
+  assert.equal(e.code, "E_RUN");
+  assert.equal(e.message, "lỗi ~/x");
+  assert.doesNotMatch(t, /Traceback \(most recent|File "/);
+});
+
+test("m-1: traceback nằm trong details → @@ERROR vẫn là JSON hợp lệ, không lộ home", () => {
+  const logs = [errLine({ code: "E_FILE", message: "m", details: [{ path: `${home}/a.jpg`, reason: trace }, { n: 1 }] })];
+  const t = errorText(1, logs, undefined, { safe: true });
+  const e = parseErr(t);
+  assert.equal(e.details[0].path, "~/a.jpg");
+  assert.match(e.details[0].reason, /^\[traceback đã lược\]/);
+  assert.deepEqual(e.details[1], { n: 1 });
+  assert.ok(!t.includes(home));
+});
+
+test("m-2: chỉ thay home khi là đoạn đường dẫn trọn vẹn (/home/phuong không bị đổi)", () => {
+  assert.equal(redactError("/home/phuong/x và /home/phu/x và /home/phu", "/home/phu"), "/home/phuong/x và ~/x và ~");
+  assert.equal(redactError(`mở "/home/phu": lỗi, /home/phu-x`, "/home/phu"), `mở "~": lỗi, /home/phu-x`);
 });
 
 test.after(cleanup);

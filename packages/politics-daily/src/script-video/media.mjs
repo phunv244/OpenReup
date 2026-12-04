@@ -5,7 +5,8 @@
  *  - map → renderMapSvg(map.spec) → PNG → map.file, credit Natural Earth.
  * Không ghi đè doc gốc.
  */
-import { copyFile, mkdir, stat, writeFile } from "node:fs/promises";
+import { constants as fsc } from "node:fs";
+import { access, copyFile, mkdir, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { prepareBroll } from "../media/broll.mjs";
 import { CREDIT_TEXT, MAP_STYLE, loadGeo, loadGeoVnm, rasterizeSvg, renderMapSvg } from "../media/map.mjs";
@@ -20,7 +21,11 @@ export async function checkLocalFiles(doc) {
   const missing = [];
   for (const s of doc.scenes) {
     if ((s?.type !== "image" && s?.type !== "video") || typeof s.image !== "string" || isUrl(s.image)) continue;
-    try { if (!(await stat(path.resolve(s.image))).isFile()) throw Object.assign(new Error("không phải tệp"), { code: "ENOTFILE" }); }
+    try {
+      const p = path.resolve(s.image);
+      if (!(await stat(p)).isFile()) throw Object.assign(new Error("không phải tệp"), { code: "ENOTFILE" });
+      await access(p, fsc.R_OK); // chmod 000: stat qua nhưng ffmpeg đọc không được → nổ muộn sau TTS
+    }
     catch (e) { missing.push({ scene_id: s.id, visual_ref: s.meta?.visual_ref ?? s.id, path: s.image, reason: e.code === "ENOENT" ? "không tồn tại" : e.code === "ENOTFILE" ? "không phải tệp" : `không đọc được (${e.code ?? "lỗi"})` }); }
   }
   if (missing.length) throw new ScriptVideoError("E_FILE", `tệp cục bộ không dùng được: ${missing.slice(0, 5).map((m) => `${m.scene_id} ${m.path} (${m.reason})`).join("; ")}`, missing);

@@ -131,3 +131,22 @@ test("F6: thương thuyền và từ ghép hàng hải/quân sự không bị t�
   }
   assert.ok(checked > 500);
 });
+
+// ---------- PR #13 (Review, 4ad59e6) ----------
+test("PR13 M-1: image cục bộ chmod 000 → E_FILE (EACCES) trước media/TTS; cùng tệp đọc được thì qua", { skip: (process.getuid?.() === 0 || process.platform === "win32") && "root/Windows đọc được tệp chmod 000" }, async () => {
+  const dir = await tmp(), out = await tmp(), calls = [], file = path.join(dir, "kin.jpg");
+  await writeFile(file, "x");
+  await chmod(file, 0o000);
+  const spy = (n) => async () => { calls.push(n); throw new Error("không được gọi"); };
+  const doc = { schema: "openreup.scenes/1", aspect: "16:9", kind: "history", scenes: [{ id: "s1", type: "image", narration: "Xin chào các bạn.", image: file, credit: { author: "A", license: "Public domain", source_page: "https://commons.wikimedia.org/wiki/File:X.jpg" } }] };
+  try {
+    await assert.rejects(
+      scriptToVideo({ doc, job_id: "m1" }, { outRoot: out, allowedDirs: [dir], deps: { config: {}, resolve: spy("resolve"), narrate: spy("narrate"), render: spy("render") } }),
+      (e) => e.code === "E_FILE" && e.details[0].scene_id === "s1" && /EACCES/.test(e.details[0].reason) && /kin\.jpg/.test(e.details[0].path),
+    );
+    assert.deepEqual(calls, []);
+    assert.deepEqual(await readdir(out), [], "chưa tạo thư mục việc");
+  } finally { await chmod(file, 0o644); }
+  await assert.rejects(scriptToVideo({ doc, job_id: "m1ok" }, { outRoot: out, allowedDirs: [dir], deps: { config: {}, resolve: async () => ({}), narrate: async () => { throw new Error("tới TTS"); } } }), /tới TTS/);
+});
+

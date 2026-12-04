@@ -60,20 +60,34 @@ export class RenderError extends Error {
 
 /** RSS (MB) lớn nhất của cây tiến trình hiện tại, lấy mẫu mỗi `ms`. Gọi `stop()` để nhận đỉnh. */
 export function sampleTreeRss(ms = 500) {
-  let peak = 0, stopped = false;
+  const m = sampleTreeMem(ms);
+  return { async stop() { return (await m.stop()).rssMB; } };
+}
+
+/** Như sampleTreeRss nhưng đo thêm swap (VmSwap) của cả cây tiến trình; stop() trả { rssMB, swapMB } (đỉnh từng chỉ số). */
+export function sampleTreeMem(ms = 500) {
+  let peak = 0, peakSwap = 0, stopped = false;
+  const swapOf = async (pids) => {
+    let kb = 0;
+    for (const pid of pids) {
+      try { kb += Number(/VmSwap:\s+(\d+)/.exec(await readFile(`/proc/${pid}/status`, "utf8"))?.[1] ?? 0); } catch { /* tiến trình đã thoát */ }
+    }
+    return kb / 1024;
+  };
   const rssOf = async () => {
     try {
       const { stdout } = await run("ps", ["-e", "-o", "pid=,ppid=,rss="]);
       const rows = stdout.trim().split("\n").map((l) => l.trim().split(/\s+/).map(Number));
       const kids = new Map(); for (const [pid, ppid, rss] of rows) { if (!kids.has(ppid)) kids.set(ppid, []); kids.get(ppid).push({ pid, rss }); }
       const self = rows.find((r) => r[0] === process.pid)?.[2] ?? 0;
-      let total = self; const stack = [process.pid];
-      while (stack.length) for (const k of kids.get(stack.pop()) ?? []) { total += k.rss; stack.push(k.pid); }
-      return total / 1024;
-    } catch { return 0; }
+      let total = self; const stack = [process.pid], pids = [process.pid];
+      while (stack.length) for (const k of kids.get(stack.pop()) ?? []) { total += k.rss; stack.push(k.pid); pids.push(k.pid); }
+      return { rss: total / 1024, swap: await swapOf(pids) };
+    } catch { return { rss: 0, swap: 0 }; }
   };
-  const loop = (async () => { while (!stopped) { peak = Math.max(peak, await rssOf()); await new Promise((r) => setTimeout(r, ms)); } })();
-  return { async stop() { stopped = true; await loop; peak = Math.max(peak, await rssOf()); return Math.round(peak); } };
+  const take = async () => { const m = await rssOf(); peak = Math.max(peak, m.rss); peakSwap = Math.max(peakSwap, m.swap); };
+  const loop = (async () => { while (!stopped) { await take(); await new Promise((r) => setTimeout(r, ms)); } })();
+  return { async stop() { stopped = true; await loop; await take(); return { rssMB: Math.round(peak), swapMB: Math.round(peakSwap) }; } };
 }
 
 const hash8 = (s) => createHash("sha1").update(s).digest("hex").slice(0, 10);
@@ -117,21 +131,22 @@ async function stagePublic(plan, publicDir, warnings = []) {
 /**
  * @param {object} doc  openreup.scenes/1
  * @param {object} ctx  như planOverlays
+ * `validateOpts` (vd. { pacing }) chuyển cho validateScenes; `planner(doc, ctx)` thay planOverlays (mặc định giữ nguyên hành vi tin tức).
  * @param {{ audio: string, outRoot: string, jobId: string, range?: [number, number], concurrency?: number, bitrate?: string, scale?: number }} o
  *   `range` = [từ, đến) theo chỉ số cảnh; `scale` (mặc định 1) chỉ để thử nhanh.
  */
-export async function renderScenesVideo(doc, ctx, { audio, outRoot, jobId, range, concurrency = DEFAULT_CONCURRENCY, bitrate = VIDEO_BITRATE, scale = 1, allowedDirs = [], keepWork = false }) {
+export async function renderScenesVideo(doc, ctx, { audio, outRoot, jobId, range, concurrency = DEFAULT_CONCURRENCY, bitrate = VIDEO_BITRATE, scale = 1, allowedDirs = [], keepWork = false, validateOpts = {}, planner = planOverlays }) {
   if (typeof jobId !== "string" || !/^[A-Za-z0-9_-]+$/.test(jobId)) throw new RenderError("E_ARG", `jobId không hợp lệ "${jobId}" (chỉ A-Z a-z 0-9 _ -)`);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(doc?.date))) throw new RenderError("E_ARG", `date phải YYYY-MM-DD, nhận "${doc?.date}"`);
   if (!KINDS.includes(doc?.kind)) throw new RenderError("E_ARG", `kind phải thuộc ${KINDS.join("|")}, nhận "${doc?.kind}"`);
   if (!outRoot || !audio) throw new RenderError("E_ARG", "thiếu outRoot hoặc audio");
   const outDir = path.join(path.resolve(outRoot), doc.kind, `${doc.date}-${jobId}`);
   if (!path.resolve(outDir).startsWith(path.resolve(outRoot) + path.sep)) throw new RenderError("E_ARG", "outDir nằm ngoài outRoot");
-  const vr = validateScenes(doc, { actualDurations: true, allowedDirs });
+  const vr = validateScenes(doc, { actualDurations: true, allowedDirs, ...validateOpts });
   if (vr.errors.length) throw new RenderError("E_DOC", `tài liệu cảnh lỗi: ${vr.errors.slice(0, 5).map((e) => `${e.scene_id ?? "-"} ${e.code} ${e.message}`).join("; ")}`, vr.errors);
   if (range && !(Number.isInteger(range[0]) && Number.isInteger(range[1]) && range[0] >= 0 && range[1] > range[0])) throw new RenderError("E_RANGE", `range không hợp lệ: ${JSON.stringify(range)}`);
   const t0 = performance.now(), timings = {}, mark = (k, t) => { timings[k] = +((performance.now() - t) / 1000).toFixed(1); };
-  const full = planOverlays(doc, ctx);
+  const full = planner(doc, ctx);
   const [a, b] = range ?? [0, full.scenes.length];
   const scenes = full.scenes.slice(a, b);
   const ids = new Set(scenes.map((s) => s.id));
@@ -156,7 +171,7 @@ export async function renderScenesVideo(doc, ctx, { audio, outRoot, jobId, range
   await writeFile(path.join(outDir, "plan.json"), JSON.stringify(plan));
   mark("stage", t);
 
-  const rss = sampleTreeRss();
+  const rss = sampleTreeMem();
   const silent = path.join(work, "video-silent.mp4"), finalMp4 = path.join(outDir, "video.mp4");
   try {
     t = performance.now();
@@ -176,13 +191,13 @@ export async function renderScenesVideo(doc, ctx, { audio, outRoot, jobId, range
     await run("ffmpeg", ["-y", "-v", "error", "-i", silent, "-ss", startSec.toFixed(6), "-t", durSec.toFixed(6), "-i", audio, "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-shortest", finalMp4], { maxBuffer: 1 << 26 });
     mark("mux", t);
   } finally {
-    var peakRssMB = await rss.stop();
+    var peakMem = await rss.stop();
     if (!keepWork) await rm(work, { recursive: true, force: true });
   }
   const { stdout } = await run("ffprobe", ["-v", "error", "-show_entries", "format=duration,bit_rate:stream=codec_name,width,height", "-of", "json", finalMp4]);
   const probe = JSON.parse(stdout);
   timings.total = +((performance.now() - t0) / 1000).toFixed(1);
-  const report = { jobId, outDir, mp4: finalMp4, range: [a, b], scenes: scenes.length, frames: plan.totalFrames, seconds: durSec, probe, bitrate_requested: bitrate, concurrency, staged, warnings, timings, peakTreeRssMB: peakRssMB, plan_errors: 0, browser: browserInfo.source };
+  const report = { jobId, outDir, mp4: finalMp4, range: [a, b], scenes: scenes.length, frames: plan.totalFrames, seconds: durSec, probe, bitrate_requested: bitrate, concurrency, staged, warnings, timings, peakTreeRssMB: peakMem.rssMB, peakTreeSwapMB: peakMem.swapMB, plan_errors: 0, browser: browserInfo.source };
   await writeFile(path.join(outDir, "build-report.json"), JSON.stringify(report, null, 2));
   return report;
 }

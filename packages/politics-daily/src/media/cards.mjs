@@ -280,3 +280,51 @@ export function outroCard({ sources, credit }) {
   if (credit) { const l = combinedLine(credit); parts.push(l.svg); boxes.push(...l.boxes); errors.push(...l.errors); }
   return { svg: wrap(parts.flat(), "dim"), seconds: SECONDS.outro, boxes, errors };
 }
+
+// ───────────────────────── lớp phủ chung (script_to_video) ─────────────────────────
+
+/** Chú thích góc trên-trái: một dòng cỡ 48/700 vàng, rộng tối đa 1180 px; không cắt "…" (quá dài → E_CAPTION_LONG). */
+function captionChip(captionText, dy = 0) {
+  const s = String(captionText).trim(), tw = textWidth(s, 48, 700), w = 28 + tw + 28, y = MARGIN_Y + dy, errors = [];
+  if (w > 1180) errors.push(err("E_CAPTION_LONG", "caption", `chú thích rộng ${Math.round(w)} px, quá 1180 px; rút gọn`));
+  const p = panel(MARGIN_X, y, w, 74, { r: [16, 16, 16, 16] });
+  return { svg: [p.svg, text(MARGIN_X + 28, mid(y, 74, 48), 48, 700, COLOR.accent, s)], boxes: [p.box], errors };
+}
+
+/** Dòng credit + nhãn (không có giờ cập nhật): một dòng ở y 952; quá dài thì hai dòng (đỉnh 882), không giảm cỡ. */
+function creditLine({ creditText, label }) {
+  const errors = [], cw = textWidth(creditText, 48, 400), pw = textWidth(label, 48, 800) + 40, maxW = W - 2 * MARGIN_X, x = MARGIN_X;
+  const pill = (px, py) => [rectSvg(px, py, pw, 48, COLOR.accent, 24), text(px + pw / 2, mid(py, 48, 48), 48, 800, COLOR.onAccent, label, { anchor: "middle" })];
+  const one = 18 + cw + 16 + pw + 8;
+  if (one <= maxW) {
+    const y = 952, p = panel(x, y, one, 64);
+    return { svg: [p.svg, text(x + 18, mid(y, 64, 48), 48, 400, COLOR.white, creditText), ...pill(x + 18 + cw + 16, y + 8)], boxes: [p.box], errors, lift: 0 };
+  }
+  if (18 + cw + 18 > maxW) errors.push(err("E_CREDIT_LONG", "credit", `credit "${creditText}" rộng ${Math.round(18 + cw + 18)} px, quá ${maxW} px kể cả khi xuống 2 dòng; rút gọn`));
+  const y = 882, w = Math.max(18 + cw + 18, 18 + pw + 18), p = panel(x, y, w, 134);
+  return { svg: [p.svg, text(x + 18, mid(y, 67, 48), 48, 400, COLOR.white, creditText), ...pill(x + 18, y + 67 + 9)], boxes: [p.box], errors, lift: 70 };
+}
+
+/**
+ * Lớp phủ cho cảnh dựng từ kịch bản: chú thích (tuỳ chọn) + phụ đề (tuỳ chọn) + dòng credit/nhãn.
+ * `inset` = cảnh bản đồ: credit/nhãn đã nướng trong PNG nên chỉ còn phụ đề (lift −156) và chú thích dời xuống dưới thanh trên.
+ */
+export function genericLayer({ subtitle: sub, creditText, label, caption, inset }) {
+  const parts = [], boxes = [], errors = [];
+  let lift = 0;
+  if (!inset) { const c = creditLine({ creditText, label }); parts.push(c.svg); boxes.push(...c.boxes); errors.push(...c.errors); lift = c.lift; } else lift = -156;
+  if (caption) { const c = captionChip(caption, inset ? MAP_INSET.top : 0); parts.push(c.svg); boxes.push(...c.boxes); errors.push(...c.errors); }
+  if (sub) { const s = subtitle(sub, lift); parts.push(s.svg); boxes.push(...s.boxes); errors.push(...s.errors); }
+  return result(parts, boxes, errors);
+}
+
+/** Thẻ chữ giữa khung nền tối (cảnh `card` của kịch bản): tiêu đề ≤ 3 dòng 72 px, phụ đề tuỳ chọn. */
+export function textCardLayer({ title, subtitle: sub }) {
+  const errors = [], boxes = [], size = 72, lines = wrapLines(String(title ?? ""), size, 800, 1500);
+  if (!String(title ?? "").trim()) errors.push(err("E_FIELD", "title", "thiếu title: không được rỗng"));
+  if (lines.lines.length > 3 || lines.overflow) errors.push(err("E_TITLE_LONG", "title", `tiêu đề không vừa 3 dòng ở ${size} px; rút gọn`));
+  const lh = 84, top = H / 2 - ((lines.lines.length - 1) * lh) / 2;
+  const parts = lines.lines.map((l, i) => text(W / 2, top + i * lh + size * 0.357, size, 800, COLOR.white, l, { anchor: "middle" }));
+  if (sub) { const s = subtitle(sub, 0); parts.push(s.svg); boxes.push(...s.boxes); errors.push(...s.errors); }
+  return { svg: wrap(parts.flat(), "dim"), boxes, clearRatio: 0, errors, warnings: [] };
+}

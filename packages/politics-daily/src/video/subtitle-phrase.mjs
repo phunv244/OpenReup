@@ -14,6 +14,10 @@ const COMPOUNDS = [
   "thời bình", "thời chiến", "hạm đội", "căn cứ", "eo biển", "hải cảng", "thủ đô", "thủ tướng", "tổng thống", "nhà nước", "cộng hòa", "vương quốc",
   "đại sứ", "thỏa thuận", "đàm phán", "bản đồ", "tư liệu", "thế giới", "thế kỷ", "chủ quyền", "độc lập", "xâm lược", "xung đột", "vũ khí", "tên lửa",
   "viện dẫn", "thiệt mạng", "thiệt hại", "nổ ra", "lan ra", "đổ bộ", "liên quân", "tiếp tế", "chiến dịch", "thất bại", "tâm điểm", "chỗ hẹp", "bán đảo", "tư lệnh", "phòng tuyến", "kháng cự", "dự tính", "ký kết", "phê chuẩn", "góp phần", "thông qua", "áp dụng", "hiệu lực", "quyền lực", "lực lượng", "binh sĩ", "tàu ngầm", "tàu sân bay", "năm tuổi",
+  // Chức danh / không phận (PR #13 m-5: đuôi "trưởng"/"phận" vào COMPOUND_TAILS làm "Ngoại | trưởng", "không | phận" bị tách ở khung hẹp):
+  "ngoại trưởng", "bộ trưởng", "thứ trưởng", "không phận",
+  // Hàng hải / quân sự (rà theo kịch bản Bosphorus và tin eo biển, 04/12):
+  "thương thuyền", "thương cảng", "thương nhân", "chiến thuyền", "hàng hải", "hải phận", "hải trình", "hải đội", "hải đăng", "hải lưu", "tuần dương", "khu trục", "tuần tra", "phong tỏa", "phong toả", "thủy lôi", "thuỷ lôi", "thủy thủ", "thuyền trưởng", "tàu buôn", "tàu hàng", "đội tàu", "cảng biển", "vận tải", "lục quân", "bộ binh", "chiến thuật", "chiến lược", "chiến sự", "chiến đấu", "trung lập", "quá cảnh", "đường thủy", "đường thuỷ",
 ];
 /** Các cặp âm tiết liền nhau thuộc cùng một từ ghép. */
 const PAIRS = new Set(COMPOUNDS.flatMap((c) => { const p = c.split(" "); return p.slice(1).map((x, k) => `${p[k]} ${x}`); }));
@@ -78,7 +82,8 @@ export function chunkSubtitlePhrases(text, maxW = SUBTITLE_MAX_W) {
   const n = words.length, width = (i, j) => subtitleWidth(words.slice(i, j).join(" "));
   if (width(0, n) <= maxW) return [words.join(" ")];
   for (const relax of [false, true]) {
-    const cost = (i) => { const c = gapCost(words, i); return relax && c === Infinity ? 20 : c; };
+    // Chế độ nới (không còn cách ngắt hợp lệ): tách giữa hai âm tiết của một từ ghép tệ hơn hẳn ngắt trước tên riêng/số.
+    const cost = (i) => { const c = gapCost(words, i); return relax && c === Infinity ? (PAIRS.has(`${bare(words[i])} ${bare(words[i + 1])}`) ? 40 : 20) : c; };
     let found = null, minParts = 0;
     // Số mảnh tối thiểu hợp lệ, rồi thử thêm 1 mảnh (phạt 2): chấp nhận thêm khung để tránh ngắt sai cụm nghĩa.
     for (let parts = 2; parts <= n && (!found || parts <= minParts + 1); parts++) {

@@ -318,13 +318,18 @@ export function genericLayer({ subtitle: sub, creditText, label, caption, inset 
   return result(parts, boxes, errors);
 }
 
-/** Thẻ chữ giữa khung nền tối (cảnh `card` của kịch bản): tiêu đề ≤ 3 dòng 72 px, phụ đề tuỳ chọn. */
-export function textCardLayer({ title, subtitle: sub }) {
+/** Thẻ chữ giữa khung nền tối (cảnh `card` của kịch bản): tiêu đề ≤ 3 dòng 72 px, phụ đề tuỳ chọn, nhãn loại tư liệu (vd "ĐỒ HỌA MINH HỌA") tuỳ chọn ở góc dưới trái như dòng ghi công. Không truyền label thì giữ nguyên như D9. */
+export function textCardLayer({ title, subtitle: sub, label }) {
   const errors = [], boxes = [], size = 72, lines = wrapLines(String(title ?? ""), size, 800, 1500);
   if (!String(title ?? "").trim()) errors.push(err("E_FIELD", "title", "thiếu title: không được rỗng"));
   if (lines.lines.length > 3 || lines.overflow) errors.push(err("E_TITLE_LONG", "title", `tiêu đề không vừa 3 dòng ở ${size} px; rút gọn`));
   const lh = 84, top = H / 2 - ((lines.lines.length - 1) * lh) / 2;
   const parts = lines.lines.map((l, i) => text(W / 2, top + i * lh + size * 0.357, size, 800, COLOR.white, l, { anchor: "middle" }));
+  if (label) {
+    const pw = textWidth(label, 48, 800) + 40, y = 952, x = MARGIN_X, p = panel(x, y, 18 + pw + 8, 64);
+    parts.push([p.svg, rectSvg(x + 18, y + 8, pw, 48, COLOR.accent, 24), text(x + 18 + pw / 2, mid(y + 8, 48, 48), 48, 800, COLOR.onAccent, label, { anchor: "middle" })]);
+    boxes.push(p.box);
+  }
   if (sub) { const s = subtitle(sub, 0); parts.push(s.svg); boxes.push(...s.boxes); errors.push(...s.errors); }
   return { svg: wrap(parts.flat(), "dim"), boxes, clearRatio: 0, errors, warnings: [] };
 }

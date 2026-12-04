@@ -4,9 +4,11 @@ import os from "node:os";
 import { test } from "node:test";
 import { setupApp } from "./helpers.mjs";
 
-const { cleanup } = await setupApp();
-const { errorText } = await import("../routes/functions.mjs");
+const { app, cleanup } = await setupApp();
+const { callLogText, errorText } = await import("../routes/functions.mjs");
 const { redactError } = await import("../lib/redact-error.mjs");
+const { spawnTask, taskEvents } = await import("../lib/tasks.mjs");
+const { TASK_FUNCTIONS } = await import("../modules/tasks/functions.mjs");
 const { VIDEO_FUNCTIONS } = await import("../modules/video/functions.mjs");
 
 const home = os.homedir();
@@ -57,6 +59,24 @@ test("m-1: traceback nằm trong details → @@ERROR vẫn là JSON hợp lệ, 
 test("m-2: chỉ thay home khi là đoạn đường dẫn trọn vẹn (/home/phuong không bị đổi)", () => {
   assert.equal(redactError("/home/phuong/x và /home/phu/x và /home/phu", "/home/phu"), "/home/phuong/x và ~/x và ~");
   assert.equal(redactError(`mở "/home/phu": lỗi, /home/phu-x`, "/home/phu"), `mở "~": lỗi, /home/phu-x`);
+});
+
+test("m-3: GET /api/task, get_task và file log của lần gọi đều lược traceback + home", async () => {
+  const script = `console.log(${JSON.stringify(`mở ${home}/video.mp4`)});` + trace.split("\n").map((l) => `console.log(${JSON.stringify(l)})`).join(";");
+  const r = spawnTask("test_redact", process.execPath, ["-e", script]);
+  assert.ok(r.ok && !r.queued, JSON.stringify(r));
+  await new Promise((resolve) => taskEvents.on("end", function f(ev) { if (ev.task_id === r.task_id) { taskEvents.off("end", f); resolve(); } }));
+  const viaRoute = (await app.inject({ method: "GET", url: "/api/task" })).json();
+  const viaFn = await TASK_FUNCTIONS.find((f) => f.name === "get_task").run({ log_lines: 50 });
+  for (const logs of [viaRoute.logs, viaFn.logs]) {
+    const t = logs.join("\n");
+    assert.match(t, /mở ~\/video\.mp4/);
+    assert.doesNotMatch(t, /Traceback \(most recent|File "|\.local\/lib\/python/);
+    assert.ok(!t.includes(home), "lộ home");
+  }
+  assert.ok(!callLogText(logsRaw, true).includes(home) && !/Traceback \(most/.test(callLogText(logsRaw, true)), "file log safeError");
+  assert.match(callLogText(logsRaw, false), /Traceback \(most recent call last\)/, "hàm không safe giữ log đầy đủ");
+  assert.ok(!redactError(`Error: x\n    at ${home}/server/a.mjs:1:1`).includes(home), "e.stack");
 });
 
 test.after(cleanup);

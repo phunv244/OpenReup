@@ -12,16 +12,19 @@ export class ScriptVideoError extends Error {
 }
 /** Mã lỗi có trong CODE_MODE.md. */
 export const DOCUMENTED_CODES = Object.freeze(new Set(["E_ARG", "E_DOC", "E_SOURCE_BLOCKED", "E_CREDIT_MISSING", "E_MEDIA", "E_FILE", "E_PLAN", "E_MAP", "E_RANGE", "E_RUN", "E_MAP_TITLE_LONG", "E_MAP_TITLE_GAP", "E_GEO_SHA", "E_GEO_VNM", "E_GEO_PATH"]));
-/** Thông điệp lỗi gửi ra ngoài: bỏ traceback Python, thay thư mục home bằng "~", giới hạn 1500 ký tự. */
+/** Thông điệp lỗi gửi ra ngoài: bỏ traceback Python, thay thư mục home bằng "~" (chỉ khi là đoạn đường dẫn trọn vẹn), giới hạn 1500 ký tự. */
 export function scrubMessage(msg) {
   const home = os.homedir();
   const clean = String(msg).replace(/Traceback \(most recent call last\):[\s\S]*/, "");
-  return (home.length > 1 ? clean.replaceAll(home, "~") : clean).trim().slice(0, 1500);
+  const re = home.length > 1 ? new RegExp(`${home.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?=[/\\s"'\`:,;)\\]}]|$)`, "g") : null;
+  return (re ? clean.replace(re, "~") : clean).trim().slice(0, 1500);
 }
+/** Áp scrubMessage cho mọi chuỗi trong `details` (đệ quy), để traceback/home không lọt qua đường details. */
+const scrubDeep = (v) => (typeof v === "string" ? scrubMessage(v) : Array.isArray(v) ? v.map(scrubDeep) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, scrubDeep(x)])) : v);
 /** Tải trọng `@@ERROR` của CLI: mã không có tài liệu (ENOENT, EACCES, ERR_*…) được gói thành E_RUN; mã gốc nằm ở details[0].original_code. */
 export function errorPayload(e) {
   const known = DOCUMENTED_CODES.has(e?.code), details = Array.isArray(e?.details) ? e.details : [];
-  return { code: known ? e.code : "E_RUN", message: scrubMessage(e?.message ?? String(e)), details: (known ? details : [{ original_code: e?.code ?? null, original_name: e?.name ?? null }, ...details]).slice(0, 10) };
+  return { code: known ? e.code : "E_RUN", message: scrubMessage(e?.message ?? String(e)), details: scrubDeep((known ? details : [{ original_code: e?.code ?? null, original_name: e?.name ?? null }, ...details]).slice(0, 10)) };
 }
 export const DEFAULTS = Object.freeze({ voice: "vi-VN-NamMinhNeural", rate: "+0%", pacing: Object.freeze({ minSec: 3, maxSec: 20 }), concurrency: 1, kind: "history" });
 const KINDS_OK = ["history", "video"];

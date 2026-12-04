@@ -1,6 +1,7 @@
 /** Hàm /api/functions của module tasks: tác vụ nền đang chạy và nhật ký các lần gọi hàm. */
 import { num, str } from "../../core/schema.mjs";
 import { MAX_WAIT_SEC, getCall, listCalls, waitCall } from "../../lib/function-calls.mjs";
+import { redactLines } from "../../lib/redact-error.mjs";
 import { taskSnapshot } from "../../lib/tasks.mjs";
 
 export const TASK_FUNCTIONS = [
@@ -11,7 +12,7 @@ export const TASK_FUNCTIONS = [
     parameters: { log_lines: num("Số dòng nhật ký cuối cần lấy.", { default: 30 }) },
     run: async (a) => {
       const t = taskSnapshot();
-      return { ...t, logs: t.logs.slice(-Math.max(0, Number(a.log_lines ?? 30))) };
+      return { ...t, logs: redactLines(t.logs.slice(-Math.max(0, Number(a.log_lines ?? 30)))) };
     },
   },
   { name: "stop_task", description: "Dừng tác vụ nền đang chạy (tiến độ lồng tiếng đã lưu, chạy lại sẽ nối tiếp).", route: ["POST", "/api/task/stop"], parameters: {} },

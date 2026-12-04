@@ -150,3 +150,13 @@ test("PR13 M-1: image cục bộ chmod 000 → E_FILE (EACCES) trước media/TT
   await assert.rejects(scriptToVideo({ doc, job_id: "m1ok" }, { outRoot: out, allowedDirs: [dir], deps: { config: {}, resolve: async () => ({}), narrate: async () => { throw new Error("tới TTS"); } } }), /tới TTS/);
 });
 
+test("PR13 m-1/m-3: errorPayload lược traceback và home cả trong details; home chỉ đổi khi là đoạn đường dẫn trọn vẹn", () => {
+  const home = os.homedir(), tb = homeTrace();
+  const p = errorPayload(Object.assign(new Error(`m ${home}/a ${home}x/b`), { code: "E_FILE", details: [{ path: `${home}/z.jpg`, reason: tb }, ["lồng", `${home}/q`]] }));
+  assert.equal(p.message, `m ~/a ${home}x/b`);
+  assert.equal(p.details[0].path, "~/z.jpg");
+  assert.doesNotMatch(JSON.stringify(p), /Traceback|File "/);
+  assert.ok(!JSON.stringify(p.details).includes(home));
+  assert.deepEqual(p.details[1], ["lồng", "~/q"]);
+});
+

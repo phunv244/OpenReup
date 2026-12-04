@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { mkdtemp, readFile, readdir, stat, utimes, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, stat, utimes, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
@@ -102,11 +102,58 @@ test("renderScenesVideo: validateOpts.pacing và planner được dùng; mặc �
   assert.deepEqual(calls, [{ k: 1 }]);
 });
 
-test("sampleTreeMem: trả { rssMB, swapMB } số không âm", async () => {
+const hasPs = await run("ps", ["-e", "-o", "pid="]).then(() => true, () => false) && await readFile("/proc/self/status", "utf8").then(() => true, () => false);
+
+test("sampleTreeMem (thật): rssMB, swapMB, rssSwapMB, swapDeltaMB hợp lệ", { skip: !hasPs && "máy không có ps hoặc /proc" }, async () => {
   const m = sampleTreeMem(50);
   await new Promise((r) => setTimeout(r, 120));
-  const { rssMB, swapMB } = await m.stop();
-  assert.ok(rssMB > 10); assert.ok(swapMB >= 0);
+  const r = await m.stop();
+  assert.ok(r.samples > 0 && r.warning === null);
+  assert.ok(r.rssMB > 10); assert.ok(r.swapMB >= 0 && r.swapDeltaMB >= 0);
+  assert.ok(r.rssSwapMB >= r.rssMB && r.rssSwapMB >= r.swapMB);
+  assert.deepEqual(await m.stop(), r, "stop() gọi lại phải trả cùng kết quả");
+});
+
+test("sampleTreeMem: đỉnh của TỔNG RSS+swap từng mẫu (không phải tổng hai đỉnh, không phải riêng swap)", async () => {
+  // mẫu 1: RSS 1000 MB, swap 0; mẫu 2: RSS 100 MB, swap 500 MB, swap hệ thống tăng 300 MB. Đỉnh RSS 1000, đỉnh swap 500, đỉnh tổng 1000 (tổng hai đỉnh sẽ là 1500).
+  const frames = [{ rss: 1000, swap: 0, sys: 100 }, { rss: 100, swap: 500, sys: 400 }];
+  let i = 0;
+  const cur = () => frames[Math.min(Math.floor(i / 1), frames.length - 1)];
+  const ps = async () => { const f = cur(); i++; return `1 0 1\n10 1 ${Math.round((f.rss / 2) * 1024)}\n11 10 ${Math.round((f.rss / 2) * 1024)}\n`; };
+  const read = async (file) => {
+    const f = frames[Math.min(i - 1, frames.length - 1)];
+    if (file === "/proc/meminfo") return `SwapTotal: ${4096 * 1024} kB\nSwapFree: ${(4096 - f.sys) * 1024} kB\n`;
+    if (file === "/proc/10/status") return `VmSwap: ${(f.swap / 2) * 1024} kB\n`;
+    if (file === "/proc/11/status") return `VmSwap: ${(f.swap / 2) * 1024} kB\n`;
+    throw new Error("tiến trình đã thoát"); // /proc/1 không thuộc cây
+  };
+  const m = sampleTreeMem(1, { ps, read, pid: 10 });
+  while (i < 2) await new Promise((r) => setTimeout(r, 5));
+  const r = await m.stop();
+  assert.deepEqual([r.rssMB, r.swapMB, r.rssSwapMB, r.swapDeltaMB], [1000, 500, 1000, 300]);
+  assert.notEqual(r.rssSwapMB, r.swapMB, "peak_tree_rss_swap_mb không được là đỉnh swap riêng");
+  assert.notEqual(r.rssSwapMB, r.rssMB + r.swapMB, "không được cộng hai đỉnh");
+});
+
+test("sampleTreeMem: thiếu ps → samples 0 và có warning (không âm thầm trả 0)", async () => {
+  const m = sampleTreeMem(1, { ps: async () => { throw Object.assign(new Error("spawn ps ENOENT"), { code: "ENOENT" }); } });
+  await new Promise((r) => setTimeout(r, 10));
+  const r = await m.stop();
+  assert.equal(r.samples, 0);
+  assert.match(r.warning, /không đo được RAM.*ENOENT/);
+});
+
+test("scriptToVideo: mem lấy rssSwapMB làm peak_tree_rss_swap_mb + swap_used_delta_mb; đo hỏng → cảnh báo mem_unmeasured", async () => {
+  const mk = (stats) => async () => stats;
+  for (const [stats, warn] of [[{ rssMB: 100, swapMB: 900, rssSwapMB: 1000, swapDeltaMB: 50, samples: 3, warning: null }, false], [{ rssMB: 0, swapMB: 0, rssSwapMB: 0, swapDeltaMB: 0, samples: 0, warning: "không đo được RAM (x)" }, true]]) {
+    const out = await tmp(), outDir = path.join(out, "history", "2026-12-04-mem");
+    await mkdir(outDir, { recursive: true });
+    const narrate = async (doc) => ({ doc, masterFile: "/x.wav" });
+    const render = async (doc, c, o) => { assert.ok(o.memSampler, "phải truyền sampler duy nhất cho render"); return { mp4: path.join(outDir, "video.mp4"), outDir, seconds: 3, probe: { streams: [{ codec_name: "h264", width: 1920, height: 1080 }] }, timings: {}, warnings: [] }; };
+    const r = await scriptToVideo({ doc: { ...okDoc(), date: "2026-12-04" }, job_id: "mem" }, { outRoot: path.join(out, "o"), deps: { config: {}, narrate, render, sampleMem: () => ({ stop: mk(stats) }) } });
+    assert.deepEqual(r.mem, { peak_tree_rss_mb: stats.rssMB, peak_tree_rss_swap_mb: stats.rssSwapMB, swap_used_delta_mb: stats.swapDeltaMB });
+    assert.equal(r.warnings.some((w) => w.code === "mem_unmeasured"), warn);
+  }
 });
 
 const hasFfmpeg = await run("ffmpeg", ["-hide_banner", "-encoders"]).then((r) => /libvpx-vp9/.test(r.stdout) && /libx264/.test(r.stdout), () => false);

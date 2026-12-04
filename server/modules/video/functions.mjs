@@ -6,7 +6,7 @@ export const VIDEO_FUNCTIONS = [
     name: "script_to_video",
     description:
       "Dựng video 16:9 1920x1080 (H.264 + AAC) từ kịch bản cảnh openreup.scenes/1 (kind history|video): lời đọc edge-tts theo câu, ảnh/clip Wikimedia (kiểm nguồn + giấy phép), bản đồ Natural Earth từ map.spec, phụ đề theo câu, dòng ghi công luôn hiện trên cảnh ảnh/clip. " +
-      "Chạy nền trong hàng đợi chung; xong thì kết quả có mp4, out_dir, duration_sec, timings, mem (đỉnh RSS+swap của cây tiến trình), credits. Ra tại downloads/<kind>/<ngày>-<job_id>/ (không ghi đè). 9:16 chưa hỗ trợ.",
+      "Chạy nền trong hàng đợi chung; xong thì kết quả có mp4, out_dir, duration_sec, timings, mem (peak_tree_rss_mb = đỉnh RSS; peak_tree_rss_swap_mb = đỉnh của tổng RSS+swap từng mẫu; swap_used_delta_mb = swap hệ thống tăng thêm), credits. Ra tại downloads/<kind>/<ngày>-<job_id>/ (không ghi đè). 9:16 chưa hỗ trợ.",
     route: ["POST", "/api/video/script"],
     task: true,
     result: (_a, ev) => {

@@ -64,30 +64,50 @@ export function sampleTreeRss(ms = 500) {
   return { async stop() { return (await m.stop()).rssMB; } };
 }
 
-/** Như sampleTreeRss nhưng đo thêm swap (VmSwap) của cả cây tiến trình; stop() trả { rssMB, swapMB } (đỉnh từng chỉ số). */
-export function sampleTreeMem(ms = 500) {
-  let peak = 0, peakSwap = 0, stopped = false;
-  const swapOf = async (pids) => {
-    let kb = 0;
-    for (const pid of pids) {
-      try { kb += Number(/VmSwap:\s+(\d+)/.exec(await readFile(`/proc/${pid}/status`, "utf8"))?.[1] ?? 0); } catch { /* tiến trình đã thoát */ }
-    }
-    return kb / 1024;
+/**
+ * Đo RAM của cả cây tiến trình hiện tại, lấy mẫu mỗi `ms`. Mỗi mẫu cộng VmRSS + VmSwap của từng tiến trình rồi mới lấy đỉnh (đỉnh của tổng, không phải tổng hai đỉnh).
+ * stop() (gọi lại được) trả { rssMB (đỉnh RSS), swapMB (đỉnh swap của cây), rssSwapMB (đỉnh của RSS+swap), swapDeltaMB (swap hệ thống dùng thêm so với lúc bắt đầu, đỉnh), samples, warning }.
+ * `deps` (ps, read, pid) chỉ để test. Đo hỏng (thiếu `ps` hoặc /proc) thì samples = 0 và `warning` có nội dung: bên gọi phải báo, không được coi 0 MB là số thật.
+ */
+export function sampleTreeMem(ms = 500, { ps = async () => (await run("ps", ["-e", "-o", "pid=,ppid=,rss="])).stdout, read = (f) => readFile(f, "utf8"), pid: rootPid = process.pid } = {}) {
+  const peak = { rss: 0, swap: 0, sum: 0, delta: 0 };
+  let stopped = false, samples = 0, failure = null, swap0 = null, final = null;
+  const sysSwapMB = async () => {
+    const m = await read("/proc/meminfo");
+    return (Number(/SwapTotal:\s+(\d+)/.exec(m)?.[1]) - Number(/SwapFree:\s+(\d+)/.exec(m)?.[1])) / 1024;
   };
-  const rssOf = async () => {
+  const swapKb = async (pid) => {
+    try { return Number(/VmSwap:\s+(\d+)/.exec(await read(`/proc/${pid}/status`))?.[1] ?? 0); } catch { return 0; } // tiến trình đã thoát giữa hai lần đọc
+  };
+  const sample = async () => {
+    const stdout = await ps();
+    const rows = stdout.trim().split("\n").map((l) => l.trim().split(/\s+/).map(Number));
+    const kids = new Map(); for (const [pid, ppid] of rows) { if (!kids.has(ppid)) kids.set(ppid, []); kids.get(ppid).push(pid); }
+    const rssOf = new Map(rows.map((r) => [r[0], r[2]]));
+    if (!rssOf.has(rootPid)) throw new Error("ps không liệt kê tiến trình hiện tại");
+    const pids = [rootPid], stack = [rootPid];
+    while (stack.length) for (const k of kids.get(stack.pop()) ?? []) { stack.push(k); pids.push(k); }
+    let rssKb = 0, swapTotalKb = 0;
+    for (const pid of pids) { rssKb += rssOf.get(pid) ?? 0; swapTotalKb += await swapKb(pid); }
+    const sys = await sysSwapMB(); // ném lỗi nếu không có /proc/meminfo
+    swap0 ??= sys;
+    return { rss: rssKb / 1024, swap: swapTotalKb / 1024, delta: Math.max(0, sys - swap0) };
+  };
+  const take = async () => {
     try {
-      const { stdout } = await run("ps", ["-e", "-o", "pid=,ppid=,rss="]);
-      const rows = stdout.trim().split("\n").map((l) => l.trim().split(/\s+/).map(Number));
-      const kids = new Map(); for (const [pid, ppid, rss] of rows) { if (!kids.has(ppid)) kids.set(ppid, []); kids.get(ppid).push({ pid, rss }); }
-      const self = rows.find((r) => r[0] === process.pid)?.[2] ?? 0;
-      let total = self; const stack = [process.pid], pids = [process.pid];
-      while (stack.length) for (const k of kids.get(stack.pop()) ?? []) { total += k.rss; stack.push(k.pid); pids.push(k.pid); }
-      return { rss: total / 1024, swap: await swapOf(pids) };
-    } catch { return { rss: 0, swap: 0 }; }
+      const m = await sample(); samples++;
+      peak.rss = Math.max(peak.rss, m.rss); peak.swap = Math.max(peak.swap, m.swap); peak.sum = Math.max(peak.sum, m.rss + m.swap); peak.delta = Math.max(peak.delta, m.delta);
+    } catch (e) { failure ??= e.message; }
   };
-  const take = async () => { const m = await rssOf(); peak = Math.max(peak, m.rss); peakSwap = Math.max(peakSwap, m.swap); };
   const loop = (async () => { while (!stopped) { await take(); await new Promise((r) => setTimeout(r, ms)); } })();
-  return { async stop() { stopped = true; await loop; await take(); return { rssMB: Math.round(peak), swapMB: Math.round(peakSwap) }; } };
+  return {
+    async stop() {
+      if (final) return final;
+      stopped = true; await loop; await take();
+      const r = Math.round;
+      return (final = { rssMB: r(peak.rss), swapMB: r(peak.swap), rssSwapMB: r(peak.sum), swapDeltaMB: r(peak.delta), samples, warning: samples === 0 ? `không đo được RAM (${failure ?? "không có mẫu"}); cần \`ps\` và /proc` : null });
+    },
+  };
 }
 
 const hash8 = (s) => createHash("sha1").update(s).digest("hex").slice(0, 10);
@@ -132,10 +152,11 @@ async function stagePublic(plan, publicDir, warnings = []) {
  * @param {object} doc  openreup.scenes/1
  * @param {object} ctx  như planOverlays
  * `validateOpts` (vd. { pacing }) chuyển cho validateScenes; `planner(doc, ctx)` thay planOverlays (mặc định giữ nguyên hành vi tin tức).
+ * `memSampler` (kết quả sampleTreeMem) do bên gọi sở hữu và dừng: có thì không mở sampler thứ hai (một vòng `ps -e` cho cả cây); báo cáo lấy số từ bên gọi.
  * @param {{ audio: string, outRoot: string, jobId: string, range?: [number, number], concurrency?: number, bitrate?: string, scale?: number }} o
  *   `range` = [từ, đến) theo chỉ số cảnh; `scale` (mặc định 1) chỉ để thử nhanh.
  */
-export async function renderScenesVideo(doc, ctx, { audio, outRoot, jobId, range, concurrency = DEFAULT_CONCURRENCY, bitrate = VIDEO_BITRATE, scale = 1, allowedDirs = [], keepWork = false, validateOpts = {}, planner = planOverlays }) {
+export async function renderScenesVideo(doc, ctx, { audio, outRoot, jobId, range, concurrency = DEFAULT_CONCURRENCY, bitrate = VIDEO_BITRATE, scale = 1, allowedDirs = [], keepWork = false, validateOpts = {}, planner = planOverlays, memSampler = null }) {
   if (typeof jobId !== "string" || !/^[A-Za-z0-9_-]+$/.test(jobId)) throw new RenderError("E_ARG", `jobId không hợp lệ "${jobId}" (chỉ A-Z a-z 0-9 _ -)`);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(doc?.date))) throw new RenderError("E_ARG", `date phải YYYY-MM-DD, nhận "${doc?.date}"`);
   if (!KINDS.includes(doc?.kind)) throw new RenderError("E_ARG", `kind phải thuộc ${KINDS.join("|")}, nhận "${doc?.kind}"`);
@@ -171,7 +192,7 @@ export async function renderScenesVideo(doc, ctx, { audio, outRoot, jobId, range
   await writeFile(path.join(outDir, "plan.json"), JSON.stringify(plan));
   mark("stage", t);
 
-  const rss = sampleTreeMem();
+  const rss = memSampler ?? sampleTreeMem();
   const silent = path.join(work, "video-silent.mp4"), finalMp4 = path.join(outDir, "video.mp4");
   try {
     t = performance.now();
@@ -191,13 +212,13 @@ export async function renderScenesVideo(doc, ctx, { audio, outRoot, jobId, range
     await run("ffmpeg", ["-y", "-v", "error", "-i", silent, "-ss", startSec.toFixed(6), "-t", durSec.toFixed(6), "-i", audio, "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-shortest", finalMp4], { maxBuffer: 1 << 26 });
     mark("mux", t);
   } finally {
-    var peakMem = await rss.stop();
+    var peakMem = memSampler ? null : await rss.stop();
     if (!keepWork) await rm(work, { recursive: true, force: true });
   }
   const { stdout } = await run("ffprobe", ["-v", "error", "-show_entries", "format=duration,bit_rate:stream=codec_name,width,height", "-of", "json", finalMp4]);
   const probe = JSON.parse(stdout);
   timings.total = +((performance.now() - t0) / 1000).toFixed(1);
-  const report = { jobId, outDir, mp4: finalMp4, range: [a, b], scenes: scenes.length, frames: plan.totalFrames, seconds: durSec, probe, bitrate_requested: bitrate, concurrency, staged, warnings, timings, peakTreeRssMB: peakMem.rssMB, peakTreeSwapMB: peakMem.swapMB, plan_errors: 0, browser: browserInfo.source };
+  const report = { jobId, outDir, mp4: finalMp4, range: [a, b], scenes: scenes.length, frames: plan.totalFrames, seconds: durSec, probe, bitrate_requested: bitrate, concurrency, staged, warnings, timings, ...(peakMem ? { peakTreeRssMB: peakMem.rssMB, peakTreeSwapMB: peakMem.swapMB, peakTreeRssSwapMB: peakMem.rssSwapMB } : {}), plan_errors: 0, browser: browserInfo.source };
   await writeFile(path.join(outDir, "build-report.json"), JSON.stringify(report, null, 2));
   return report;
 }

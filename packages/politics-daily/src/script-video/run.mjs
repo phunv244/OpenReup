@@ -52,7 +52,7 @@ function precheck(doc, { allowedDirs, pacing }) {
  */
 export async function scriptToVideo(raw, { outRoot, allowedDirs = [], edgeBin, geoVnmDir, keepWork = false, deps = {} }) {
   if (!outRoot) throw new ScriptVideoError("E_ARG", "thiếu outRoot");
-  const t0 = performance.now(), mem = sampleTreeMem(250);
+  const t0 = performance.now(), mem = (deps.sampleMem ?? sampleTreeMem)(250);
   try {
     const { doc, opts } = await normalizeInput(raw, { allowedDirs });
     const cfg = deps.config ?? await loadRenderConfig().catch(() => ({}));
@@ -66,13 +66,14 @@ export async function scriptToVideo(raw, { outRoot, allowedDirs = [], edgeBin, g
       let t = performance.now();
       const nar = await (deps.narrate ?? narrateScenes)(media.doc, { voice: opts.voice, rate: opts.rate, edgeBin: edgeBin ?? cfg.edgeTtsBin ?? "edge-tts", concurrency: opts.concurrency, outDir: path.join(workDir, "audio"), clipsDir: path.join(cacheDir, "tts"), minSec: opts.pacing.minSec });
       const tts = sec(t);
-      const report = await (deps.render ?? renderScenesVideo)(nar.doc, {}, { audio: nar.masterFile, outRoot, jobId: opts.jobId, concurrency: opts.concurrency, allowedDirs: media.allowedDirs, validateOpts: { pacing: opts.pacing }, planner: planSceneOverlays, keepWork });
+      const report = await (deps.render ?? renderScenesVideo)(nar.doc, {}, { audio: nar.masterFile, outRoot, jobId: opts.jobId, concurrency: opts.concurrency, memSampler: mem, allowedDirs: media.allowedDirs, validateOpts: { pacing: opts.pacing }, planner: planSceneOverlays, keepWork });
       const peak = await mem.stop();
+      if (peak.warning) warnings.push({ code: "mem_unmeasured", scene_id: null, message: peak.warning });
       const video = report.probe.streams.find((s) => s.codec_name === "h264") ?? report.probe.streams[0];
       const timings = { tts, media: media.timings.media, map: media.timings.map, ...report.timings, total: sec(t0) };
       const result = {
         mp4: report.mp4, out_dir: report.outDir, duration_sec: report.seconds, width: video.width, height: video.height, credits: media.credits, warnings: [...warnings, ...report.warnings],
-        timings, mem: { peak_tree_rss_mb: peak.rssMB, peak_tree_rss_swap_mb: peak.swapMB }, build_report: path.join(report.outDir, "build-report.json"),
+        timings, mem: { peak_tree_rss_mb: peak.rssMB, peak_tree_rss_swap_mb: peak.rssSwapMB, swap_used_delta_mb: peak.swapDeltaMB }, build_report: path.join(report.outDir, "build-report.json"),
       };
       await writeFile(path.join(report.outDir, "credits.json"), JSON.stringify(media.credits, null, 2));
       await writeFile(result.build_report, JSON.stringify({ ...report, s2v: result }, null, 2));

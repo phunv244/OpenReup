@@ -1,5 +1,8 @@
 /* OpenReup canvas — giao diện C v2.1 nối vào /api/canvas/*. Dữ liệu node nằm trong N/E; trạng thái lấy từ project.json qua polling. */
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+/* Khoá các nút tạo dự án trong lúc đang tạo (tạo mẫu mất vài giây): chống bấm đúp ra nhiều dự án. */
+let creatingNow=false;
+async function creating(fn){if(creatingNow)return;creatingNow=true;const bs=['#pcreate','#psample','#hSample'].map(q=>document.querySelector(q)).filter(Boolean);bs.forEach(b=>b.disabled=true);try{await fn()}catch(e){fail(e)}finally{creatingNow=false;bs.forEach(b=>{b.disabled=false})}}
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const API='/api/canvas';
 const ORDER=['script','tts','assets','render','export'];
@@ -163,7 +166,7 @@ async function renderMenu(){const m=$('#pmenu');let list=[];try{list=(await api(
   m.innerHTML=`<div class="lab">Dự án (mỗi dự án một thư mục data/projects/…)</div>`+(list.length?list.map(p=>`<div class="li" data-id="${esc(p.id)}" tabindex="0" role="button"><b>${esc(p.name)}</b><small>${esc((p.updated_at||p.created_at||'').slice(0,16).replace('T',' '))}</small></div>`).join(''):'<div class="empty">Chưa có dự án nào.</div>')+
    `<div class="lab" style="margin-top:8px">Tạo dự án mới</div><input type="text" id="pnew" placeholder="Tên dự án" aria-label="Tên dự án mới"><div class="row"><button class="btn" style="flex:1" id="pcreate">Tạo trống</button><button class="btn" style="flex:1" id="psample">Tạo từ mẫu</button></div>`;
   m.querySelectorAll('[data-id]').forEach(el=>{const go=()=>openProject(el.dataset.id);el.onclick=go;el.onkeydown=e=>{if(e.key==='Enter')go()}});
-  const mk=sample=>async()=>{const name=$('#pnew').value.trim()||(sample?'Demo xưởng in':'Dự án mới');try{const r=await api('POST','/projects',{name,sample});await openProject(r.project.id)}catch(e){fail(e)}};
+  const mk=sample=>async()=>{const name=$('#pnew').value.trim()||(sample?'Demo xưởng in':'Dự án mới');await creating(async()=>{const r=await api('POST','/projects',{name,sample});await openProject(r.project.id)})};
   $('#pcreate').onclick=mk(false);$('#psample').onclick=mk(true)}
 $('#pbtn').onclick=async()=>{const m=$('#pmenu'),o=m.hidden;if(o)await renderMenu();m.hidden=!o;$('#pbtn').setAttribute('aria-expanded',o)};
 $('#start').onclick=()=>{if(cur&&!cur.busy)runFlow({})};
@@ -177,4 +180,4 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#pmenu').hid
   const pid=localStorage.getItem('canvas.pid');if(pid)await openProject(pid);paint()})();
 
 $('#hOpen').onclick=()=>$('#pbtn').click();
-$('#hSample').onclick=async()=>{try{const r=await api('POST','/projects',{name:'Demo xưởng in',sample:true});await openProject(r.project.id)}catch(e){fail(e)}};
+$('#hSample').onclick=()=>creating(async()=>{const r=await api('POST','/projects',{name:'Demo xưởng in',sample:true});await openProject(r.project.id)});

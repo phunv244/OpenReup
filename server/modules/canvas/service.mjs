@@ -18,7 +18,7 @@ import { SAMPLE_SCRIPT, makeSampleImages } from "./samples.mjs";
 const STAGE_TYPES = { tts: "canvas_tts", render: "script_to_video" };
 const MAX_IMAGE_BYTES = 6_000_000;
 const MAX_B64_CHARS = Math.ceil(MAX_IMAGE_BYTES / 3) * 4 + 4;
-const B64_RE = /^[A-Za-z0-9+/\s]*={0,2}\s*$/;
+const B64_RE = /^[A-Za-z0-9+/]*={0,2}$/; // kiểm sau khi bỏ khoảng trắng; không có \s lồng nhau nên không ReDoS
 
 /** Lấy mã lỗi từ dòng `@@ERROR {...}` trong log tác vụ; không có thì E_EXIT_<mã thoát>. */
 export function errorFromLogs(logs, exitCode) {
@@ -188,9 +188,10 @@ export function createCanvasService({ onTaskEnd, makeImages = makeSampleImages }
     },
     addImage(id, { name, data_base64 }) {
       readProject(id);
+      if (active.has(id)) throw new CanvasError("E_BUSY", "Đang chạy, chưa thêm ảnh được.", 409);
       const base = path.basename(String(name || "")).normalize("NFC").replace(/[^\p{L}\p{N}._-]+/gu, "-");
       if (!isImageName(base)) throw new CanvasError("E_IMAGE_TYPE", "Chỉ nhận ảnh .png .jpg .jpeg .webp.", 400);
-      const b64 = typeof data_base64 === "string" ? data_base64 : "";
+      const b64 = typeof data_base64 === "string" ? data_base64.replace(/\s+/g, "") : "";
       if (b64.length > MAX_B64_CHARS) throw new CanvasError("E_IMAGE_BIG", "Ảnh quá lớn (tối đa 6 MB).", 413);
       if (!B64_RE.test(b64)) throw new CanvasError("E_IMAGE_TYPE", "Dữ liệu ảnh không phải base64 hợp lệ.", 400);
       const buf = Buffer.from(b64, "base64");

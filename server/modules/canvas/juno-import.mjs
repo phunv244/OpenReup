@@ -15,8 +15,23 @@ export const JUNO_PACING = Object.freeze({ min_sec: 3, max_sec: 30 });
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const isText = (v) => typeof v === "string" && v.trim() !== "";
 
-/** Bỏ phần trong ngoặc đơn của tên tác giả để dòng ghi công trên hình không vượt bề rộng; tên đầy đủ giữ ở meta.author_full. */
-export const shortAuthor = (author) => author.replace(/\s*\([^)]*\)/g, "").replace(/\s+/g, " ").trim() || author.trim();
+/** Giới hạn rẻ, kiểm TRƯỚC mọi bước tốn thời gian (đo độ rộng chữ, regex): chặn đầu vào phình to trong tệp < 1 MB. */
+export const JUNO_LIMITS = Object.freeze({ title: 200, field: 500, text: 5000 });
+
+/** Bỏ phần trong ngoặc đơn của tên tác giả để dòng ghi công trên hình không vượt bề rộng; tên đầy đủ giữ ở meta.author_full.
+ *  Duyệt tuyến tính (không regex lùi): "(" không có ")" sau nó thì giữ nguyên; khoảng trắng đứng trước ngoặc bị bỏ cùng. */
+export const shortAuthor = (author) => {
+  const parts = [];
+  let i = 0;
+  while (i < author.length) {
+    const open = author.indexOf("(", i);
+    const close = open < 0 ? -1 : author.indexOf(")", open + 1);
+    if (close < 0) { parts.push(author.slice(i)); break; }
+    parts.push(author.slice(i, open).trimEnd());
+    i = close + 1;
+  }
+  return parts.join("").replace(/\s+/g, " ").trim() || author.trim();
+};
 
 /** Gom mọi trường thiếu/sai kiểu thành một lỗi E_JUNO_FIELD, mỗi chi tiết có vị trí (vd. "scenes[2].image.file_url"). */
 function collectProblems(json) {
@@ -24,16 +39,20 @@ function collectProblems(json) {
   const need = (ok, where, why) => { if (!ok) bad.push(`${where}: ${why}`); };
   if (json === null || typeof json !== "object" || Array.isArray(json)) return ["(gốc): phải là đối tượng JSON"];
   need(isText(json.title), "title", "thiếu hoặc không phải chuỗi");
+  need(!isText(json.title) || json.title.length <= JUNO_LIMITS.title, "title", `dài ${String(json.title).length} ký tự, tối đa ${JUNO_LIMITS.title}`);
   need(json.date == null || (typeof json.date === "string" && DATE_RE.test(json.date)), "date", "phải dạng YYYY-MM-DD");
   if (!Array.isArray(json.scenes) || !json.scenes.length) { bad.push("scenes: thiếu hoặc rỗng"); return bad; }
   json.scenes.forEach((s, i) => {
     const at = `scenes[${i}]`;
     if (s === null || typeof s !== "object") return bad.push(`${at}: phải là đối tượng`);
     need(isText(s.narration), `${at}.narration`, "thiếu hoặc rỗng");
+    need(!isText(s.narration) || s.narration.length <= JUNO_LIMITS.text, `${at}.narration`, `dài ${String(s.narration).length} ký tự, tối đa ${JUNO_LIMITS.text}`);
+    need(!isText(s.on_screen_text) || s.on_screen_text.length <= JUNO_LIMITS.field, `${at}.on_screen_text`, `dài ${String(s.on_screen_text).length} ký tự, tối đa ${JUNO_LIMITS.field}`);
     need(isText(s.on_screen_text), `${at}.on_screen_text`, "thiếu hoặc rỗng");
     need(s.duration_sec == null || Number.isFinite(s.duration_sec), `${at}.duration_sec`, "phải là số");
     const im = s.image;
     if (im === null || typeof im !== "object") return bad.push(`${at}.image: thiếu`);
+    for (const k of ["file_url", "page_url", "license", "author", "license_url"]) need(!isText(im[k]) || im[k].length <= JUNO_LIMITS.field, `${at}.image.${k}`, `dài ${String(im[k]).length} ký tự, tối đa ${JUNO_LIMITS.field}`);
     for (const k of ["file_url", "page_url", "license", "author"]) need(isText(im[k]), `${at}.image.${k}`, "thiếu hoặc rỗng");
     need(im.license_url == null || isText(im.license_url), `${at}.image.license_url`, "phải là chuỗi hoặc null");
   });
@@ -68,7 +87,9 @@ function checkBuildRules(json) {
   json.scenes.forEach((s, i) => {
     const at = `scenes[${i}]`;
     if (s === null || typeof s !== "object") return credits.push(null);
-    const im = s.image, caption = isText(s.on_screen_text) ? s.on_screen_text.trim() : null;
+    const im = s.image;
+    if (!im || [s.on_screen_text, im.license, im.author, im.page_url, im.license_url].some((v) => typeof v === "string" && v.length > JUNO_LIMITS.field)) return credits.push(null); // đã báo ở collectProblems
+    const caption = isText(s.on_screen_text) ? s.on_screen_text.trim() : null;
     const capLong = Boolean(caption) && nfcLen(caption) > CAPTION_MAX;
     if (capLong) problems.push(`${at}.on_screen_text: tiêu đề cảnh ${nfcLen(caption)} ký tự, tối đa ${CAPTION_MAX}`);
     if (!im || ![im.license, im.author, im.page_url].every(isText)) return credits.push(null);
@@ -95,11 +116,12 @@ export function fromJunoScript(input) {
   if (typeof input === "string") {
     try { json = JSON.parse(input); } catch { throw new CanvasError("E_JUNO_JSON", "Tệp không phải JSON hợp lệ.", 400); }
   }
+  // Giới hạn rẻ trước mọi kiểm tốn thời gian.
+  if (Array.isArray(json?.scenes) && json.scenes.length > MAX_SCENES) throw new CanvasError("E_SCRIPT_LONG", `Kịch bản quá dài cho bản chạy thử (${json.scenes.length} cảnh, tối đa ${MAX_SCENES}).`, 400);
   const problems = collectProblems(json);
   const rules = Array.isArray(json?.scenes) && json.scenes.length ? checkBuildRules(json) : { problems: [], warnings: [], credits: [] };
   const all = [...problems, ...rules.problems];
   if (all.length) throw new CanvasError("E_JUNO_FIELD", `Kịch bản Juno không qua kiểm đầu vào: ${all.length} lỗi (đầu tiên: ${all[0]}).`, 400, all.slice(0, MAX_DETAILS));
-  if (json.scenes.length > MAX_SCENES) throw new CanvasError("E_SCRIPT_LONG", `Kịch bản quá dài cho bản chạy thử (${json.scenes.length} cảnh, tối đa ${MAX_SCENES}).`, 400);
 
   const scenes = json.scenes.map((s, i) => {
     const im = s.image;

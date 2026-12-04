@@ -153,3 +153,30 @@ test("P1-1: ghi công quá rộng thì tự rút gọn tác giả + cảnh báo;
   const full = { schema: "openreup.scenes/1", aspect: "16:9", kind: "video", ...r.doc, scenes: r.doc.scenes.map((s, i) => ({ ...s, tts_sec: 8, meta: { ...s.meta, audio_start: i * 8 } })) };
   assert.deepEqual(planSceneOverlays(full).errors.filter((e) => e.code === "E_CREDIT_LONG"), []);
 });
+
+const timed = (fn) => { const t = Date.now(); let err; try { fn(); } catch (e) { err = e; } return { ms: Date.now() - t, err }; };
+
+test("B1: 4500 cảnh trả E_SCRIPT_LONG dưới 1 s (kiểm giới hạn trước kiểm tốn thời gian)", () => {
+  const d = clone(); const s = d.scenes[0]; d.scenes = Array.from({ length: 4500 }, () => structuredClone(s));
+  const { ms, err } = timed(() => fromJunoScript(d));
+  assert.equal(err?.code, "E_SCRIPT_LONG"); assert.ok(ms < 1000, `mất ${ms} ms`);
+});
+
+test("B2: tác giả 60k khoảng trắng + ngoặc, hoặc 60k '(' không đóng, xử lý dưới 1 s; chuỗi quá dài bị E_JUNO_FIELD", () => {
+  assert.equal(shortAuthor("Ann (x)"), "Ann");
+  assert.equal(shortAuthor("A (x)B"), "AB");
+  assert.equal(shortAuthor("A ((x) y"), "A y");
+  assert.equal(shortAuthor("A (open"), "A (open");
+  for (const author of [" ".repeat(60000) + "(", "(".repeat(60000), " ".repeat(60000) + "(x)"]) {
+    assert.ok(timed(() => shortAuthor(author)).ms < 1000);
+    const d = clone(); d.scenes[0].image.author = author;
+    const { ms, err } = timed(() => fromJunoScript(d));
+    assert.equal(err?.code, "E_JUNO_FIELD"); assert.ok(ms < 1000, `mất ${ms} ms`);
+    assert.ok(err.details.some((x) => x.startsWith("scenes[0].image.author: dài")));
+  }
+});
+
+test("M3: title quá dài bị E_JUNO_FIELD", () => {
+  const d = clone(); d.title = "t".repeat(201);
+  assert.throws(() => fromJunoScript(d), (e) => e.code === "E_JUNO_FIELD" && e.details.some((x) => x.startsWith("title:")));
+});

@@ -1,6 +1,6 @@
 /* Nút "Nạp JSON": nạp kịch bản JSON của Juno thành DỰ ÁN MỚI (không ghi đè dự án đang mở, không xoá output cũ). Dùng api/act/cur/toast/fail/openProject của canvas.js. */
 (()=>{
-const MAX=900000; // khớp bodyLimit 1 MB của POST /projects/:id/import
+const MAX=900000; // khớp bodyLimit 1 MB của POST /projects/import
 const pick=document.createElement('input');pick.type='file';pick.accept='.json,application/json';pick.hidden=true;document.body.append(pick);
 const btn=document.createElement('button');btn.className='cb';btn.id='juno-import';btn.type='button';btn.textContent='Nạp JSON';btn.title='Nạp kịch bản JSON của Juno (ảnh + ghi công thật)';
 $('#ctl').insertBefore(btn,$('#start'));

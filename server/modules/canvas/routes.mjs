@@ -27,6 +27,7 @@ export default async function canvasRoutes(app, _ctx, svc) {
   app.post("/api/canvas/projects", wrap(async (req) => svc.create({ name: req.body?.name, sample: Boolean(req.body?.sample) })));
   app.get("/api/canvas/projects/:id", wrap(async (req) => svc.view(req.params.id)));
   app.put("/api/canvas/projects/:id/script", wrap(async (req) => svc.saveScript(req.params.id, req.body?.text)));
+  app.post("/api/canvas/projects/:id/import", { bodyLimit: 1_000_000 }, wrap(async (req) => svc.importJuno(req.params.id, req.body ?? {})));
   app.put("/api/canvas/projects/:id/settings", wrap(async (req) => svc.saveSettings(req.params.id, req.body ?? {})));
   app.post("/api/canvas/projects/:id/assets", {
     bodyLimit: IMAGE_ROUTE_LIMIT,

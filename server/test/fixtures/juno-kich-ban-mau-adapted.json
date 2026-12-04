@@ -1,0 +1,125 @@
+{
+  "kind": "video",
+  "date": "2026-12-03",
+  "title": "Bản tin quốc tế tối 03/12/2026 (kịch bản mẫu test OpenReup canvas)",
+  "scenes": [
+    {
+      "id": "s01",
+      "type": "image",
+      "narration": "Bốn tin quốc tế đáng chú ý trong ngày ba tháng mười hai.",
+      "caption": "BẢN TIN QUỐC TẾ 3/12",
+      "image": "https://upload.wikimedia.org/wikipedia/commons/f/f5/Kyiv_National_Opera.JPG",
+      "duration_sec": null,
+      "credit": {
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "author": "Haidamac",
+        "source_page": "https://commons.wikimedia.org/wiki/File:Kyiv_National_Opera.JPG"
+      },
+      "meta": {
+        "topic": "Mở đầu",
+        "visual_note": "Ảnh nền mờ, chữ tiêu đề lớn; ảnh Kyiv dùng tạm làm nền mở đầu.",
+        "juno_duration_sec": 5,
+        "author_full": "Haidamac"
+      }
+    },
+    {
+      "id": "s02",
+      "type": "image",
+      "narration": "Tin thứ nhất. Nga tiếp tục tấn công thủ đô Kyiv của Ukraine bằng máy bay không người lái và tên lửa. Thêm bốn người thiệt mạng trong đêm. Một nghệ sĩ đàn bass của Nhà hát Opera quốc gia Ukraine tử nạn ngay ngoài nhà hát. Đức triệu tập đại sứ Nga vì Đại sứ quán Đức bị hư hại. Phía Nga nói đã bắn rơi tám trăm năm mươi máy bay không người lái.",
+      "caption": "Nga dội tên lửa xuống Kyiv",
+      "image": "https://upload.wikimedia.org/wikipedia/commons/f/f5/Kyiv_National_Opera.JPG",
+      "duration_sec": null,
+      "credit": {
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "author": "Haidamac",
+        "source_page": "https://commons.wikimedia.org/wiki/File:Kyiv_National_Opera.JPG"
+      },
+      "meta": {
+        "topic": "Ukraine",
+        "visual_note": "Ảnh minh họa: tòa nhà Nhà hát Opera Kyiv (không phải ảnh hiện trường).",
+        "juno_duration_sec": 22,
+        "author_full": "Haidamac"
+      }
+    },
+    {
+      "id": "s03",
+      "type": "image",
+      "narration": "Tin thứ hai, về Dải Gaza. Chỉ huy Lực lượng Ổn định Quốc tế cho biết khoảng năm trăm binh sĩ có thể đến Gaza trong vòng sáu mươi ngày. Lực lượng chủ yếu gồm quân từ Maroc, Kosovo, Albania, Ai Cập và Jordan, đặt căn cứ ở Rafah. Họ chỉ được hoạt động mang tính phòng vệ và tránh xung đột với quân đội Israel.",
+      "caption": "500 quân quốc tế sắp tới Gaza",
+      "image": "https://upload.wikimedia.org/wikipedia/commons/1/1a/A_wild_area_still_exist_near_the_Gaza_Strip_%28FL45802761%29.jpg",
+      "duration_sec": null,
+      "credit": {
+        "license": "CC BY 4.0",
+        "license_url": "https://creativecommons.org/licenses/by/4.0",
+        "author": "Dan Hadani",
+        "source_page": "https://commons.wikimedia.org/wiki/File:A_wild_area_still_exist_near_the_Gaza_Strip_(FL45802761).jpg"
+      },
+      "meta": {
+        "topic": "Gaza",
+        "visual_note": "Ảnh minh họa: cảnh quan gần Dải Gaza (không phải ảnh hiện trường).",
+        "juno_duration_sec": 21,
+        "author_full": "Dan Hadani (Dan Hadani collection, National Library of Israel)"
+      }
+    },
+    {
+      "id": "s04",
+      "type": "image",
+      "narration": "Tin thứ ba, từ Nepal. Chính phủ chính thức tuyên bố ba nghìn chín trăm mười lăm người mất tích trong trận lũ hồi tháng tám đã tử vong. Tổng số người chết lên năm nghìn ba trăm sáu mươi sáu. Thảm họa bắt đầu khi một phần sông băng Himalaya sụp đổ gần biên giới Trung Quốc.",
+      "caption": "Nepal: hơn 5.300 người chết vì lũ",
+      "image": "https://upload.wikimedia.org/wikipedia/commons/5/5a/Mountains_in_snow%2C_Mountain_lake%2C_Chola_Valley%2C_Nepal%2C_Himalayas.jpg",
+      "duration_sec": null,
+      "credit": {
+        "license": "CC BY 4.0",
+        "license_url": "https://creativecommons.org/licenses/by/4.0",
+        "author": "Vyacheslav Argenberg",
+        "source_page": "https://commons.wikimedia.org/wiki/File:Mountains_in_snow,_Mountain_lake,_Chola_Valley,_Nepal,_Himalayas.jpg"
+      },
+      "meta": {
+        "topic": "Nepal",
+        "visual_note": "Ảnh minh họa: dãy Himalaya (không phải ảnh hiện trường).",
+        "juno_duration_sec": 20,
+        "author_full": "Vyacheslav Argenberg"
+      }
+    },
+    {
+      "id": "s05",
+      "type": "image",
+      "narration": "Tin cuối. Tổ chức Khí tượng Thế giới cho biết đợt El Niño hiện nay mạnh nhất kể từ năm một chín năm mươi. Tháng mười một là tháng đầu tiên ghi nhận nhiệt độ toàn cầu cao hơn thời tiền công nghiệp hơn hai độ C. Vì sao đáng lo? Vì nhiệt độ cao kéo theo lũ, hạn hán và cháy rừng.",
+      "caption": "El Niño mạnh nhất kể từ 1950",
+      "image": "https://upload.wikimedia.org/wikipedia/commons/e/e6/Sea_surface_temperature_anomalies_from_March_to_August_1997_showing_evolution_of_major_El_Nino_%282268-446%29.jpg",
+      "duration_sec": null,
+      "credit": {
+        "license": "Public domain",
+        "author": "NOAA",
+        "source_page": "https://commons.wikimedia.org/wiki/File:Sea_surface_temperature_anomalies_from_March_to_August_1997_showing_evolution_of_major_El_Nino_(2268-446).jpg"
+      },
+      "meta": {
+        "topic": "El Niño",
+        "visual_note": "Ảnh minh họa: bản đồ El Niño năm 1997 của NOAA (không phải dữ liệu 2026).",
+        "juno_duration_sec": 20,
+        "author_full": "NOAA"
+      }
+    },
+    {
+      "id": "s06",
+      "type": "image",
+      "narration": "Đó là bản tin hôm nay. Chiến sự, an ninh và khí hậu cùng căng thẳng một lúc. Hẹn gặp lại ở bản tin tiếp theo.",
+      "caption": "Hẹn gặp lại",
+      "image": "https://upload.wikimedia.org/wikipedia/commons/e/e6/Sea_surface_temperature_anomalies_from_March_to_August_1997_showing_evolution_of_major_El_Nino_%282268-446%29.jpg",
+      "duration_sec": null,
+      "credit": {
+        "license": "Public domain",
+        "author": "NOAA",
+        "source_page": "https://commons.wikimedia.org/wiki/File:Sea_surface_temperature_anomalies_from_March_to_August_1997_showing_evolution_of_major_El_Nino_(2268-446).jpg"
+      },
+      "meta": {
+        "topic": "Kết",
+        "visual_note": "Cảnh kết, mờ dần.",
+        "juno_duration_sec": 8,
+        "author_full": "NOAA"
+      }
+    }
+  ]
+}

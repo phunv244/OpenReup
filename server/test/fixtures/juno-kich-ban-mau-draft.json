@@ -1,0 +1,156 @@
+{
+  "title": "Bản tin quốc tế tối 03/12/2026 (kịch bản mẫu test OpenReup canvas)",
+  "language": "vi",
+  "date": "2026-12-03",
+  "status": "DRAFT - chờ đối chiếu gói Research Lead",
+  "total_duration_sec": 96,
+  "narration_word_count": 302,
+  "scenes": [
+    {
+      "id": 1,
+      "topic": "Mở đầu",
+      "narration": "Bốn tin quốc tế đáng chú ý trong ngày ba tháng mười hai.",
+      "duration_sec": 5,
+      "on_screen_text": "BẢN TIN QUỐC TẾ 3/12",
+      "image": {
+        "page_url": "https://commons.wikimedia.org/wiki/File:Kyiv_National_Opera.JPG",
+        "file_url": "https://upload.wikimedia.org/wikipedia/commons/f/f5/Kyiv_National_Opera.JPG",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "author": "Haidamac"
+      },
+      "visual_note": "Ảnh nền mờ, chữ tiêu đề lớn; ảnh Kyiv dùng tạm làm nền mở đầu."
+    },
+    {
+      "id": 2,
+      "topic": "Ukraine",
+      "narration": "Tin thứ nhất. Nga tiếp tục tấn công thủ đô Kyiv của Ukraine bằng máy bay không người lái và tên lửa. Thêm bốn người thiệt mạng trong đêm. Một nghệ sĩ đàn bass của Nhà hát Opera quốc gia Ukraine tử nạn ngay ngoài nhà hát. Đức triệu tập đại sứ Nga vì Đại sứ quán Đức bị hư hại. Phía Nga nói đã bắn rơi tám trăm năm mươi máy bay không người lái.",
+      "duration_sec": 22,
+      "on_screen_text": "Nga dội tên lửa xuống Kyiv",
+      "image": {
+        "page_url": "https://commons.wikimedia.org/wiki/File:Kyiv_National_Opera.JPG",
+        "file_url": "https://upload.wikimedia.org/wikipedia/commons/f/f5/Kyiv_National_Opera.JPG",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "author": "Haidamac"
+      },
+      "visual_note": "Ảnh minh họa: tòa nhà Nhà hát Opera Kyiv (không phải ảnh hiện trường)."
+    },
+    {
+      "id": 3,
+      "topic": "Gaza",
+      "narration": "Tin thứ hai, về Dải Gaza. Chỉ huy Lực lượng Ổn định Quốc tế cho biết khoảng năm trăm binh sĩ có thể đến Gaza trong vòng sáu mươi ngày. Lực lượng chủ yếu gồm quân từ Maroc, Kosovo, Albania, Ai Cập và Jordan, đặt căn cứ ở Rafah. Họ chỉ được hoạt động mang tính phòng vệ và tránh xung đột với quân đội Israel.",
+      "duration_sec": 21,
+      "on_screen_text": "500 quân quốc tế sắp tới Gaza",
+      "image": {
+        "page_url": "https://commons.wikimedia.org/wiki/File:A_wild_area_still_exist_near_the_Gaza_Strip_(FL45802761).jpg",
+        "file_url": "https://upload.wikimedia.org/wikipedia/commons/1/1a/A_wild_area_still_exist_near_the_Gaza_Strip_%28FL45802761%29.jpg",
+        "license": "CC BY 4.0",
+        "license_url": "https://creativecommons.org/licenses/by/4.0",
+        "author": "Dan Hadani (Dan Hadani collection, National Library of Israel)"
+      },
+      "visual_note": "Ảnh minh họa: cảnh quan gần Dải Gaza (không phải ảnh hiện trường)."
+    },
+    {
+      "id": 4,
+      "topic": "Nepal",
+      "narration": "Tin thứ ba, từ Nepal. Chính phủ chính thức tuyên bố ba nghìn chín trăm mười lăm người mất tích trong trận lũ hồi tháng tám đã tử vong. Tổng số người chết lên năm nghìn ba trăm sáu mươi sáu. Thảm họa bắt đầu khi một phần sông băng Himalaya sụp đổ gần biên giới Trung Quốc.",
+      "duration_sec": 20,
+      "on_screen_text": "Nepal: hơn 5.300 người chết vì lũ",
+      "image": {
+        "page_url": "https://commons.wikimedia.org/wiki/File:Mountains_in_snow,_Mountain_lake,_Chola_Valley,_Nepal,_Himalayas.jpg",
+        "file_url": "https://upload.wikimedia.org/wikipedia/commons/5/5a/Mountains_in_snow%2C_Mountain_lake%2C_Chola_Valley%2C_Nepal%2C_Himalayas.jpg",
+        "license": "CC BY 4.0",
+        "license_url": "https://creativecommons.org/licenses/by/4.0",
+        "author": "Vyacheslav Argenberg"
+      },
+      "visual_note": "Ảnh minh họa: dãy Himalaya (không phải ảnh hiện trường)."
+    },
+    {
+      "id": 5,
+      "topic": "El Niño",
+      "narration": "Tin cuối. Tổ chức Khí tượng Thế giới cho biết đợt El Niño hiện nay mạnh nhất kể từ năm một chín năm mươi. Tháng mười một là tháng đầu tiên ghi nhận nhiệt độ toàn cầu cao hơn thời tiền công nghiệp hơn hai độ C. Vì sao đáng lo? Vì nhiệt độ cao kéo theo lũ, hạn hán và cháy rừng.",
+      "duration_sec": 20,
+      "on_screen_text": "El Niño mạnh nhất kể từ 1950",
+      "image": {
+        "page_url": "https://commons.wikimedia.org/wiki/File:Sea_surface_temperature_anomalies_from_March_to_August_1997_showing_evolution_of_major_El_Nino_(2268-446).jpg",
+        "file_url": "https://upload.wikimedia.org/wikipedia/commons/e/e6/Sea_surface_temperature_anomalies_from_March_to_August_1997_showing_evolution_of_major_El_Nino_%282268-446%29.jpg",
+        "license": "Public domain",
+        "license_url": null,
+        "author": "NOAA"
+      },
+      "visual_note": "Ảnh minh họa: bản đồ El Niño năm 1997 của NOAA (không phải dữ liệu 2026)."
+    },
+    {
+      "id": 6,
+      "topic": "Kết",
+      "narration": "Đó là bản tin hôm nay. Chiến sự, an ninh và khí hậu cùng căng thẳng một lúc. Hẹn gặp lại ở bản tin tiếp theo.",
+      "duration_sec": 8,
+      "on_screen_text": "Hẹn gặp lại",
+      "image": {
+        "page_url": "https://commons.wikimedia.org/wiki/File:Sea_surface_temperature_anomalies_from_March_to_August_1997_showing_evolution_of_major_El_Nino_(2268-446).jpg",
+        "file_url": "https://upload.wikimedia.org/wikipedia/commons/e/e6/Sea_surface_temperature_anomalies_from_March_to_August_1997_showing_evolution_of_major_El_Nino_%282268-446%29.jpg",
+        "license": "Public domain",
+        "license_url": null,
+        "author": "NOAA"
+      },
+      "visual_note": "Cảnh kết, mờ dần."
+    }
+  ],
+  "sources": [
+    {
+      "topic": "Ukraine",
+      "outlet": "Democracy Now, 03/12/2026",
+      "url": "https://www.democracynow.org/2026/12/3/headlines/russian_attacks_on_ukraine_kill_more_than_2_dozen_including_bassist_in_national_opera",
+      "check_status": "ĐÃ ĐỌC; chưa có nguồn độc lập thứ hai (Havana Times chỉ lặp lại Democracy Now)"
+    },
+    {
+      "topic": "Gaza",
+      "outlet": "PBS NewsHour (AP), 03/12/2026",
+      "url": "https://www.pbs.org/newshour/world/u-s-general-says-500-troops-could-deploy-to-gaza-within-60-days-and-other-middle-east-news",
+      "check_status": "ĐÃ ĐỌC"
+    },
+    {
+      "topic": "Gaza",
+      "outlet": "Al Jazeera (AFP, AP), 03/12/2026",
+      "url": "https://www.aljazeera.com/news/2026/12/3/five-hundred-international-troops-to-deploy-to-gaza-within-two-months",
+      "check_status": "ĐÃ ĐỌC; khớp PBS. Lưu ý: Al Jazeera viết 'đến tháng Hai', PBS viết 'trong 60 ngày'"
+    },
+    {
+      "topic": "Nepal",
+      "outlet": "CNN, 03/12/2026",
+      "url": "https://edition.cnn.com/2026/12/03/asia/nepal-floods-missing-declared-dead-intl",
+      "check_status": "KHÔNG MỞ ĐƯỢC (HTTP 451); số liệu lấy qua bản tóm tắt 10 Things"
+    },
+    {
+      "topic": "Nepal",
+      "outlet": "The Guardian, 03/12/2026",
+      "url": "https://www.theguardian.com/world/2026/dec/03/thousands-missing-since-nepal-flood-disaster-declared-dead",
+      "check_status": "KHÔNG MỞ ĐƯỢC; số liệu qua 10 Things"
+    },
+    {
+      "topic": "El Niño",
+      "outlet": "BBC News",
+      "url": "https://www.bbc.com/news/articles/cklyexwdev96o",
+      "check_status": "KHÔNG MỞ ĐƯỢC; nội dung qua 10 Things"
+    },
+    {
+      "topic": "El Niño",
+      "outlet": "Arab News",
+      "url": "https://www.arabnews.com/world/el-nino-warming-spell-is-strongest-ever-recorded-un-3015143",
+      "check_status": "KHÔNG MỞ ĐƯỢC (403); nội dung qua 10 Things"
+    },
+    {
+      "topic": "Tổng hợp",
+      "outlet": "10 Things Global News, 04/12/2026",
+      "url": "https://www.10things.news/p/10-things-global-news-4th-december-241",
+      "check_status": "ĐÃ ĐỌC (nguồn thứ cấp cho Nepal, El Niño)"
+    },
+    {
+      "topic": "Tổng hợp",
+      "outlet": "Havana Times, 03/12/2026",
+      "url": "https://havanatimes.org/news/international-news-briefs-for-thursday-december-3-2026",
+      "check_status": "ĐÃ ĐỌC (nguồn thứ cấp cho Ukraine)"
+    }
+  ]
+}

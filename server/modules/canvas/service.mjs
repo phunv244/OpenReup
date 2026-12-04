@@ -11,7 +11,8 @@ import { isTaskActive, removeQueued, queue as taskQueue, spawnTask, stopTask, ta
 import { CanvasError } from "./doc-builder.mjs";
 import { DISABLED_NODES, NODE_BY_ID, PIPELINE, nodeDefs } from "./nodes/index.mjs";
 import { VOICE_RE } from "./nodes/tts.mjs";
-import { DEFAULT_SETTINGS, createProject, isImageName, listAssets, listProjects, projectDir, readProject, readScript, removeProject, saveProject, sniffImage, writeScript } from "./repo.mjs";
+import { fromJunoScript } from "./juno-import.mjs";
+import { DEFAULT_SETTINGS, createProject, hasSource, isImageName, listAssets, listProjects, projectDir, readProject, readScript, removeProject, saveProject, sniffImage, writeScript, writeSource } from "./repo.mjs";
 import { SAMPLE_SCRIPT, makeSampleImages } from "./samples.mjs";
 
 const STAGE_TYPES = { tts: "canvas_tts", render: "script_to_video" };
@@ -63,7 +64,7 @@ export function createCanvasService({ onTaskEnd, makeImages = makeSampleImages }
     const a = active.get(id);
     const live = a?.wait && liveTask.proc && liveTask.target === a.wait.target ? { pct: liveTask.progress.pct, label: liveTask.progress.label, node: a.order[a.i]?.id } : null;
     const queued = a?.wait ? taskQueue.findIndex((q) => q.target === a.wait.target) + 1 : 0;
-    return { ok: true, project: p, script: readScript(id), assets: listAssets(id), live, queue_position: queued || null, busy: Boolean(a) };
+    return { ok: true, project: p, script: readScript(id), assets: listAssets(id), source: hasSource(id), live, queue_position: queued || null, busy: Boolean(a) };
   }
 
   function fail(p, nodeId, err) {
@@ -151,7 +152,22 @@ export function createCanvasService({ onTaskEnd, makeImages = makeSampleImages }
     saveScript(id, text) {
       readProject(id);
       if (active.has(id)) throw new CanvasError("E_BUSY", "Đang chạy, chưa sửa kịch bản được (tránh lệch lời đọc đã làm).", 409);
+      if (hasSource(id)) throw new CanvasError("E_SOURCE_LOCKED", "Dự án nạp từ JSON: chữ lấy từ tệp JSON, không sửa tại đây. Nạp lại JSON hoặc tạo dự án mới.", 409);
       writeScript(id, text); const p = readProject(id); saveProject(p); return view(id); },
+    /** Nạp kịch bản JSON của Juno: kiểm bằng adapter rồi ghi input/source.json; script.txt chỉ để xem chữ. Nạp lại = thay thế, các node về "chờ". */
+    importJuno(id, body = {}) {
+      const p = readProject(id);
+      if (active.has(id)) throw new CanvasError("E_BUSY", "Đang chạy, chưa nạp JSON được.", 409);
+      const raw = body.json ?? body;
+      const { doc } = fromJunoScript(raw);
+      const json = typeof raw === "string" ? JSON.parse(raw) : raw;
+      writeSource(id, json);
+      writeScript(id, `# ${doc.title}\n\n${doc.scenes.map((s) => s.narration).join("\n\n")}\n`);
+      p.nodes = {}; p.output = null; p.run = null;
+      if (!p.name || p.name === "Dự án mới") p.name = doc.title.slice(0, 80);
+      saveProject(p);
+      return view(id);
+    },
     saveSettings(id, body = {}) {
       const p = readProject(id);
       if (active.has(id)) throw new CanvasError("E_BUSY", "Đang chạy, chưa đổi cài đặt được.", 409);
@@ -208,7 +224,7 @@ export function createCanvasService({ onTaskEnd, makeImages = makeSampleImages }
       if (i0 < 0 || i1 < i0) throw new CanvasError("E_RANGE", "Khoảng node không hợp lệ.", 400);
       const order = PIPELINE.slice(i0, i1 + 1);
       // Kiểm trước khi tốn vài phút TTS: chạy qua node Ảnh/nguồn mà chưa có ảnh nào.
-      if (order.some((n) => n.id === "assets") && !listAssets(id).length) throw new CanvasError("E_NO_IMAGES", "Dự án chưa có ảnh: thêm ít nhất 1 ảnh (hoặc ảnh mẫu) trước khi chạy.", 400);
+      if (order.some((n) => n.id === "assets") && !hasSource(id) && !listAssets(id).length) throw new CanvasError("E_NO_IMAGES", "Dự án chưa có ảnh: thêm ít nhất 1 ảnh (hoặc ảnh mẫu) trước khi chạy.", 400);
       // Chạy từ giữa chừng: các node đứng trước phải đã xong.
       for (const prev of PIPELINE.slice(0, i0)) if (p.nodes[prev.id]?.status !== "done") throw new CanvasError("E_PREREQ", `Cần chạy xong "${prev.label}" trước.`, 400);
       for (const n of PIPELINE.slice(i0)) p.nodes[n.id] = { status: "wait" };

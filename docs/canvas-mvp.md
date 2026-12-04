@@ -58,6 +58,7 @@ Thư mục `data/` đã nằm trong `.gitignore`.
 - `E_IMAGE_BIG` (413): ảnh > 6 MB. `E_IMAGE_TYPE` (400): đuôi/nội dung không phải PNG/JPEG/WebP (kiểm magic bytes) hoặc base64 hỏng.
 - `E_SAMPLE` (500): tạo ảnh mẫu lỗi; dự án dở được xoá. Ảnh mẫu dùng ffmpeg (vẽ chữ); thiếu ffmpeg thì dùng ảnh gradient thuần Node.
 - Lỗi 500 lạ chỉ trả `E_INTERNAL` "Lỗi nội bộ."; chi tiết nằm trong log server. Ảnh sắp theo tên tệp (chuỗi), nên `10.png` đứng trước `2.png`.
+- `E_JUNO_FIELD` (400): JSON Juno thiếu/sai trường; `details` ghi vị trí (vd. `scenes[2].image.file_url`). `E_JUNO_JSON`: tệp không phải JSON. `E_SOURCE_LOCKED` (409): dự án đã nạp JSON, chữ lấy từ JSON nên không sửa bằng `PUT /script` — nạp lại JSON hoặc tạo dự án mới. Nút **Nạp JSON** ở thanh trên cùng.
 - `E_INTERRUPTED`: server khởi động lại giữa lúc chạy → bấm **Start** lại (bước đã xong vẫn giữ trạng thái nếu chạy lại từ node đó).
 - `E_TTS_ENGINE`: thiếu gói `vieneu` trong `.venv` hoặc tên giọng sai.
 - `E_PLAN`/`E_MEDIA` từ M1: chữ phủ không vừa khung / tư liệu lỗi; xem `details` trong panel.

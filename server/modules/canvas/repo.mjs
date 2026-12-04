@@ -65,6 +65,12 @@ export function writeScript(id, text) {
   writeFileSync(path.join(projectDir(id), "input", "script.txt"), text);
 }
 
+const sourceFile = (id) => path.join(projectDir(id), "input", "source.json");
+export const hasSource = (id) => existsSync(sourceFile(id));
+/** Kịch bản JSON của Juno đã nạp (nguyên bản), hoặc null nếu dự án dùng chữ thường. */
+export function readSource(id) { return hasSource(id) ? JSON.parse(readFileSync(sourceFile(id), "utf8")) : null; }
+export const writeSource = (id, json) => writeJson(sourceFile(id), json);
+
 export function listAssets(id) {
   const dir = path.join(projectDir(id), "assets");
   return existsSync(dir) ? readdirSync(dir).filter((n) => IMG_RE.test(n)).sort().map((name) => ({ name, bytes: statSync(path.join(dir, name)).size })) : [];

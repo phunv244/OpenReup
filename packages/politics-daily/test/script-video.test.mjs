@@ -9,7 +9,7 @@ import { genericLayer, mapCovering } from "../src/media/cards.mjs";
 import { planSceneOverlays } from "../src/video/overlay-generic.mjs";
 import { renderScenesVideo, sampleTreeMem } from "../src/video/render.mjs";
 import { SAMPLE_RATE } from "../src/video/audio.mjs";
-import { ScriptVideoError, normalizeInput } from "../src/script-video/input.mjs";
+import { ScriptVideoError, errorPayload, normalizeInput } from "../src/script-video/input.mjs";
 import { normalizeClip, prepareMedia } from "../src/script-video/media.mjs";
 import { scriptToVideo } from "../src/script-video/run.mjs";
 import { narrateScenes, splitSentences } from "../src/script-video/narrate.mjs";
@@ -443,4 +443,12 @@ test("normalizeInput: doc_path đi qua realpath — symlink ra ngoài bị chặ
 test("normalizeInput: rate ngoài −50%…+100% bị chặn ngay; trong khoảng qua", async () => {
   for (const rate of ["+500%", "-999%", "+101%", "-51%"]) await rejectsCode(normalizeInput({ doc: okDoc(), rate }), "E_ARG");
   for (const rate of ["+100%", "-50%", "+0%", "+10%"]) assert.equal((await normalizeInput({ doc: okDoc(), rate })).opts.rate, rate);
+});
+
+test("errorPayload: mã hệ thống → E_RUN kèm mã gốc; mã có tài liệu giữ nguyên (kể cả E_GEO_*)", () => {
+  const sys = errorPayload(Object.assign(new Error("open x"), { code: "ENOENT", name: "Error" }));
+  assert.equal(sys.code, "E_RUN"); assert.equal(sys.details[0].original_code, "ENOENT");
+  assert.equal(errorPayload(new Error("không mã")).code, "E_RUN");
+  for (const code of ["E_GEO_VNM", "E_GEO_PATH", "E_GEO_SHA", "E_MAP", "E_FILE"]) assert.equal(errorPayload(Object.assign(new Error("x"), { code })).code, code);
+  assert.deepEqual(errorPayload(new ScriptVideoError("E_DOC", "m", [{ a: 1 }])).details, [{ a: 1 }]);
 });

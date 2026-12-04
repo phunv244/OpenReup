@@ -5,6 +5,7 @@
  */
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { errorPayload } from "./input.mjs";
 import { scriptToVideo } from "./run.mjs";
 
 const file = process.argv[2];
@@ -19,6 +20,6 @@ try {
   console.log(`@@PROGRESS ${JSON.stringify({ pct: 100, label: "Xong", eta: 0, stage: 1 })}`);
   console.log(`@@RESULT ${JSON.stringify(result)}`);
 } catch (e) {
-  console.error(`@@ERROR ${JSON.stringify({ code: e.code ?? "E_RUN", message: e.message, details: (e.details ?? []).slice(0, 10) })}`);
+  console.error(`@@ERROR ${JSON.stringify(errorPayload(e))}`);
   process.exit(1);
 }

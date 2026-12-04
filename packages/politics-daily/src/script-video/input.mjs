@@ -12,6 +12,7 @@ export class ScriptVideoError extends Error {
 export const DEFAULTS = Object.freeze({ voice: "vi-VN-NamMinhNeural", rate: "+0%", pacing: Object.freeze({ minSec: 3, maxSec: 20 }), concurrency: 1, kind: "history" });
 const KINDS_OK = ["history", "video"];
 const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+const RATE_MIN = -50, RATE_MAX = 100; // % so với tốc độ đọc mặc định; ngoài khoảng này giọng méo hoặc edge-tts từ chối ở pha TTS
 
 /** realpath của đường dẫn có thể chưa tồn tại: phân giải tổ tiên gần nhất đã có rồi nối phần còn lại (như validate.mjs). */
 async function realpathLoose(p) {
@@ -53,6 +54,7 @@ export async function normalizeInput(raw, { allowedDirs = [], now = new Date() }
   if (typeof voice !== "string" || !/^[A-Za-z]{2,3}-[A-Za-z]{2,4}-[A-Za-z0-9]+Neural$/.test(voice)) bad("E_ARG", `voice không hợp lệ "${voice}"`);
   const rate = raw.rate ?? DEFAULTS.rate;
   if (typeof rate !== "string" || !/^[+-]\d{1,3}%$/.test(rate)) bad("E_ARG", `rate phải dạng +10% hoặc -5%, nhận "${rate}"`);
+  if (Number.parseInt(rate, 10) < RATE_MIN || Number.parseInt(rate, 10) > RATE_MAX) bad("E_ARG", `rate phải trong ${RATE_MIN}%…+${RATE_MAX}%, nhận "${rate}"`);
   const p = raw.pacing ?? {}, minSec = p.min_sec ?? DEFAULTS.pacing.minSec, maxSec = p.max_sec ?? DEFAULTS.pacing.maxSec;
   if (![minSec, maxSec].every((x) => typeof x === "number" && Number.isFinite(x) && x > 0) || minSec >= maxSec) bad("E_ARG", `pacing cần 0 < min_sec < max_sec, nhận ${minSec}/${maxSec}`);
   const concurrency = raw.concurrency ?? DEFAULTS.concurrency;

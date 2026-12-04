@@ -439,3 +439,8 @@ test("normalizeInput: doc_path đi qua realpath — symlink ra ngoài bị chặ
   const bad = path.join(dir, "bad.json"); await writeFile(bad, '{"scenes": [BÍ-MẬT-XYZ');
   await assert.rejects(normalizeInput({ doc_path: bad }, { allowedDirs: [dir] }), (e) => e.code === "E_ARG" && !/BÍ-MẬT|XYZ/.test(e.message));
 });
+
+test("normalizeInput: rate ngoài −50%…+100% bị chặn ngay; trong khoảng qua", async () => {
+  for (const rate of ["+500%", "-999%", "+101%", "-51%"]) await rejectsCode(normalizeInput({ doc: okDoc(), rate }), "E_ARG");
+  for (const rate of ["+100%", "-50%", "+0%", "+10%"]) assert.equal((await normalizeInput({ doc: okDoc(), rate })).opts.rate, rate);
+});

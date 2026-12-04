@@ -92,3 +92,86 @@ test("UI tĩnh phục vụ ở /canvas/ và /canvas chuyển hướng", async ()
   assert.match(r.body, /canvas\.js/);
   assert.equal((await app.inject({ method: "GET", url: "/canvas" })).statusCode, 302);
 });
+
+const upload = (id, name, buf) => j("POST", `/api/canvas/projects/${id}/assets`, { name, data_base64: buf.toString("base64") });
+
+test("ảnh: >6 MB trả E_IMAGE_BIG (không bị body limit 413 chung chặn), đúng 6 MB còn nhận", async () => {
+  const id = (await j("POST", "/api/canvas/projects", { name: "Ảnh lớn" })).body.project.id;
+  const head = Buffer.from(PNG, "base64");
+  for (const bytes of [6_100_000, 7_000_000, 9_000_000]) {
+    const r = await upload(id, "big.png", Buffer.concat([head, Buffer.alloc(bytes - head.length)]));
+    assert.equal(r.status, 413, String(bytes)); assert.equal(r.body.code, "E_IMAGE_BIG", String(bytes));
+  }
+  assert.equal((await upload(id, "ok.png", Buffer.concat([head, Buffer.alloc(5_900_000)]))).status, 200);
+});
+
+test("ảnh: kiểm magic bytes, từ chối tệp giả/base64 hỏng/tên chỉ có đuôi; chấp nhận png/jpg/webp thật", async () => {
+  const id = (await j("POST", "/api/canvas/projects", { name: "Ảnh giả" })).body.project.id;
+  for (const [name, buf] of [["evil.png", Buffer.from("<html><script>alert(1)</script></html>")], ["x.jpg", Buffer.from("hello")], ["y.webp", Buffer.from("RIFF0000WAVE")]]) {
+    const r = await upload(id, name, buf);
+    assert.equal(r.status, 400, name); assert.equal(r.body.code, "E_IMAGE_TYPE", name);
+  }
+  assert.equal((await j("POST", `/api/canvas/projects/${id}/assets`, { name: "a.png", data_base64: "%%%%not base64!!" })).body.code, "E_IMAGE_TYPE");
+  assert.equal((await upload(id, ".png", Buffer.from(PNG, "base64"))).body.code, "E_IMAGE_TYPE");
+  const jpg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0]), webp = Buffer.concat([Buffer.from("RIFF"), Buffer.alloc(4), Buffer.from("WEBPVP8 ")]);
+  assert.equal((await upload(id, "a.png", Buffer.from(PNG, "base64"))).status, 200);
+  assert.equal((await upload(id, "b.jpg", jpg)).status, 200);
+  assert.equal((await upload(id, "c.webp", webp)).status, 200);
+  assert.equal((await j("GET", `/api/canvas/projects/${id}`)).body.assets.length, 3, "tệp giả không được ghi vào assets/");
+  const f = await app.inject({ method: "GET", url: `/api/canvas/projects/${id}/file/assets/a.png` });
+  assert.equal(f.headers["x-content-type-options"], "nosniff");
+});
+
+test("dự án mẫu không phụ thuộc ffmpeg: PNG dự phòng hợp lệ", async () => {
+  const { gradientPng } = await import("../modules/canvas/samples.mjs");
+  const { sniffImage } = await import("../modules/canvas/repo.mjs");
+  const png = gradientPng("0x1e3a5f", "0x5fd8c4", 64, 36);
+  assert.equal(sniffImage(png), "png");
+  assert.equal(png.readUInt32BE(16), 64); assert.equal(png.readUInt32BE(20), 36);
+});
+
+test("đang chạy: sửa kịch bản bị chặn E_BUSY (tránh lệch cache TTS → edge-tts qua mạng); dừng xong thì sửa được", async () => {
+  const { createCanvasService } = await import("../modules/canvas/service.mjs");
+  const svc = createCanvasService({ onTaskEnd: () => {} }); // không nghe sự kiện end → lượt chạy ở lại trạng thái chạy, xác định
+  const id = (await svc.create({ name: "Khoá sửa" })).project.id;
+  svc.saveScript(id, "Một câu để đọc.");
+  svc.run(id, { from: "script", to: "tts" });
+  try {
+    assert.throws(() => svc.saveScript(id, "Câu khác."), (e) => e.code === "E_BUSY" && e.statusCode === 409);
+    assert.throws(() => svc.run(id, {}), (e) => e.code === "E_BUSY");
+  } finally { svc.stop(id); }
+});
+
+test("chạy cả workflow khi chưa có ảnh bị chặn ngay ở Start (E_NO_IMAGES), không tốn TTS", async () => {
+  const id = (await j("POST", "/api/canvas/projects", { name: "Thiếu ảnh" })).body.project.id;
+  await j("PUT", `/api/canvas/projects/${id}/script`, { text: "Một câu." });
+  const r = await j("POST", `/api/canvas/projects/${id}/run`, {});
+  assert.equal(r.status, 400); assert.equal(r.body.code, "E_NO_IMAGES");
+  assert.equal((await j("GET", `/api/canvas/projects/${id}`)).body.project.run, null);
+});
+
+test("lỗi lạ trả 500 chung, không lộ thông điệp hệ thống; name sai kiểu 400", async () => {
+  const id = (await j("POST", "/api/canvas/projects", { name: "Lỗi lạ" })).body.project.id;
+  const r = await j("PUT", `/api/canvas/projects/${id}/settings`, { name: { toString: 1 } });
+  assert.equal(r.status, 400); assert.equal(r.body.code, "E_ARG");
+  const bad = await j("PUT", `/api/canvas/projects/${id}/settings`, { voice: { toString: 1 } });
+  assert.ok(bad.status < 500, JSON.stringify(bad.body));
+});
+
+test("heal: dự án 'running' còn sót sau restart được đánh dấu E_INTERRUPTED ngay ở danh sách", async () => {
+  const { createCanvasService } = await import("../modules/canvas/service.mjs");
+  const { readProject, saveProject } = await import("../modules/canvas/repo.mjs");
+  const id = (await j("POST", "/api/canvas/projects", { name: "Treo" })).body.project.id;
+  const p = readProject(id); p.run = { id: "r1", status: "running" }; saveProject(p);
+  createCanvasService({ onTaskEnd: () => {} }); // mô phỏng server khởi động lại
+  assert.equal(readProject(id).run.error.code, "E_INTERRUPTED");
+  assert.equal((await j("GET", "/api/canvas/projects")).body.projects.find((x) => x.id === id).run_status, "error");
+});
+
+test("tạo dự án mẫu lỗi ảnh: không để lại dự án dở dang, trả E_SAMPLE", async () => {
+  const { createCanvasService } = await import("../modules/canvas/service.mjs");
+  const before = (await j("GET", "/api/canvas/projects")).body.projects.length;
+  const svc = createCanvasService({ onTaskEnd: () => {}, makeImages: async () => { throw new Error("spawn /secret/path ENOENT"); } });
+  await assert.rejects(svc.create({ name: "Mẫu hỏng", sample: true }), (e) => e.code === "E_SAMPLE" && !/secret/.test(e.message));
+  assert.equal((await j("GET", "/api/canvas/projects")).body.projects.length, before);
+});

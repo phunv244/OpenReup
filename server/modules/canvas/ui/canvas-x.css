@@ -25,3 +25,5 @@
 .node .errbox{white-space:normal}
 #view{cursor:grab}#view.dragging{cursor:grabbing}#view .node,#view .fl{cursor:auto}#view .node{cursor:pointer}
 #hint{left:auto;right:16px;top:200px;transform:none;transform:translateX(-50%);width:320px;background:var(--panel);border:1px solid var(--edge);border-radius:var(--r3);padding:16px;display:flex;flex-direction:column;gap:8px;box-shadow:var(--sh);font-size:12px;color:var(--mu)}#hint[hidden]{display:none}#hint b{color:var(--tx);font-size:13px}#hint .row{display:flex;gap:8px}#hint .btn{flex:1}
+
+.errbox .eb{max-height:96px;overflow-y:auto;overscroll-behavior:contain;padding-right:4px}.errbox .eb>div+div{margin-top:3px;padding-top:3px;border-top:1px dashed #ff6b6b33}.node .errbox{max-width:100%}

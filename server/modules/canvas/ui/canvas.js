@@ -27,7 +27,7 @@ let cur=null,defs={},timer=null,sel=null,z=1,zFit=1,ox=0,oy=0,px=0,py=0,ze=1,bus
 /* ---------- gọi API ---------- */
 async function api(method,url,body){
   let r;try{r=await fetch(API+url,{method,headers:body?{'content-type':'application/json'}:{},body:body?JSON.stringify(body):undefined})}catch(e){throw {code:'E_NET',message:'Không nối được server.'}}
-  const d=await r.json().catch(()=>({}));if(!r.ok||d.ok===false)throw {code:d.code||('HTTP_'+r.status),message:d.error||d.message||'Lỗi không rõ'};return d}
+  const d=await r.json().catch(()=>({}));if(!r.ok||d.ok===false)throw {code:d.code||('HTTP_'+r.status),message:d.error||d.message||'Lỗi không rõ',details:d.details};return d}
 let tt=0;function toast(msg,err){const t=$('#toast');t.textContent=msg;t.className='fl'+(err?' err':'');t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,err?7000:2500)}
 const fail=e=>toast((e.code?e.code+': ':'')+e.message,true);
 const fileUrl=(rel)=>`${API}/projects/${encodeURIComponent(cur.project.id)}/file/${rel.split('/').map(encodeURIComponent).join('/')}`;
@@ -54,14 +54,19 @@ function draw(){const w=$('#wires');const mk=(id,c)=>`<marker id="${id}" viewBox
 
 /* ---------- nội dung node theo trạng thái ---------- */
 const nd=id=>cur?.project.nodes[id]||{status:'wait'};
-const errBox=e=>e?`<div class="errbox"><b>${esc(e.code)}</b>${esc(e.message)}</div>`:'';
+/* Hộp lỗi: gộp dòng trùng (×N), cao tối đa ~96px có thanh cuộn (CSS .errbox .eb) để không che hàng node "Chưa bật". */
+/* Giờ Việt Nam (UTC+7) cho danh sách dự án; ISO không hợp lệ thì hiện nguyên chuỗi. */
+const VNF=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Ho_Chi_Minh',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});
+const vnTime=t=>{const d=new Date(t);return t&&!isNaN(d)?VNF.format(d)+' (VN)':String(t||'')};
+const errLines=e=>{const m=new Map();for(const t of [e.message,...(Array.isArray(e.details)?e.details:[])]){const k=typeof t==='string'?t.trim():JSON.stringify(t);if(k)m.set(k,(m.get(k)||0)+1)}return [...m].map(([k,n])=>n>1?`${k} (×${n})`:k)};
+const errBox=e=>e?`<div class="errbox" title="${esc(e.code)}"><b>${esc(e.code)}</b><div class="eb" tabindex="0">${errLines(e).map(l=>`<div>${esc(l)}</div>`).join('')}</div></div>`:'';
 const mmss=s=>s==null?'':`${Math.floor(s/60)}:${String(Math.round(s%60)).padStart(2,'0')}`;
 function bodyOf(id){
   if(!cur)return '<div class="empty">Chưa mở dự án.</div>';
   const n=nd(id),live=cur.live&&cur.live.node===id?cur.live:null;
   const prog=live?`<div class="status">${esc(live.label||'Đang chạy…')}</div><div class="bar"><i style="width:${Math.max(2,live.pct||0)}%"></i></div>`:(n.status==='run'?`<div class="status">${cur.queue_position?`Đang chờ hàng đợi (vị trí ${cur.queue_position})`:'Đang chạy…'}</div>`:'');
   if(id==='tts')return `<div class="fld">${esc(cur.project.settings.voice)}</div>${prog}${n.status==='done'?`<div class="status">Đã đọc ${n.detail?.sentences??'?'} câu</div>`:''}${errBox(n.error)}`;
-  if(id==='assets'){const a=cur.assets;return `${a.length?`<div class="thumbs">${a.slice(0,6).map(x=>`<img src="${fileUrl('assets/'+x.name)}" alt="${esc(x.name)}" loading="lazy">`).join('')}</div>`:'<div class="empty">Chưa có ảnh. Mở panel để thêm hoặc dùng ảnh mẫu.</div>'}<div class="status">${a.length} ảnh · thư mục assets/ của dự án</div>${errBox(n.error)}`}
+  if(id==='assets'){const a=cur.assets,lk=cur.source_images||0;return `${a.length?`<div class="thumbs">${a.slice(0,6).map(x=>`<img src="${fileUrl('assets/'+x.name)}" alt="${esc(x.name)}" loading="lazy">`).join('')}</div>`:lk?'':'<div class="empty">Chưa có ảnh. Mở panel để thêm hoặc dùng ảnh mẫu.</div>'}<div class="status">${a.length+lk} ảnh${lk?` (${a.length} cục bộ + ${lk} theo link JSON)`:' · thư mục assets/ của dự án'}</div>${errBox(n.error)}`}
   if(id==='render'){const o=cur.project.output;const d=n.detail;
     return `${o?`<video controls preload="metadata" src="${fileUrl('output/'+o.file)}"></video>`:'<div class="fld" style="aspect-ratio:16/9;justify-content:center;color:var(--mu)">Xem trước MP4 sẽ hiện ở đây</div>'}${prog}${d?.duration_sec?`<div class="status">${d.width}×${d.height} · ${mmss(d.duration_sec)}${d.warnings?` · ${d.warnings} cảnh báo`:''}</div>`:''}${errBox(n.error)}`}
   if(id==='export'){const o=cur.project.output;return o?`<div class="fld" style="word-break:break-all">${esc(o.path)}</div><a class="lnk" href="${fileUrl('output/'+o.file)}" target="_blank" rel="noopener">Mở / tải MP4</a>${errBox(n.error)}`:`<div class="empty">Chưa xuất MP4.</div>${errBox(n.error)}`}
@@ -84,7 +89,7 @@ function paint(){
   const s=$('#start');s.disabled=busy||!cur;s.setAttribute('aria-busy',busy);s.querySelector('.sl').textContent=busy?'Đang chạy…':'Start';$('#stopb').disabled=!busy;
   $('#pname').textContent=p?p.name:'Chưa mở dự án';$('#bcn').innerHTML='&nbsp;'+esc(p?.name||'—')+'&nbsp;';
   // kịch bản
-  const ta=$('#stxt');if(ta&&cur){if(cur.source){dirty=false;clearTimeout(st)}if(document.activeElement!==ta&&!dirty&&ta.value!==cur.script)ta.value=cur.script;ta.disabled=busy;ta.readOnly=Boolean(cur.source);$$('#pickScript,[data-a=pickScript]').forEach(b=>b.disabled=Boolean(cur.source));const sc=nd('script');$('#serr').innerHTML=errBox(sc.error);$('#smeta').textContent=sc.error?'Chạy lỗi — sửa kịch bản rồi bấm Start':cur.source?`Chữ lấy từ JSON (chỉ đọc) · ${sc.detail?sc.detail.sentences+' câu':'nạp lại JSON để đổi'}`:sc.detail?`${sc.detail.sentences} câu · ${sc.detail.paragraphs} đoạn · ${sc.detail.chars} ký tự`:(saved||'Chưa chạy')}
+  const ta=$('#stxt');if(ta&&cur){if(cur.source){dirty=false;clearTimeout(st)}if(document.activeElement!==ta&&!dirty&&ta.value!==cur.script)ta.value=cur.script;ta.disabled=busy;ta.readOnly=Boolean(cur.source);$$('#pickScript,[data-a=pickScript]').forEach(b=>b.disabled=Boolean(cur.source));const sc=nd('script');$('#serr').innerHTML=errBox(sc.error);$('#smeta').textContent=sc.error?'Chạy lỗi — sửa kịch bản rồi bấm Start':cur.source?`Chữ lấy từ JSON (chỉ đọc) · ${sc.detail?sc.detail.sentences+' câu':'nạp JSON mới để đổi'}`:sc.detail?`${sc.detail.sentences} câu · ${sc.detail.paragraphs} đoạn · ${sc.detail.chars} ký tự`:(saved||'Chưa chạy')}
   $('#hint').hidden=!!cur;
   $('#qpill').textContent=cur?.busy?(cur.queue_position?`Hàng đợi · vị trí ${cur.queue_position}`:'Đang chạy 1'):'Hàng đợi 0';
   if(sel)fillInsp(sel,true);
@@ -119,7 +124,7 @@ function inspHtml(id){
   if(dis)return h+kv('Trạng thái','Chưa bật')+kv('Lý do',defs[id]?.reason||'')+`<div style="display:flex;gap:8px;margin-top:auto"><button class="btn" style="flex:1" disabled>Chạy node này</button></div>`;
   h+=kv('Trạng thái',({wait:'Chờ',run:'Đang chạy',done:'Xong',error:'Lỗi'})[n.status]||n.status);
   if(n.started_at&&n.ended_at)h+=kv('Thời gian',((Date.parse(n.ended_at)-Date.parse(n.started_at))/1000).toFixed(1)+' giây');
-  if(n.error)h+=errBox(n.error)+(n.error.details?.length?`<div class="logbox">${esc(n.error.details.map(d=>typeof d==='string'?d:JSON.stringify(d)).join('\n'))}</div>`:'');
+  if(n.error)h+=errBox(n.error);
   if(id==='script'){h+=kv('Kịch bản',n.detail?`${n.detail.title||'(không tiêu đề)'} — ${n.detail.sentences} câu`:'Chưa chạy')+`<button class="btn" data-a="pickScript">Chọn file .txt</button>`}
   if(id==='tts'){h+=`<div class="kv"><div class="lab">Giọng (vieneu:&lt;tên&gt;)</div><input type="text" id="ivoice" value="${esc(cur.project.settings.voice)}" ${busy?'disabled':''}></div><button class="btn" data-a="saveVoice" ${busy?'disabled':''}>Lưu giọng</button>`+(n.detail?kv('Đã đọc',`${n.detail.sentences} câu (${n.detail.synthesized} câu mới)`):'')}
   if(id==='assets'){h+=`<div style="display:flex;gap:8px"><button class="btn" style="flex:1" data-a="addImg" ${busy?'disabled':''}>Thêm ảnh</button><button class="btn" style="flex:1" data-a="sample" ${busy?'disabled':''}>Dùng ảnh mẫu</button></div>`+(cur.assets.length?`<div class="thumbs">${cur.assets.map(x=>`<div style="position:relative"><img src="${fileUrl('assets/'+x.name)}" alt="${esc(x.name)}" title="${esc(x.name)}"><button data-del="${esc(x.name)}" aria-label="Xoá ${esc(x.name)}" style="position:absolute;right:4px;top:4px;width:20px;height:20px;border-radius:50%;background:#000b;color:#fff" ${busy?'disabled':''}>×</button></div>`).join('')}</div>`:'<div class="empty">Chưa có ảnh.</div>')+kv('Ảnh được ghép','mỗi ảnh một cảnh, theo thứ tự tên tệp')}
@@ -163,7 +168,7 @@ addEventListener('resize',layout);
 
 /* ---------- menu dự án ---------- */
 async function renderMenu(){const m=$('#pmenu');let list=[];try{list=(await api('GET','/projects')).projects}catch(e){fail(e)}
-  m.innerHTML=`<div class="lab">Dự án (mỗi dự án một thư mục data/projects/…)</div>`+(list.length?list.map(p=>`<div class="li" data-id="${esc(p.id)}" tabindex="0" role="button"><b>${esc(p.name)}</b><small>${esc((p.updated_at||p.created_at||'').slice(0,16).replace('T',' '))}</small></div>`).join(''):'<div class="empty">Chưa có dự án nào.</div>')+
+  m.innerHTML=`<div class="lab">Dự án (mỗi dự án một thư mục data/projects/…)</div>`+(list.length?list.map(p=>`<div class="li" data-id="${esc(p.id)}" tabindex="0" role="button"><b>${esc(p.name)}</b><small>${esc(vnTime(p.updated_at||p.created_at))}</small></div>`).join(''):'<div class="empty">Chưa có dự án nào.</div>')+
    `<div class="lab" style="margin-top:8px">Tạo dự án mới</div><input type="text" id="pnew" placeholder="Tên dự án" aria-label="Tên dự án mới"><div class="row"><button class="btn" style="flex:1" id="pcreate">Tạo trống</button><button class="btn" style="flex:1" id="psample">Tạo từ mẫu</button></div>`;
   m.querySelectorAll('[data-id]').forEach(el=>{const go=()=>openProject(el.dataset.id);el.onclick=go;el.onkeydown=e=>{if(e.key==='Enter')go()}});
   const mk=sample=>async()=>{const name=$('#pnew').value.trim()||(sample?'Demo xưởng in':'Dự án mới');await creating(async()=>{const r=await api('POST','/projects',{name,sample});await openProject(r.project.id)})};

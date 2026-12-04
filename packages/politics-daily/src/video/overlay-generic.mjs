@@ -6,6 +6,7 @@
  */
 import { MAP_INSET, MEDIA_LABEL, genericLayer, mapCovering, textCardLayer } from "../media/cards.mjs";
 import { FPS, sceneCues } from "./overlay-plan.mjs";
+import { SPOKEN_TIMING } from "./spoken.mjs";
 import { chunkSubtitlePhrases } from "./subtitle-phrase.mjs";
 import { sceneSeconds } from "./scene-schema.mjs";
 
@@ -45,7 +46,7 @@ export function planSceneOverlays(doc, { width = 1920, height = 1080 } = {}) {
     };
     const idle = build(null);
     let cursor = 0;
-    for (const c of sceneCues(s, chunkSubtitlePhrases)) {
+    for (const c of sceneCues(s, chunkSubtitlePhrases, SPOKEN_TIMING)) {
       const a = Math.max(c.from, 0), b = Math.min(c.to, dur);
       if (b <= a) continue;
       if (a > cursor) push(idle, cursor, a, cursor === 0 ? { fadeIn: 8 } : {});

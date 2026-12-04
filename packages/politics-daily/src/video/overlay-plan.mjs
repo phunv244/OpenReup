@@ -34,14 +34,19 @@ export function chunkSubtitle(text, maxW = SUBTITLE_MAX_W) {
   return words;
 }
 
-/** Cue phụ đề trong cảnh: [{from, to}] tính bằng giây từ đầu cảnh, thời gian chia theo số ký tự; bỏ đoạn im lặng pad cuối. */
-export function sceneCues(scene, chunk = chunkSubtitle) {
+/**
+ * Cue phụ đề trong cảnh: [{from, to}] tính bằng giây từ đầu cảnh; bỏ đoạn im lặng pad cuối.
+ * Mặc định (bản tin D9) thời gian chia theo số ký tự. `timing` cho kịch bản dựng sẵn: `weigh(mảnh)` = trọng số đọc (số/ngày nở thành chữ),
+ * `lead`/`tail` = im lặng đầu/cuối mỗi câu TTS (giây) không tính vào phần đọc; ranh giới giữa hai mảnh rơi ở lead + phần đọc × tỉ lệ trọng số.
+ */
+export function sceneCues(scene, chunk = chunkSubtitle, { weigh = (p) => [...p].length, lead = 0, tail = 0 } = {}) {
   const segs = scene.meta?.segments ?? [], cues = [];
   let t = 0;
   for (const seg of segs) {
-    const pieces = chunk(seg.text), total = pieces.reduce((a, p) => a + [...p].length, 0) || 1;
-    let at = t;
-    pieces.forEach((p, i) => { const end = i === pieces.length - 1 ? t + seg.duration : at + (seg.duration * [...p].length) / total; cues.push({ from: at, to: end, text: p }); at = end; });
+    const pieces = chunk(seg.text), ws = pieces.map(weigh), total = ws.reduce((a, b) => a + b, 0) || 1;
+    const pad = Math.min(lead + tail, seg.duration * 0.5), l = pad ? (lead / (lead + tail)) * pad : 0, span = seg.duration - pad;
+    let at = t, acc = 0;
+    pieces.forEach((p, i) => { acc += ws[i]; const end = i === pieces.length - 1 ? t + seg.duration : t + l + (span * acc) / total; cues.push({ from: at, to: end, text: p }); at = end; });
     t += seg.duration;
   }
   return cues;

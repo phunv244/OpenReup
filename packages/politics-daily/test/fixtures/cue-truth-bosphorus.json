@@ -1,0 +1,119 @@
+{
+ "_doc": "Đo thật 04/12/2026: vi-VN-NamMinhNeural, edge-tts 7.4.2. D = thời lượng clip câu; truths[k-1] = thời điểm (s, từ đầu clip) bắt đầu đọc mảnh k (k≥1), lấy từ tổng hợp tiền tố câu + ffmpeg silencedetect. Sinh bởi script đo của Developer (không phải số ước lượng).",
+ "sentences": [
+  {
+   "pieces": [
+    "Một eo biển chỗ hẹp nhất chỉ khoảng 700 mét,",
+    "nhưng có thể quyết định",
+    "tàu chiến nào được vào Biển Đen."
+   ],
+   "D": 6.168,
+   "truths": [
+    2.950895,
+    4.015871
+   ]
+  },
+  {
+   "pieces": [
+    "Biển Đen đang nóng trở lại:",
+    "tàu thương mại bị tấn công,",
+    "và Thổ Nhĩ Kỳ, nước giữ eo biển,",
+    "cảnh báo cả Nga lẫn Ukraine."
+   ],
+   "D": 8.184,
+   "truths": [
+    1.912565,
+    3.372413,
+    5.7914200000000005
+   ]
+  },
+  {
+   "pieces": [
+    "Năm 1915, liên quân Anh,",
+    "Pháp cùng quân Úc",
+    "và New Zealand đánh vào Constantinople",
+    "để mở đường tiếp tế cho Nga."
+   ],
+   "D": 8.304,
+   "truths": [
+    3.0482519999999997,
+    3.9392479999999996,
+    5.852080000000001
+   ]
+  },
+  {
+   "pieces": [
+    "Chiến dịch Dardanelles thất bại",
+    "sau gần một năm,",
+    "hàng chục nghìn người thiệt mạng."
+   ],
+   "D": 4.968,
+   "truths": [
+    1.7730430000000001,
+    2.7354600000000002
+   ]
+  },
+  {
+   "pieces": [
+    "Ngày 20/7/1936,",
+    "tại Montreux,",
+    "các nước ký công ước trao cho Thổ Nhĩ Kỳ",
+    "quyền kiểm soát eo biển."
+   ],
+   "D": 8.136,
+   "truths": [
+    3.2518130000000003,
+    4.233734,
+    6.230892
+   ]
+  },
+  {
+   "pieces": [
+    "Khi có chiến tranh,",
+    "Ankara được hạn chế tàu chiến."
+   ],
+   "D": 4.032,
+   "truths": [
+    1.3486879999999999
+   ]
+  },
+  {
+   "pieces": [
+    "Cuối tháng 2/2022,",
+    "khi chiến tranh Ukraine nổ ra,",
+    "Ankara viện dẫn công ước này",
+    "để hạn chế tàu chiến qua eo."
+   ],
+   "D": 8.544,
+   "truths": [
+    2.7118700000000002,
+    4.608079,
+    6.319313000000001
+   ]
+  },
+  {
+   "pieces": [
+    "Mỗi lần Biển Đen nóng lên,",
+    "eo biển lại thành tâm điểm."
+   ],
+   "D": 4.104,
+   "truths": [
+    1.910375
+   ]
+  },
+  {
+   "pieces": [
+    "Một đường nước nhỏ,",
+    "một thỏa thuận gần trăm năm tuổi,",
+    "được cho là góp phần",
+    "giữ cho cuộc chiến đỡ lan rộng."
+   ],
+   "D": 6.648,
+   "truths": [
+    1.5916689999999998,
+    3.463166,
+    4.492688
+   ]
+  }
+ ]
+}

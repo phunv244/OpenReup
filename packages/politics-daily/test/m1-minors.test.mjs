@@ -6,9 +6,48 @@ import os from "node:os";
 import path from "node:path";
 import { MEDIA_LABEL, textCardLayer } from "../src/media/cards.mjs";
 import { planSceneOverlays } from "../src/video/overlay-generic.mjs";
+import { sceneCues } from "../src/video/overlay-plan.mjs";
+import { spokenSyllables, spokenWeight } from "../src/video/spoken.mjs";
 import { chunkSubtitlePhrases } from "../src/video/subtitle-phrase.mjs";
 
 const tmp = () => mkdtemp(path.join(os.tmpdir(), "s2v-m1m-"));
+
+// ---------- F4 ----------
+const truth = JSON.parse(await readFile(new URL("./fixtures/cue-truth-bosphorus.json", import.meta.url), "utf8"));
+
+test("F4: cue giữa câu lệch ≤ 0,5 s so với lúc đọc thật (21 điểm đo bằng edge-tts trên kịch bản Bosphorus)", () => {
+  let n = 0, worst = 0;
+  truth.sentences.forEach((r, i) => {
+    const scene = { id: `c${i}`, type: "card", narration: "x", card: { kind: "title", title: "T" }, tts_sec: r.D, meta: { audio_start: 0, segments: [{ id: `c${i}#0`, text: r.pieces.join(" "), duration: r.D }] } };
+    const p = planSceneOverlays({ scenes: [scene] });
+    assert.deepEqual(p.errors, []);
+    const layers = p.scenes[0].layers;
+    // Phụ đề đi theo cùng bộ chia cụm với sản xuất; số lớp = số mảnh (đã đối chiếu với lúc đo).
+    assert.equal(layers.length, r.pieces.length, `câu ${i}: số cue khác số mảnh đã đo (bộ chia cụm đổi → đo lại fixture)`);
+    for (let k = 1; k < r.pieces.length; k++) {
+      const d = layers[k].from / 30 - r.truths[k - 1];
+      worst = Math.max(worst, Math.abs(d)); n++;
+      assert.ok(Math.abs(d) <= 0.5, `câu ${i} mảnh ${k} "${r.pieces[k]}": cue ${(layers[k].from / 30).toFixed(2)} s, đọc thật ${r.truths[k - 1]} s, lệch ${d.toFixed(2)}`);
+    }
+  });
+  assert.equal(n, 21);
+  assert.ok(worst <= 0.5);
+});
+
+test("F4: sceneCues mặc định (bản tin D9) vẫn chia theo ký tự, không đổi", () => {
+  const scene = { meta: { segments: [{ text: "ab cd", duration: 4 }] } };
+  const cues = sceneCues(scene, () => ["ab", "cdef"]);
+  assert.deepEqual(cues.map((c) => [+c.from.toFixed(3), +c.to.toFixed(3)]), [[0, 1.333], [1.333, 4]]);
+});
+
+test("F4: spokenSyllables nở số/ngày/đơn vị thành dạng đọc", () => {
+  assert.equal(spokenSyllables("20/7/1936").join(" "), "hai mươi tháng bảy năm một nghìn chín trăm ba mươi sáu");
+  assert.equal(spokenSyllables("2022").length, 7);
+  assert.equal(spokenSyllables("12,5%").join(" "), "mười hai phẩy năm phần trăm");
+  assert.equal(spokenSyllables("3,5 km").length, 6);
+  assert.ok(spokenWeight("Constantinople.") > spokenWeight("Nga"));
+});
+
 // ---------- F5 ----------
 test("F5: cảnh card trong kịch bản có nhãn ĐỒ HỌA MINH HỌA ở mọi lớp, không có dòng ghi công ảnh", () => {
   const scene = { id: "s4", type: "card", narration: "x", card: { kind: "title", title: "Tiêu đề" }, tts_sec: 6, meta: { audio_start: 0, segments: [{ id: "s4#0", text: "Câu một của thẻ.", duration: 3 }, { id: "s4#1", text: "Câu hai của thẻ.", duration: 3 }] } };

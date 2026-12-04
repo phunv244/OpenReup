@@ -10,7 +10,7 @@ import { outDirOf, renderScenesVideo, sampleTreeMem } from "../video/render.mjs"
 import { planSceneOverlays } from "../video/overlay-generic.mjs";
 import { validateScenes } from "../video/validate.mjs";
 import { ScriptVideoError, normalizeInput } from "./input.mjs";
-import { prepareMedia } from "./media.mjs";
+import { checkLocalFiles, prepareMedia } from "./media.mjs";
 import { validateMapSpec } from "../media/map.mjs";
 import { narrateScenes, splitSentences } from "./narrate.mjs";
 
@@ -61,6 +61,7 @@ export async function scriptToVideo(raw, { outRoot, allowedDirs = [], edgeBin, g
     const outDir = outDirOf(outRoot, doc.kind, doc.date, opts.jobId);
     if (await access(outDir).then(() => true, () => false)) throw new ScriptVideoError("E_ARG", `thư mục ra đã tồn tại, không ghi đè: ${outDir}; đổi job_id`); // kiểm trước TTS/media/bundle
     const warnings = precheck(doc, { allowedDirs: dirs, pacing: opts.pacing }).map((w) => ({ code: w.code, scene_id: w.scene_id, message: w.message }));
+    await checkLocalFiles(doc); // tệp cục bộ thiếu → E_FILE ngay, không tốn TTS
     await mkdir(workDir, { recursive: true });
     try {
       const media = await prepareMedia(doc, { workDir, cacheDir, allowedDirs, geoVnmDir: geoVnmDir ?? cfg.geoVnmDir, deps });

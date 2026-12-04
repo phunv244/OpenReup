@@ -9,6 +9,8 @@ import { planSceneOverlays } from "../src/video/overlay-generic.mjs";
 import { sceneCues } from "../src/video/overlay-plan.mjs";
 import { spokenSyllables, spokenWeight } from "../src/video/spoken.mjs";
 import { chunkSubtitlePhrases } from "../src/video/subtitle-phrase.mjs";
+import { ScriptVideoError } from "../src/script-video/input.mjs";
+import { scriptToVideo } from "../src/script-video/run.mjs";
 
 const tmp = () => mkdtemp(path.join(os.tmpdir(), "s2v-m1m-"));
 
@@ -64,6 +66,29 @@ test("F5: textCardLayer không truyền label thì đầu ra y như D9 (không c
   const c = textCardLayer({ title: "Tiêu đề", subtitle: "Phụ đề", label: MEDIA_LABEL.graphic });
   assert.ok(c.svg.includes(MEDIA_LABEL.graphic));
   assert.equal(c.boxes.length, a.boxes.length + 1);
+});
+
+// ---------- F2 ----------
+test("F2: image cục bộ không tồn tại → E_FILE có details, trước media/TTS, không tạo thư mục việc", async () => {
+  const dir = await tmp(), out = await tmp(), calls = [];
+  const spy = (n) => async () => { calls.push(n); throw new Error("không được gọi"); };
+  const doc = { schema: "openreup.scenes/1", aspect: "16:9", kind: "history", scenes: [{ id: "s1", type: "image", narration: "Xin chào các bạn.", image: path.join(dir, "khong-ton-tai.jpg"), credit: { author: "A", license: "Public domain", source_page: "https://commons.wikimedia.org/wiki/File:X.jpg" } }] };
+  await assert.rejects(
+    scriptToVideo({ doc, job_id: "f2" }, { outRoot: out, allowedDirs: [dir], deps: { config: {}, resolve: spy("resolve"), convert: spy("convert"), narrate: spy("narrate"), render: spy("render") } }),
+    (e) => e instanceof ScriptVideoError && e.code === "E_FILE" && e.details[0].scene_id === "s1" && /khong-ton-tai\.jpg/.test(e.details[0].path) && e.details[0].reason === "không tồn tại",
+  );
+  assert.deepEqual(calls, []);
+  assert.deepEqual(await readdir(out), [], "chưa tạo thư mục việc");
+});
+
+test("F2: image cục bộ là thư mục → E_FILE; tệp có thật thì qua kiểm sớm", async () => {
+  const dir = await tmp(), out = await tmp(), real = path.join(dir, "ok.jpg");
+  await writeFile(real, "x");
+  const sub = path.join(dir, "thu-muc.jpg");
+  await mkdir(sub);
+  const mk = (image) => ({ schema: "openreup.scenes/1", aspect: "16:9", kind: "history", scenes: [{ id: "s1", type: "image", narration: "Xin chào các bạn.", image, credit: { author: "A", license: "Public domain", source_page: "https://commons.wikimedia.org/wiki/File:X.jpg" } }] });
+  await assert.rejects(scriptToVideo({ doc: mk(sub), job_id: "f2d" }, { outRoot: out, allowedDirs: [dir], deps: { config: {} } }), (e) => e.code === "E_FILE" && e.details[0].reason === "không phải tệp");
+  await assert.rejects(scriptToVideo({ doc: mk(real), job_id: "f2ok" }, { outRoot: out, allowedDirs: [dir], deps: { config: {}, resolve: async () => ({}), narrate: async () => { throw new Error("tới TTS"); } } }), /tới TTS/);
 });
 
 // ---------- F6 ----------

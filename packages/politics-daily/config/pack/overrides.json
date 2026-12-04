@@ -1,25 +1,430 @@
 {
-  "_doc": "Quyết định thủ công cho chỗ md không đủ thông tin; khóa fact = tiền tố text đã làm sạch. Mọi mục áp dụng đều gắn override:true trong fixture.",
-  "T1": {
-    "facts": {
-      "Số người chết ở Kiev ngày 2/12": { "party": "BBC, Meduza (10 người ở Kiev; 25 toàn Ukraine) và Tuổi Trẻ dẫn Kyiv Independent/AFP (9 người; 24 toàn Ukraine)" },
-      "Cáo buộc Nga": { "status": "THEO_BEN", "party": "phía Ukraine và Đức (phía Nga nói mục tiêu là hạ tầng năng lượng và hậu cần)" }
+  "_doc": "Quyết định biên tập thủ công. Mỗi mục: topic, match (≥20 ký tự, tiền tố DUY NHẤT của text đã làm sạch), decided_by, reason, và set|replace. Mục không khớp đúng 1 dữ kiện, hoặc không dùng tới → build lỗi. speakers: khóa 'T<n>|<tên người nói>'.",
+  "entries": [
+    {
+      "topic": "T1",
+      "match": "Đại sứ quán Đức và Nhà hát Opera bị hư hại",
+      "decided_by": "PM (giao 9eaab8b0, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
+      "reason": "Tách phần hư hại (nhiều nguồn) khỏi lời đại sứ Ruge (một nguồn, có số thương vong).",
+      "replace": [
+        {
+          "text": "Đại sứ quán Đức và Nhà hát Opera bị hư hại",
+          "status": "XAC_NHAN",
+          "source_refs": [
+            "BBC",
+            "Meduza",
+            "Tuổi Trẻ"
+          ]
+        },
+        {
+          "text": "Không nhân viên đại sứ quán nào bị thương, nhưng ít nhất 1 người chết ngay bên ngoài đại sứ quán",
+          "status": "THEO_BEN",
+          "party": "Đại sứ Đức Ruge (qua BBC)",
+          "casualty": {
+            "killed": [
+              1
+            ],
+            "injured": null,
+            "scope": "bên ngoài Đại sứ quán Đức, Kiev"
+          },
+          "source_refs": [
+            "BBC"
+          ]
+        }
+      ]
+    },
+    {
+      "topic": "T1",
+      "match": "Nghệ sĩ Oleksandr Melnyk thiệt mạng",
+      "decided_by": "PM (giao 9eaab8b0, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
+      "reason": "Khai báo số thương vong có cấu trúc; bên công bố là các nguồn đưa tin.",
+      "set": {
+        "casualty": {
+          "killed": [
+            1
+          ],
+          "injured": null,
+          "scope": "Kiev, đòn tấn công 2/12"
+        }
+      }
+    },
+    {
+      "topic": "T1",
+      "match": "\"Ít nhất 20 người chết trong 3 ngày\"",
+      "decided_by": "PM (giao 9eaab8b0, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
+      "reason": "CẦN KIỂM: Data Analyst chưa đối chiếu được con số; giữ ẩn, kể cả trong summary/timeline.",
+      "set": {
+        "casualty": {
+          "killed": [
+            20
+          ],
+          "injured": null,
+          "scope": "Ukraine, 1–3/12"
+        },
+        "hidden_terms": [
+          "ít nhất 20 người"
+        ]
+      }
+    },
+    {
+      "topic": "T1",
+      "match": "Số người chết ở Kiev ngày 2/12",
+      "decided_by": "PM (giao 9eaab8b0, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
+      "reason": "MÂU THUẪN: tách theo phạm vi và ghi từng con số kèm nguồn (variants).",
+      "replace": [
+        {
+          "text": "Số người chết ở Kiev ngày 2/12",
+          "status": "MAU_THUAN",
+          "party": "BBC, Meduza, Tuổi Trẻ, Kyiv Independent",
+          "casualty": {
+            "killed": [
+              9,
+              10
+            ],
+            "injured": null,
+            "scope": "Kiev, 2/12"
+          },
+          "variants": [
+            {
+              "value": "10 người",
+              "outlets": [
+                "BBC",
+                "Meduza"
+              ]
+            },
+            {
+              "value": "9 người",
+              "outlets": [
+                "Tuổi Trẻ",
+                "Kyiv Independent"
+              ]
+            }
+          ],
+          "source_refs": [
+            "BBC",
+            "Meduza",
+            "Tuổi Trẻ",
+            "Kyiv Independent"
+          ]
+        },
+        {
+          "text": "Số người chết trên toàn Ukraine ngày 2/12",
+          "status": "MAU_THUAN",
+          "party": "BBC, Tuổi Trẻ dẫn AFP",
+          "casualty": {
+            "killed": [
+              24,
+              25
+            ],
+            "injured": null,
+            "scope": "toàn Ukraine, 2/12"
+          },
+          "variants": [
+            {
+              "value": "25 người",
+              "outlets": [
+                "BBC"
+              ]
+            },
+            {
+              "value": "24 người",
+              "outlets": [
+                "Tuổi Trẻ dẫn AFP"
+              ]
+            }
+          ],
+          "source_refs": [
+            "BBC",
+            "Tuổi Trẻ"
+          ]
+        }
+      ]
+    },
+    {
+      "topic": "T1",
+      "match": "Mức độ thiệt hại lưới điện ngày 4/12",
+      "decided_by": "PM (giao 9eaab8b0, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
+      "reason": "Nhiều nhãn THEO: giữ đủ lời của từng bên, mỗi bên một dữ kiện, thêm dữ kiện chung hai bên đều xác nhận.",
+      "replace": [
+        {
+          "text": "Mất điện ở một số khu vực của 4 tỉnh Dnipropetrovsk, Zaporizhzhia, Sumy và Kharkiv (không phải toàn tỉnh); mất điện quy mô lớn ở Dnipropetrovsk và Zaporizhzhia",
+          "status": "THEO_BEN",
+          "party": "Ukraine (Ukrenergo)",
+          "source_refs": [
+            "Ukrinform"
+          ]
+        },
+        {
+          "text": "Đã đánh các trạm biến áp 330 kV ở Bila Tserkva (tỉnh Kiev) và Dnipro, cùng một tàu chở hàng \"chở vũ khí\" ở phía tây nam Odesa",
+          "status": "THEO_BEN",
+          "party": "Bộ Quốc phòng Nga",
+          "source_refs": [
+            "TASS"
+          ]
+        },
+        {
+          "text": "Có đòn đánh vào trạm biến áp ở tỉnh Kiev và Dnipro (hai bên cùng xác nhận)",
+          "status": "THEO_BEN",
+          "party": "Ukraine và Bộ Quốc phòng Nga",
+          "source_refs": [
+            "Ukrinform",
+            "TASS"
+          ]
+        }
+      ]
+    },
+    {
+      "topic": "T1",
+      "match": "57,8 tỷ euro. Đây là số tiền",
+      "decided_by": "PM (giao 9eaab8b0, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
+      "reason": "CẦN KIỂM: chỉ TASS nêu; ẩn con số.",
+      "set": {
+        "hidden_terms": [
+          "57,8"
+        ]
+      }
+    },
+    {
+      "topic": "T1",
+      "match": "Khoảng 300 tên lửa Patriot",
+      "decided_by": "PM (giao 9eaab8b0, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
+      "reason": "CẦN KIỂM: một nguồn gốc (phỏng vấn BNR); ẩn con số và lời bác bỏ đi kèm.",
+      "set": {
+        "hidden_terms": [
+          "300 tên lửa",
+          "Patriot",
+          "Mỹ trì hoãn",
+          "Mỹ không chặn"
+        ]
+      }
+    },
+    {
+      "topic": "T1",
+      "match": "Cáo buộc Nga \"nhắm vào dân thường\"",
+      "decided_by": "PM (giao 9eaab8b0, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
+      "reason": "Tách lời hai phía: Ukraine và Đức cáo buộc; phía Nga nêu mục tiêu khác. Md không gắn nhãn nên quyết định thủ công.",
+      "replace": [
+        {
+          "text": "Nga nhắm vào dân thường",
+          "status": "THEO_BEN",
+          "party": "Ukraine và Đức",
+          "source_refs": []
+        },
+        {
+          "text": "Mục tiêu là hạ tầng năng lượng và hậu cần",
+          "status": "THEO_BEN",
+          "party": "Nga",
+          "source_refs": []
+        }
+      ]
+    },
+    {
+      "topic": "T2",
+      "match": "Nguồn gốc là Social Design Agency",
+      "decided_by": "PM (giao 9eaab8b0, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
+      "reason": "CẦN KIỂM: chưa có nguồn thứ hai.",
+      "set": {
+        "hidden_terms": [
+          "Social Design Agency",
+          "Gambashidze"
+        ]
+      }
+    },
+    {
+      "topic": "T2",
+      "match": "Bộ Quốc phòng Nga cáo buộc châu Âu",
+      "decided_by": "PM (giao 9eaab8b0, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
+      "reason": "Tách lời Bộ Quốc phòng Nga khỏi lời Phó Thủ tướng Golikova.",
+      "replace": [
+        {
+          "text": "Cáo buộc châu Âu định cô lập Kaliningrad bằng UAV vào đầu năm 2027 và dọa \"đáp trả\"",
+          "status": "THEO_BEN",
+          "party": "Bộ Quốc phòng Nga",
+          "source_refs": []
+        },
+        {
+          "text": "Kaliningrad có đủ nguồn dự trữ",
+          "status": "THEO_BEN",
+          "party": "Phó Thủ tướng Golikova (Nga)",
+          "source_refs": []
+        }
+      ]
+    },
+    {
+      "topic": "T3",
+      "match": "Ít nhất 150 vụ tấn công tàu",
+      "decided_by": "PM (giao 9eaab8b0, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
+      "reason": "Thương vong cần bên công bố: Al Jazeera dẫn IMO; VietnamPlus dẫn Anadolu.",
+      "set": {
+        "party": "Al Jazeera dẫn IMO; VietnamPlus dẫn Anadolu (UKMTO và phía Iran)",
+        "casualty": {
+          "killed": [
+            26
+          ],
+          "injured": null,
+          "scope": "tàu ở Hormuz và vùng lân cận, đến 2/12"
+        }
+      }
+    },
+    {
+      "topic": "T3",
+      "match": "52 người bị thương; tháng 10",
+      "decided_by": "PM (giao 9eaab8b0, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
+      "reason": "CẦN KIỂM: một nguồn; ẩn số bị thương và số vụ tháng 10, cắt khỏi summary.",
+      "set": {
+        "casualty": {
+          "killed": null,
+          "injured": [
+            52
+          ],
+          "scope": "tàu ở Hormuz và vùng lân cận"
+        },
+        "hidden_terms": [
+          "52 người bị thương",
+          "35 vụ"
+        ],
+        "redactions": [
+          {
+            "find": " và 52 người bị thương",
+            "replace": ""
+          }
+        ]
+      }
+    },
+    {
+      "topic": "T3",
+      "match": "Radar Patriot ở Bahrain",
+      "decided_by": "PM (giao 9eaab8b0, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
+      "reason": "CẦN KIỂM: chưa đọc được bài NYT gốc; ẩn mọi câu nhắc radar và lời phản hồi của Lầu Năm Góc đi kèm.",
+      "set": {
+        "hidden_terms": [
+          "radar",
+          "Patriot",
+          "Parnell",
+          "phần lớn thông tin này không chính xác"
+        ]
+      }
+    },
+    {
+      "topic": "T3",
+      "match": "Mỹ mất 3 UAV trong 72 giờ",
+      "decided_by": "PM (giao 9eaab8b0, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
+      "reason": "CẦN KIỂM: nguồn giấu tên; ẩn các con số.",
+      "set": {
+        "hidden_terms": [
+          "Gray Eagle",
+          "MQ-9",
+          "MQ-1C",
+          "3 UAV"
+        ]
+      }
+    },
+    {
+      "topic": "T3",
+      "match": "Iran bắn hạ UAV trinh sát",
+      "decided_by": "PM (giao 9eaab8b0, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
+      "reason": "CẦN KIỂM: chưa có phản hồi của Mỹ.",
+      "set": {
+        "hidden_terms": [
+          "UAV trinh sát"
+        ]
+      }
+    },
+    {
+      "topic": "T4",
+      "match": "Ủy ban dự định ra trát",
+      "decided_by": "PM (giao 9eaab8b0, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
+      "reason": "CẦN KIỂM: cần nguồn thứ hai.",
+      "set": {
+        "hidden_terms": [
+          "triệu tập Hội đồng quản trị"
+        ]
+      }
+    },
+    {
+      "topic": "T4",
+      "match": "Nvidia tài trợ 25 triệu USD",
+      "decided_by": "PM (giao 9eaab8b0, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
+      "reason": "Giữ lại chi tiết \"ông Huang xác nhận tại phiên điều trần\" bị cắt cùng chú thích nguồn.",
+      "set": {
+        "text": "Nvidia tài trợ 25 triệu USD cho dự án phòng khiêu vũ ở Nhà Trắng, vài tháng trước khi được phép bán chip H200 sang Trung Quốc; ông Huang xác nhận tại phiên điều trần"
+      }
+    },
+    {
+      "topic": "T4",
+      "match": "Quan hệ của Alice Huang",
+      "decided_by": "PM (giao 9eaab8b0, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
+      "reason": "Tách cáo buộc của quan chức Mỹ khỏi lời phủ nhận của ông Huang; mỗi bên một dữ kiện.",
+      "replace": [
+        {
+          "text": "Cáo buộc về quan hệ của Alice Huang với tình báo Trung Quốc",
+          "status": "THEO_BEN",
+          "party": "quan chức Mỹ (qua BBC)",
+          "source_refs": [
+            "BBC"
+          ]
+        },
+        {
+          "text": "Không tin bà Alice Huang là điệp viên",
+          "status": "THEO_BEN",
+          "party": "Jensen Huang (qua BBC)",
+          "source_refs": [
+            "BBC"
+          ]
+        }
+      ]
+    },
+    {
+      "topic": "T4",
+      "match": "Megaspeed chuyển chip sang Trung Quốc",
+      "decided_by": "PM (giao 9eaab8b0, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
+      "reason": "Tách ba bên: chính quyền Mỹ, Nvidia, ông Huang; mỗi lời có tên bên.",
+      "replace": [
+        {
+          "text": "Điều tra từ năm 2024 việc Megaspeed chuyển chip sang Trung Quốc",
+          "status": "THEO_BEN",
+          "party": "chính quyền Mỹ (qua BBC)",
+          "source_refs": [
+            "BBC"
+          ]
+        },
+        {
+          "text": "Đưa Megaspeed vào danh sách cấm giao hàng từ tháng 6/2025; cuộc điều tra nội bộ \"không tìm thấy bằng chứng\"",
+          "status": "THEO_BEN",
+          "party": "Nvidia (qua BBC)",
+          "source_refs": [
+            "BBC"
+          ]
+        },
+        {
+          "text": "Trong chuyến thăm năm 2025, phía Megaspeed \"có vẻ không muốn chúng tôi xem một số thùng hàng\"",
+          "status": "THEO_BEN",
+          "party": "Jensen Huang (qua BBC)",
+          "source_refs": [
+            "BBC"
+          ]
+        }
+      ]
+    },
+    {
+      "topic": "T4",
+      "match": "Trump nói Bộ Tư pháp hiện chưa",
+      "decided_by": "PM (giao 9eaab8b0, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
+      "reason": "Dữ kiện là lời Trump, nêu bên công bố.",
+      "set": {
+        "text": "Bộ Tư pháp hiện chưa điều tra ông Huang",
+        "status": "THEO_BEN",
+        "status_inferred": false,
+        "party": "Trump (qua BBC)"
+      }
     }
-  },
-  "T2": {
-    "speakers": { "Chuyên gia Mark Galeotti": "Chuyên gia độc lập (The Spectator)" },
-    "facts": {
-      "Nga triệu tập đại sứ Anh và Pháp": { "party": "TASS, Tuổi Trẻ, BBC, tiêu đề Reuters" }
-    }
-  },
-  "T3": {
-    "facts": {
-      "Ít nhất 150 vụ tấn công tàu": { "party": "Al Jazeera dẫn IMO; VietnamPlus dẫn Anadolu (UKMTO và phía Iran)" }
-    }
-  },
-  "T4": {
-    "facts": {
-      "Trump nói Bộ Tư pháp": { "status": "THEO_BEN", "party": "Trump (qua BBC)" }
+  ],
+  "speakers": {
+    "T2|Chuyên gia Mark Galeotti": {
+      "party": "Chuyên gia (bình luận trên The Spectator)",
+      "via": "BBC",
+      "decided_by": "PM (giao 9eaab8b0, 05/12/2026); Developer soạn từ nội dung md, chờ Research Lead xác nhận",
+      "reason": "Bỏ chữ \"độc lập\" (không có căn cứ trong md); nguồn đưa lời là BBC."
     }
   }
 }

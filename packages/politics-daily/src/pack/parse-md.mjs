@@ -1,22 +1,48 @@
-// Chuyển gói nội dung Research (markdown) → fixture JSON theo chủ đề. Hàm thuần, không I/O.
-import { imageBlockReason } from "./rules.mjs";
+// Chuyển gói nội dung Research (markdown) → fixture nội bộ theo chủ đề. Hàm thuần, không I/O.
+import { CASUALTY_RE, NOTE_RE, STATUS_TAG_RE, hasHidden, hiddenTerms, imageBlockReason, scrubNarrative, sentences } from "./rules.mjs";
 
-export const SCHEMA_VERSION = 1;
-const YEAR = 2026;
+export const SCHEMA_VERSION = 2;
 const STRENGTH = ["XAC_NHAN", "THEO_BEN", "MAU_THUAN", "CAN_KIEM"]; // càng về sau càng chặt
 const TAGS = [
   [/^XÁC NHẬN$/i, "XAC_NHAN"], [/^THEO\b/i, "THEO_BEN"], [/^MÂU THUẪN$/i, "MAU_THUAN"], [/^CẦN KIỂM$/i, "CAN_KIEM"],
 ];
-const CASUALTY_RE = /thiệt mạng|người chết|\bchết\b|bị thương|tử vong|thương vong|thủy thủ/i;
 const SECTIONS = [
   ["summary", /^Tóm tắt/], ["context", /^Bối cảnh/], ["parties", /^Các bên/], ["timeline", /^Mốc thời gian/],
   ["facts", /^Dữ kiện chính/], ["quotes", /^Phát ngôn/], ["sources", /^Nguồn/], ["images", /^Ảnh/], ["watch", /^Cần theo dõi/],
 ];
+export const MIN_MATCH = 20;
 
 const strip = (s) => s.replace(/\*\*/g, "").replace(/\s+/g, " ").trim();
 const cells = (line) => line.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
 const isSep = (line) => /^\|?\s*:?-{2,}/.test(line.trim().replace(/^\|/, "").trim());
 
+// ---------- ngày/giờ ----------
+/** "2026-12-04" → {y, m, d}. Lỗi nếu md không có ngày của gói. */
+export function parsePackDate(md) {
+  const m = md.match(/^date:\s*(\d{4})-(\d{2})-(\d{2})\s*$/m);
+  if (!m) throw new Error("Gói Research thiếu `date: YYYY-MM-DD` ở front-matter");
+  return { y: Number(m[1]), m: Number(m[2]), d: Number(m[3]) };
+}
+/** Tin có tháng lớn hơn tháng của gói thì thuộc năm trước (qua ranh giới năm). */
+export const yearFor = (month, pack) => (month > pack.m ? pack.y - 1 : pack.y);
+const pad = (n) => String(n).padStart(2, "0");
+
+function toIso(s, pack) {
+  const m = s.match(/(\d{2})\/(\d{2})\s+(\d{2}):(\d{2})/);
+  if (!m) return null;
+  const [day, mon] = [Number(m[1]), Number(m[2])];
+  if (mon < 1 || mon > 12 || day < 1 || day > 31) return null;
+  return `${yearFor(mon, pack)}-${pad(mon)}-${pad(day)}T${m[3]}:${m[4]}:00Z`; // cột nguồn ghi giờ UTC
+}
+
+/** "04/12 14:39" → "2026-12-04 14:39"; chỉ đổi dd/mm đứng đầu, không đụng mm/yyyy hay dd/mm/yyyy. */
+export function normalizeTimeVn(s, pack) {
+  const m = s.match(/^(\d{2})\/(\d{2})(?![\d/])/);
+  if (!m || Number(m[2]) < 1 || Number(m[2]) > 12) return s;
+  return `${yearFor(Number(m[2]), pack)}-${m[2]}-${m[1]}${s.slice(m[0].length)}`;
+}
+
+// ---------- khung md ----------
 export function splitTopics(md) {
   const out = [];
   let cur = null;
@@ -58,6 +84,7 @@ function bullets(lines) {
 }
 const table = (lines) => lines.filter((l) => l.trim().startsWith("|")).filter((l, i) => i > 0 && !isSep(l)).map(cells);
 
+// ---------- dữ kiện ----------
 function parseTags(raw) {
   const found = [];
   for (const m of raw.replace(/\*\*/g, "").matchAll(/\[([^\]]+)\]/g)) {
@@ -67,32 +94,89 @@ function parseTags(raw) {
   return found;
 }
 
-function parentheticals(raw) {
-  return [...raw.replace(/\*\*/g, "").matchAll(/\(([^()]*)\)/g)].map((m) => m[1]).filter((p) => !/^link$/i.test(p));
+/** Tên outlet (nằm trong sources[] của chủ đề) xuất hiện trong chuỗi nguồn kiểu "BBC; tiêu đề AP; Tuổi Trẻ dẫn X". */
+export function refsFrom(str, outlets) {
+  const sorted = [...outlets].sort((a, b) => b.length - a.length);
+  const refs = [];
+  for (const tok of str.split(/[;,]/)) {
+    const t = tok.trim().replace(/^tiêu đề\s+/i, "");
+    const hit = sorted.find((o) => t.startsWith(o));
+    if (hit && !refs.includes(hit)) refs.push(hit);
+  }
+  return refs;
 }
 
-export function parseFact(rawLine, overrides = {}) {
+const tidy = (s) => s.replace(/\s+([:;.,])/g, "$1").replace(/:\s*(?=[.;]|$)/g, "").replace(/([.;,])\s*[.;,]/g, "$1").replace(/\s+/g, " ").replace(/:$/, "").trim();
+
+/** Một bullet "Dữ kiện chính" → dữ kiện nội bộ. Ghi chú biên tập tách sang read_note, nguồn tách sang source_refs. */
+export function parseFact(rawLine, outlets = []) {
   const raw = strip(rawLine);
   const tags = parseTags(raw);
-  const strongest = (list) => list.reduce((a, b) => (STRENGTH.indexOf(b) > STRENGTH.indexOf(a) ? b : a));
-  const theo = tags.find((t) => t.status === "THEO_BEN");
-  const text = raw.replace(/\[[^\]]+\]/g, "").replace(/\s+([:;.,])/g, "$1").replace(/([.:;])\s*:/g, "$1").replace(/:\s*(?=[.;])/g, "").replace(/\s+/g, " ").trim();
+  const body = [];
+  const notes = [];
+  const refs = [];
+  for (const sent of sentences(raw)) {
+    if (NOTE_RE.test(sent) || /^\[CẦN KIỂM\]/.test(sent)) { notes.push(tidy(sent.replace(STATUS_TAG_RE, ""))); continue; }
+    const noParen = sent.replace(/\(([^()]*)\)/g, (m, inner) => {
+      const r = refsFrom(inner, outlets);
+      if (!r.length) return m;
+      for (const x of r) if (!refs.includes(x)) refs.push(x);
+      return "";
+    });
+    body.push(tidy(noParen.replace(/\[[^\]]+\]/g, "")));
+  }
+  const text = body.filter(Boolean).join(" ");
+  const strongest = tags.length ? tags.map((t) => t.status).reduce((a, b) => (STRENGTH.indexOf(b) > STRENGTH.indexOf(a) ? b : a)) : "CAN_KIEM";
+  const parties = [...new Set(tags.filter((t) => t.status === "THEO_BEN").map((t) => t.label.replace(/^THEO\s+/i, "").trim()).filter(Boolean))];
   const fact = {
-    text,
-    status: tags.length ? strongest(tags.map((t) => t.status)) : "CAN_KIEM", // không gắn nhãn → coi là CẦN KIỂM
-    party: theo ? theo.label.replace(/^THEO\s+/i, "").trim() : parentheticals(raw).join("; "),
-    casualty: CASUALTY_RE.test(text),
+    text, status: strongest, party: parties.length ? parties.join(" và ") : null, casualty: null,
+    casualty_suspect: CASUALTY_RE.test(text), source_refs: refs,
   };
+  if (notes.length) fact.read_note = notes.join(" ");
   if (!tags.length) fact.status_inferred = true;
-  // Override là quyết định của người duyệt (ghi trong overrides.json), luôn đánh dấu để truy vết.
-  const ov = Object.entries(overrides).find(([prefix]) => text.startsWith(prefix));
-  if (ov) Object.assign(fact, ov[1], { override: true });
-  fact.unverified = fact.status === "CAN_KIEM";
-  fact.speakable = fact.status !== "CAN_KIEM";
   fact.raw = raw;
-  return fact;
+  return finalizeFact(fact);
 }
 
+/** Tính cờ từ status sau khi override. XAC_NHAN có thương vong mà chưa có bên → dùng bên đã đăng tin. */
+function finalizeFact(f) {
+  if (f.casualty && !f.party && f.source_refs?.length) f.party = f.source_refs.join(", ");
+  f.unverified = f.status === "CAN_KIEM";
+  f.speakable = f.status !== "CAN_KIEM";
+  return f;
+}
+
+/**
+ * Áp overrides.json cho một chủ đề. Mỗi mục: {topic, match (≥20 ký tự, tiền tố duy nhất của text đã làm sạch),
+ * decided_by, reason, set | replace}. Mục không khớp đúng 1 dữ kiện → lỗi.
+ */
+export function applyFactOverrides(facts, entries, topicId) {
+  let out = facts.map((f) => ({ ...f }));
+  const used = new Set();
+  const errs = [];
+  for (const [i, e] of entries.entries()) {
+    const id = `overrides ${topicId}[${i}] "${String(e.match).slice(0, 40)}"`;
+    if (!e.decided_by || !e.reason) errs.push(`${id}: thiếu decided_by/reason`);
+    if (typeof e.match !== "string" || e.match.length < MIN_MATCH) { errs.push(`${id}: match phải ≥${MIN_MATCH} ký tự`); continue; }
+    if (!e.set === !e.replace) { errs.push(`${id}: cần đúng một trong set/replace`); continue; }
+    const hits = out.map((f, idx) => (f.text.startsWith(e.match) && !f.override ? idx : -1)).filter((x) => x >= 0);
+    if (hits.length !== 1) { errs.push(`${id}: khớp ${hits.length} dữ kiện (cần đúng 1)`); continue; }
+    const meta = { match: e.match, decided_by: e.decided_by, reason: e.reason };
+    const base = out[hits[0]];
+    used.add(hits[0]);
+    const items = e.set
+      ? [finalizeFact({ ...base, ...e.set, override: meta })]
+      : e.replace.map((r) => finalizeFact({
+        text: "", status: "XAC_NHAN", party: null, casualty: null, casualty_suspect: false,
+        source_refs: base.source_refs, raw: base.raw, ...r, override: meta,
+      }));
+    out = [...out.slice(0, hits[0]), ...items, ...out.slice(hits[0] + 1)];
+  }
+  if (errs.length) throw new Error(`Overrides không hợp lệ:\n- ${errs.join("\n- ")}`);
+  return out;
+}
+
+// ---------- các bên, phát ngôn ----------
 function partyMap(lines) {
   const entries = []; // {name, party}
   for (const b of bullets(lines)) {
@@ -109,8 +193,7 @@ function partyMap(lines) {
   return entries;
 }
 
-function partyOf(speaker, map, overrides) {
-  if (overrides[speaker]) return overrides[speaker];
+function partyOf(speaker, map) {
   const s = speaker.toLowerCase().replace(/^(tns|ông|bà)\s+/, "");
   const last = s.split(/\s+/).at(-1);
   const hit = map.find((e) => e.name.toLowerCase().includes(s)) ??
@@ -119,34 +202,32 @@ function partyOf(speaker, map, overrides) {
   return hit?.party ?? "";
 }
 
-export function parseQuotes(lines, map, overrides = {}) {
+/** speakers: {"Tên người nói": {party, via?, decided_by, reason}}; `used` ghi lại mục đã dùng. */
+export function parseQuotes(lines, map, speakers = {}, used = new Set()) {
   const out = [];
   for (const b of bullets(lines)) {
     const m = b.text.match(/^\*\*([^*]+?):?\*\*\s*(\([^)]*\))?:?\s*(.*)$/);
     if (!m) continue;
     const speaker = m[1].trim().replace(/:$/, "");
-    const party = partyOf(speaker, map, overrides);
+    const ov = speakers[speaker];
+    if (ov) used.add(speaker);
+    const party = ov?.party ?? partyOf(speaker, map);
     const body = [m[3], ...b.children].join(" ");
-    const outlet = body.match(/\((?:Nguồn: )?([^()"]+?)\.?\)\.?\s*$/)?.[1];
+    const outlet = ov?.via ?? body.match(/\((?:Nguồn: )?([^()"]+?)\.?\)\.?\s*$/)?.[1];
     for (const q of body.matchAll(/"([^"]+)"/g)) {
-      out.push({ speaker, party, text: q[1].trim(), ...(m[2] ? { speaker_note: m[2].slice(1, -1) } : {}), ...(outlet ? { reported_by: outlet } : {}) });
+      out.push({ speaker, party, text: q[1].trim(), ...(m[2] ? { speaker_note: m[2].slice(1, -1) } : {}), ...(outlet ? { reported_by: outlet } : {}), ...(ov ? { override: { decided_by: ov.decided_by, reason: ov.reason } } : {}) });
     }
   }
   return out;
 }
 
-const toIso = (s) => {
-  const m = s.match(/(\d{2})\/(\d{2})\s+(\d{2}):(\d{2})/);
-  return m ? `${YEAR}-${m[2]}-${m[1]}T${m[3]}:${m[4]}:00Z` : null;
-};
-
-export function parseSources(lines) {
+export function parseSources(lines, pack) {
   return table(lines).map(([name, tier, when, link]) => {
     const [outlet, ...rest] = name.split(" — ");
     const url = link.match(/https?:\/\/\S+/)?.[0] ?? null;
     return {
       outlet: outlet.replace(/\s*\(chỉ tiêu đề\)/, "").trim(), title: rest.join(" — ").trim(), tier: Number(tier.match(/\d/)?.[0]),
-      published_at: toIso(when), published_at_note: when, url, ...(url ? {} : { title_only: true, via: link }),
+      published_at: toIso(when, pack), published_at_note: when, url, ...(url ? {} : { title_only: true, via: link }),
     };
   });
 }
@@ -169,32 +250,51 @@ export function parseImages(lines, excludes = {}) {
   });
 }
 
-export function parseTimeline(lines) {
-  return table(lines).map(([time_vn, event, sources]) => ({ time_vn: strip(time_vn), event: strip(event), sources: strip(sources) }));
+export function parseTimeline(lines, outlets, pack) {
+  return table(lines).map(([time_vn, event, sources]) => ({
+    time_vn: normalizeTimeVn(strip(time_vn), pack), event: strip(event), sources: strip(sources), source_refs: refsFrom(strip(sources), outlets),
+  }));
 }
 
 const numbered = (lines) => lines.map((l) => l.match(/^\d+\.\s+(.*)$/)?.[1]).filter(Boolean).map(strip);
 
 export function parsePack(md, { sha256, sourceFile, overrides = {} }) {
-  return splitTopics(md).map((t) => {
+  const pack = parsePackDate(md);
+  const entries = overrides.entries ?? [];
+  const speakers = overrides.speakers ?? {};
+  const topics = splitTopics(md);
+  const known = new Set(topics.map((t) => `T${t.n}`));
+  for (const e of [...entries, ...Object.keys(speakers).map((k) => ({ topic: k.split("|")[0] }))]) {
+    if (!known.has(e.topic)) throw new Error(`Override trỏ tới chủ đề không tồn tại: ${e.topic}`);
+  }
+  return topics.map((t) => {
+    const id = `T${t.n}`;
     const s = splitSections(t.lines);
-    const ov = overrides[`T${t.n}`] ?? {};
+    const sources = parseSources(s.sources ?? [], pack);
+    const outlets = [...new Set(sources.map((x) => x.outlet))];
     const map = partyMap(s.parties ?? []);
-    return {
-      schema_version: SCHEMA_VERSION,
-      topic_id: `T${t.n}`,
-      title: t.title,
-      summary: numbered(s.summary ?? []),
-      context: bullets(s.context ?? []).map((b) => strip(b.text)),
+    const facts = applyFactOverrides(bullets(s.facts ?? []).map((b) => parseFact(b.text, outlets)), entries.filter((e) => e.topic === id), id);
+    const mySpeakers = Object.fromEntries(Object.entries(speakers).filter(([k]) => k.startsWith(`${id}|`)).map(([k, v]) => [k.slice(id.length + 1), v]));
+    const usedSpeakers = new Set();
+    const quotesAll = parseQuotes(s.quotes ?? [], map, mySpeakers, usedSpeakers);
+    for (const k of Object.keys(mySpeakers)) if (!usedSpeakers.has(k)) throw new Error(`Override người nói không khớp: ${id}|${k}`);
+
+    const topic = {
+      schema_version: SCHEMA_VERSION, topic_id: id, title: t.title,
+      summary: numbered(s.summary ?? []), context: bullets(s.context ?? []).map((b) => strip(b.text)),
       parties: bullets(s.parties ?? []).map((b) => strip([b.text, ...b.children].join(" "))),
-      timeline_vn: parseTimeline(s.timeline ?? []),
-      facts: bullets(s.facts ?? []).map((b) => parseFact(b.text, ov.facts)),
-      quotes: parseQuotes(s.quotes ?? [], map, ov.speakers),
-      sources: parseSources(s.sources ?? []),
-      images: parseImages(s.images ?? [], ov.exclude_images),
-      watch: bullets(s.watch ?? []).map((b) => strip(b.text)),
-      source_file: sourceFile,
-      source_sha256: sha256,
+      timeline_vn: parseTimeline(s.timeline ?? [], outlets, pack), facts, quotes: quotesAll, sources,
+      images: parseImages(s.images ?? []), watch: bullets(s.watch ?? []).map((b) => strip(b.text)),
+      pack_date: `${pack.y}-${pad(pack.m)}-${pad(pack.d)}`, source_file: sourceFile, source_sha256: sha256,
     };
+    // Luật nội dung áp cho phần tường thuật và phát ngôn, không chỉ facts[].
+    const scrub = scrubNarrative(topic);
+    const terms = hiddenTerms(topic);
+    const quotes = topic.quotes.filter((q) => !hasHidden(q.text, terms));
+    topic.narrative_removed = [
+      ...scrub.removed,
+      ...topic.quotes.filter((q) => hasHidden(q.text, terms)).map((q) => ({ where: "quotes", text: q.text, reason: "chứa dữ kiện CAN_KIEM" })),
+    ];
+    return { ...topic, summary: scrub.summary, timeline_vn: scrub.timeline_vn, quotes };
   });
 }

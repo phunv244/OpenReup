@@ -1,132 +1,153 @@
 {
-  "schema_version": 1,
   "topic_id": "T4",
   "title": "CEO Nvidia Jensen Huang điều trần trước Thượng viện Mỹ: thừa nhận chip AI bị buôn lậu sang Trung Quốc",
   "summary": [
     "Ngày 3/12 (giờ Mỹ), CEO Nvidia Jensen Huang bị chất vấn khoảng 3 đến 3,5 giờ trước Ủy ban Ngân hàng Thượng viện Mỹ.",
     "Ông thừa nhận: \"đáng tiếc, tôi tin rằng có máy tính chứa chip của chúng tôi đang bị buôn lậu\" sang Trung Quốc, nhưng nói việc này xuất phát từ khách hàng chứ không phải từ công ty.",
     "Các thượng nghị sĩ của cả hai đảng chất vấn ông về quan hệ ngoài hôn nhân với bà Alice Huang, người gắn với công ty Megaspeed. Các quan chức Mỹ cáo buộc bà có liên hệ với tình báo Trung Quốc; ông Huang nói không tin bà là điệp viên.",
-    "Lãnh đạo ủy ban dự định ra trát triệu tập Hội đồng quản trị Nvidia. Tổng thống Trump nói vẫn ủng hộ ông Huang nhưng có thể \"rất dễ đổi ý\"."
+    "Tổng thống Trump nói vẫn ủng hộ ông Huang nhưng có thể \"rất dễ đổi ý\"."
   ],
-  "context": [
-    "Ông Huang từ chức CEO ngày 12/11 khi chuyện ngoại tình bị lộ, rồi được phục chức 11 ngày sau đó. Theo BBC, việc phục chức diễn ra theo thúc giục của Trump.",
-    "Megaspeed là khách mua chip Nvidia lớn nhất Đông Nam Á. Công ty này bị Mỹ điều tra từ năm 2024 vì nghi chuyển chip sang Trung Quốc, và nằm trong danh sách cấm giao hàng của Nvidia từ tháng 6/2025 (BBC).",
-    "Đảng Dân chủ sẽ kiểm soát cả hai viện Quốc hội từ tháng 1/2027 (VnExpress)."
-  ],
-  "parties": [
-    "Nvidia: CEO Jensen Huang. Tổng cố vấn pháp lý Tim Teeter. Hội đồng quản trị.",
-    "Thượng viện Mỹ: Chủ tịch Ủy ban Tim Scott (Cộng hòa). Elizabeth Warren (Dân chủ). John Kennedy (Cộng hòa). Ruben Gallego (Dân chủ). Catherine Cortez Masto (Dân chủ). Mark Warner (Dân chủ).",
-    "Nhà Trắng: Tổng thống Donald Trump. Bộ trưởng Thương mại Howard Lutnick.",
-    "Liên quan: bà Alice Huang và công ty Megaspeed.",
-    "Trung Quốc: chưa thấy phản hồi trong các nguồn đã tra cứu. [CẦN KIỂM]. Kịch bản phải nói rõ \"chưa có phản hồi công khai từ Bắc Kinh trong các nguồn chúng tôi tra cứu\"."
-  ],
-  "timeline_vn": [
+  "timeline": [
     {
       "time_vn": "06/2025",
       "event": "Megaspeed bị đưa vào danh sách cấm giao hàng.",
-      "sources": "BBC"
+      "source_refs": [
+        "BBC"
+      ]
     },
     {
       "time_vn": "12/11/2026",
       "event": "Ông Huang từ chức CEO.",
-      "sources": "VnExpress"
+      "source_refs": [
+        "VnExpress"
+      ]
     },
     {
       "time_vn": "~23/11/2026 [ước tính: 12/11 + 11 ngày]",
       "event": "Ông Huang được phục chức (11 ngày sau khi từ chức).",
-      "sources": "BBC"
+      "source_refs": [
+        "BBC"
+      ]
     },
     {
-      "time_vn": "01/12",
+      "time_vn": "2026-12-01",
       "event": "Ông Huang bị chất vấn kín trước một ủy ban Hạ viện.",
-      "sources": "VnExpress; Tuổi Trẻ"
+      "source_refs": [
+        "VnExpress",
+        "Tuổi Trẻ"
+      ]
     },
     {
-      "time_vn": "02/12",
+      "time_vn": "2026-12-02",
       "event": "Ngoại trưởng Rubio yêu cầu quy trách nhiệm vụ chip Nvidia lọt sang Trung Quốc.",
-      "sources": "Tuổi Trẻ"
+      "source_refs": [
+        "Tuổi Trẻ"
+      ]
     },
     {
       "time_vn": "Đêm 03/12 (giờ VN)",
       "event": "Phiên điều trần kéo dài khoảng 3 giờ (BBC) đến gần 3,5 giờ (VietnamPlus/TTXVN).",
-      "sources": "BBC; VnExpress; tiêu đề AP và Reuters"
+      "source_refs": [
+        "BBC",
+        "VnExpress",
+        "AP"
+      ]
     },
     {
-      "time_vn": "04/12",
+      "time_vn": "2026-12-04",
       "event": "Nvidia ra tuyên bố cam kết tuân thủ, thành lập Ủy ban giám sát an ninh quốc gia và kiểm soát xuất khẩu, phát triển công nghệ Fleet Intelligence để phát hiện buôn lậu.",
-      "sources": "VietnamPlus"
+      "source_refs": [
+        "VietnamPlus"
+      ]
     },
     {
-      "time_vn": "17/12 (dự kiến)",
+      "time_vn": "2026-12-17 (dự kiến)",
       "event": "Bộ trưởng Thương mại Lutnick điều trần. Ủy ban sẽ ra trát nếu ông không đến.",
-      "sources": "BBC"
+      "source_refs": [
+        "BBC"
+      ]
     }
   ],
   "facts": [
     {
-      "text": "Ông Huang thừa nhận chip bị buôn lậu: (BBC, VnExpress, VietnamPlus, tiêu đề AP \"faces bruising questions over affairs, chip smuggling\").",
+      "text": "Ông Huang thừa nhận chip bị buôn lậu.",
       "status": "XAC_NHAN",
-      "party": "BBC, VnExpress, VietnamPlus, tiêu đề AP \"faces bruising questions over affairs, chip smuggling\"",
-      "casualty": false,
-      "unverified": false,
-      "speakable": true,
-      "raw": "Ông Huang thừa nhận chip bị buôn lậu: [XÁC NHẬN] (BBC, VnExpress, VietnamPlus, tiêu đề AP \"faces bruising questions over affairs, chip smuggling\")."
+      "source_refs": [
+        "BBC",
+        "VnExpress",
+        "VietnamPlus",
+        "AP"
+      ]
     },
     {
-      "text": "Phiên điều trần kéo dài khoảng 3 đến 3,5 giờ: (BBC, VnExpress, VietnamPlus).",
+      "text": "Phiên điều trần kéo dài khoảng 3 đến 3,5 giờ.",
       "status": "XAC_NHAN",
-      "party": "BBC, VnExpress, VietnamPlus",
-      "casualty": false,
-      "unverified": false,
-      "speakable": true,
-      "raw": "Phiên điều trần kéo dài khoảng 3 đến 3,5 giờ: [XÁC NHẬN] (BBC, VnExpress, VietnamPlus)."
+      "source_refs": [
+        "BBC",
+        "VnExpress",
+        "VietnamPlus"
+      ]
     },
     {
-      "text": "Ủy ban dự định ra trát triệu tập Hội đồng quản trị Nvidia. cần nguồn thứ hai.",
+      "text": "Ủy ban dự định ra trát triệu tập Hội đồng quản trị Nvidia.",
       "status": "CAN_KIEM",
-      "party": "BBC",
-      "casualty": false,
-      "unverified": true,
-      "speakable": false,
-      "raw": "Ủy ban dự định ra trát triệu tập Hội đồng quản trị Nvidia: [THEO BBC]. [CẦN KIỂM]: cần nguồn thứ hai."
+      "party": "BBC"
     },
     {
-      "text": "Nvidia tài trợ 25 triệu USD cho dự án phòng khiêu vũ ở Nhà Trắng, vài tháng trước khi được phép bán chip H200 sang Trung Quốc: (VnExpress, Tuổi Trẻ; ông Huang xác nhận tại phiên điều trần). Khi đọc chỉ nêu trình tự thời gian, không ngụ ý quan hệ nhân quả.",
+      "text": "Nvidia tài trợ 25 triệu USD cho dự án phòng khiêu vũ ở Nhà Trắng, vài tháng trước khi được phép bán chip H200 sang Trung Quốc; ông Huang xác nhận tại phiên điều trần",
       "status": "XAC_NHAN",
-      "party": "VnExpress, Tuổi Trẻ; ông Huang xác nhận tại phiên điều trần",
-      "casualty": false,
-      "unverified": false,
-      "speakable": true,
-      "raw": "Nvidia tài trợ 25 triệu USD cho dự án phòng khiêu vũ ở Nhà Trắng, vài tháng trước khi được phép bán chip H200 sang Trung Quốc: [XÁC NHẬN] (VnExpress, Tuổi Trẻ; ông Huang xác nhận tại phiên điều trần). Khi đọc chỉ nêu trình tự thời gian, không ngụ ý quan hệ nhân quả."
+      "source_refs": [
+        "VnExpress",
+        "Tuổi Trẻ"
+      ]
     },
     {
-      "text": "Quan hệ của Alice Huang với tình báo Trung Quốc: (BBC). Ông Huang nói ông không tin bà là điệp viên. Không được đọc như sự thật.",
+      "text": "Cáo buộc về quan hệ của Alice Huang với tình báo Trung Quốc",
       "status": "THEO_BEN",
-      "party": "cáo buộc của quan chức Mỹ",
-      "casualty": false,
-      "unverified": false,
-      "speakable": true,
-      "raw": "Quan hệ của Alice Huang với tình báo Trung Quốc: [THEO cáo buộc của quan chức Mỹ] (BBC). Ông Huang nói ông không tin bà là điệp viên. Không được đọc như sự thật."
+      "party": "quan chức Mỹ (qua BBC)",
+      "source_refs": [
+        "BBC"
+      ]
     },
     {
-      "text": "Megaspeed chuyển chip sang Trung Quốc: chính quyền Mỹ điều tra từ năm 2024 và Nvidia đưa Megaspeed vào danh sách cấm giao hàng từ tháng 6/2025; còn, cuộc điều tra nội bộ \"không tìm thấy bằng chứng\". Tuy vậy, ông Huang kể rằng trong chuyến thăm năm 2025, phía Megaspeed \"có vẻ không muốn chúng tôi xem một số thùng hàng\" (BBC).",
+      "text": "Không tin bà Alice Huang là điệp viên",
       "status": "THEO_BEN",
-      "party": "Nvidia",
-      "casualty": false,
-      "unverified": false,
-      "speakable": true,
-      "raw": "Megaspeed chuyển chip sang Trung Quốc: chính quyền Mỹ điều tra từ năm 2024 và Nvidia đưa Megaspeed vào danh sách cấm giao hàng từ tháng 6/2025; còn [THEO Nvidia], cuộc điều tra nội bộ \"không tìm thấy bằng chứng\". Tuy vậy, ông Huang kể rằng trong chuyến thăm năm 2025, phía Megaspeed \"có vẻ không muốn chúng tôi xem một số thùng hàng\" (BBC)."
+      "party": "Jensen Huang (qua BBC)",
+      "source_refs": [
+        "BBC"
+      ]
     },
     {
-      "text": "Trump nói Bộ Tư pháp hiện chưa điều tra ông Huang (BBC).",
+      "text": "Điều tra từ năm 2024 việc Megaspeed chuyển chip sang Trung Quốc",
+      "status": "THEO_BEN",
+      "party": "chính quyền Mỹ (qua BBC)",
+      "source_refs": [
+        "BBC"
+      ]
+    },
+    {
+      "text": "Đưa Megaspeed vào danh sách cấm giao hàng từ tháng 6/2025; cuộc điều tra nội bộ \"không tìm thấy bằng chứng\"",
+      "status": "THEO_BEN",
+      "party": "Nvidia (qua BBC)",
+      "source_refs": [
+        "BBC"
+      ]
+    },
+    {
+      "text": "Trong chuyến thăm năm 2025, phía Megaspeed \"có vẻ không muốn chúng tôi xem một số thùng hàng\"",
+      "status": "THEO_BEN",
+      "party": "Jensen Huang (qua BBC)",
+      "source_refs": [
+        "BBC"
+      ]
+    },
+    {
+      "text": "Bộ Tư pháp hiện chưa điều tra ông Huang",
       "status": "THEO_BEN",
       "party": "Trump (qua BBC)",
-      "casualty": false,
-      "status_inferred": true,
-      "override": true,
-      "unverified": false,
-      "speakable": true,
-      "raw": "Trump nói Bộ Tư pháp hiện chưa điều tra ông Huang (BBC)."
+      "source_refs": [
+        "BBC"
+      ]
     }
   ],
   "quotes": [
@@ -134,196 +155,175 @@
       "speaker": "Jensen Huang",
       "party": "Nvidia",
       "text": "Đáng tiếc, tôi tin rằng có máy tính chứa chip của chúng tôi đang bị buôn lậu. Điều quan trọng là phải hiểu chuỗi cung ứng rất phức tạp.",
-      "reported_by": "BBC"
+      "via": "BBC"
     },
     {
       "speaker": "Jensen Huang",
       "party": "Nvidia",
       "text": "Dựa trên điều tra của chúng tôi, chúng tôi không tìm thấy bằng chứng các cáo buộc là đúng.",
-      "reported_by": "BBC"
+      "via": "BBC"
     },
     {
       "speaker": "Jensen Huang",
       "party": "Nvidia",
       "text": "Lẽ ra tôi nên cẩn trọng hơn.",
-      "reported_by": "BBC"
+      "via": "BBC"
     },
     {
       "speaker": "TNS Tim Scott",
       "party": "Thượng viện Mỹ",
       "text": "Chúng tôi có mặt ở đây hôm nay vì an ninh quốc gia đã bị đặt vào tình thế nguy hiểm",
-      "speaker_note": "Chủ tịch Ủy ban, Cộng hòa",
-      "reported_by": "VnExpress"
+      "via": "VnExpress"
     },
     {
       "speaker": "TNS Elizabeth Warren",
       "party": "Thượng viện Mỹ",
       "text": "bê bối nghiêm trọng",
-      "speaker_note": "Dân chủ",
-      "reported_by": "VnExpress"
+      "via": "VnExpress"
     },
     {
       "speaker": "TNS Elizabeth Warren",
       "party": "Thượng viện Mỹ",
       "text": "Quốc hội sẽ ngăn công ty của ông gây nguy hiểm cho đất nước",
-      "speaker_note": "Dân chủ",
-      "reported_by": "VnExpress"
+      "via": "VnExpress"
     },
     {
       "speaker": "TNS Ruben Gallego",
       "party": "Thượng viện Mỹ",
       "text": "Tôi nghĩ ông đã bán đứng đất nước mình… chỉ để duy trì đà tăng của thị trường chứng khoán",
-      "speaker_note": "Dân chủ",
-      "reported_by": "VnExpress"
+      "via": "VnExpress"
     },
     {
       "speaker": "TNS John Kennedy",
       "party": "Thượng viện Mỹ",
-      "text": "dấu hiệu cảnh báo",
-      "speaker_note": "Cộng hòa"
+      "text": "dấu hiệu cảnh báo"
     },
     {
       "speaker": "Trump",
       "party": "Nhà Trắng",
       "text": "rất dễ đổi ý",
-      "speaker_note": "trả lời NYT",
-      "reported_by": "BBC"
+      "via": "BBC"
     }
   ],
   "sources": [
     {
       "outlet": "BBC",
-      "title": "Nvidia's Huang says chips were smuggled to China in Senate committee grilling",
-      "tier": 2,
+      "url": "https://www.bbc.co.uk/news/articles/cmrrgn7k29wdo",
       "published_at": "2026-12-03T20:11:00Z",
-      "published_at_note": "03/12 20:11",
-      "url": "https://www.bbc.co.uk/news/articles/cmrrgn7k29wdo"
+      "headline": "Nvidia's Huang says chips were smuggled to China in Senate committee grilling",
+      "tier": 2
     },
     {
       "outlet": "VnExpress",
-      "title": "Thượng nghị sĩ Mỹ cáo buộc Jensen Huang 'bán đứng đất nước'",
-      "tier": 2,
+      "url": "https://vnexpress.net/thuong-nghi-si-my-cao-buoc-jensen-huang-ban-dung-dat-nuoc-5152129.html",
       "published_at": "2026-12-03T23:37:00Z",
-      "published_at_note": "03/12 23:37",
-      "url": "https://vnexpress.net/thuong-nghi-si-my-cao-buoc-jensen-huang-ban-dung-dat-nuoc-5152129.html"
+      "headline": "Thượng nghị sĩ Mỹ cáo buộc Jensen Huang 'bán đứng đất nước'",
+      "tier": 2
     },
     {
       "outlet": "VnExpress",
-      "title": "3 tiếng Jensen Huang bị 'xa luân chiến' tại Thượng viện Mỹ",
-      "tier": 2,
+      "url": "https://vnexpress.net/3-tieng-jensen-huang-bi-xa-luan-chien-tai-thuong-vien-my-5152152.html",
       "published_at": "2026-12-04T04:41:00Z",
-      "published_at_note": "04/12 04:41",
-      "url": "https://vnexpress.net/3-tieng-jensen-huang-bi-xa-luan-chien-tai-thuong-vien-my-5152152.html"
+      "headline": "3 tiếng Jensen Huang bị 'xa luân chiến' tại Thượng viện Mỹ",
+      "tier": 2
     },
     {
       "outlet": "VnExpress",
-      "title": "Ông Trump 'bật đèn xanh' cho đảng Cộng hòa điều tra Jensen Huang",
-      "tier": 2,
+      "url": "https://vnexpress.net/ong-trump-bat-den-xanh-cho-dang-cong-hoa-dieu-tra-jensen-huang-5152166.html",
       "published_at": "2026-12-04T03:05:00Z",
-      "published_at_note": "04/12 03:05",
-      "url": "https://vnexpress.net/ong-trump-bat-den-xanh-cho-dang-cong-hoa-dieu-tra-jensen-huang-5152166.html"
+      "headline": "Ông Trump 'bật đèn xanh' cho đảng Cộng hòa điều tra Jensen Huang",
+      "tier": 2
     },
     {
       "outlet": "VietnamPlus",
-      "title": "CEO Nvidia ra điều trần trước Thượng viện Mỹ, đối mặt chỉ trích từ hai đảng",
-      "tier": 2,
+      "url": "https://www.vietnamplus.vn/ceo-nvidia-ra-dieu-tran-truoc-thuong-vien-my-doi-mat-chi-trich-tu-ca-hai-dang-post1152308.vnp",
       "published_at": "2026-12-04T00:32:00Z",
-      "published_at_note": "04/12 00:32",
-      "url": "https://www.vietnamplus.vn/ceo-nvidia-ra-dieu-tran-truoc-thuong-vien-my-doi-mat-chi-trich-tu-ca-hai-dang-post1152308.vnp"
+      "headline": "CEO Nvidia ra điều trần trước Thượng viện Mỹ, đối mặt chỉ trích từ hai đảng",
+      "tier": 2
     },
     {
       "outlet": "VietnamPlus",
-      "title": "CEO Nvidia khẳng định trách nhiệm tuân thủ đầy đủ chính sách của Mỹ",
-      "tier": 2,
+      "url": "https://www.vietnamplus.vn/ceo-nvidia-khang-dinh-trach-nhiem-tuan-thu-day-du-chinh-sach-cua-my-post1152348.vnp",
       "published_at": "2026-12-04T03:25:00Z",
-      "published_at_note": "04/12 03:25",
-      "url": "https://www.vietnamplus.vn/ceo-nvidia-khang-dinh-trach-nhiem-tuan-thu-day-du-chinh-sach-cua-my-post1152348.vnp"
+      "headline": "CEO Nvidia khẳng định trách nhiệm tuân thủ đầy đủ chính sách của Mỹ",
+      "tier": 2
     },
     {
       "outlet": "Tuổi Trẻ",
-      "title": "Ngoại trưởng Mỹ yêu cầu quy trách nhiệm vụ chip Nvidia lọt sang Trung Quốc",
-      "tier": 2,
+      "url": "https://tuoitre.vn/ngoai-truong-my-yeu-cau-quy-trach-nhiem-vu-chip-nvidia-lot-sang-trung-quoc-10026120222154805.htm",
       "published_at": "2026-12-02T15:34:00Z",
-      "published_at_note": "02/12 15:34",
-      "url": "https://tuoitre.vn/ngoai-truong-my-yeu-cau-quy-trach-nhiem-vu-chip-nvidia-lot-sang-trung-quoc-10026120222154805.htm"
+      "headline": "Ngoại trưởng Mỹ yêu cầu quy trách nhiệm vụ chip Nvidia lọt sang Trung Quốc",
+      "tier": 2
     },
     {
       "outlet": "AP",
-      "title": "Jensen Huang faces bruising questions over affairs, chip smuggling at contentious Senate hearing",
-      "tier": 1,
-      "published_at": "2026-12-04T01:42:00Z",
-      "published_at_note": "04/12 01:42",
       "url": null,
-      "title_only": true,
-      "via": "qua Google News RSS"
+      "published_at": "2026-12-04T01:42:00Z",
+      "headline": "Jensen Huang faces bruising questions over affairs, chip smuggling at contentious Senate hearing",
+      "tier": 1,
+      "headline_only": true
     },
     {
       "outlet": "Reuters",
-      "title": "Takeaways from Nvidia CEO Jensen Huang's grilling by US senators",
-      "tier": 1,
-      "published_at": "2026-12-04T07:36:00Z",
-      "published_at_note": "04/12 07:36",
       "url": null,
-      "title_only": true,
-      "via": "qua Google News RSS"
+      "published_at": "2026-12-04T07:36:00Z",
+      "headline": "Takeaways from Nvidia CEO Jensen Huang's grilling by US senators",
+      "tier": 1,
+      "headline_only": true
     }
   ],
   "images": [
     {
-      "id": "T4-1",
-      "caption": "Ảnh sự kiện: Jensen Huang điều trần trước Ủy ban Ngân hàng Thượng viện Mỹ ngày 3/12/2026. (khung hình từ webcast của Ủy ban; ghi \"Nguồn: Ủy ban Ngân hàng Thượng viện Mỹ\")",
-      "title": "Jensen Huang testifying before the COMMITTEE ON BANKING, HOUSING, AND URBAN AFFAIRS (3 December 2026).jpg",
+      "image_id": "T4-1",
       "page_url": "https://commons.wikimedia.org/wiki/File:Jensen_Huang_testifying_before_the_COMMITTEE_ON_BANKING,_HOUSING,_AND_URBAN_AFFAIRS_%283_December_2026%29.jpg",
       "file_url": "https://upload.wikimedia.org/wikipedia/commons/6/66/Jensen_Huang_testifying_before_the_COMMITTEE_ON_BANKING%2C_HOUSING%2C_AND_URBAN_AFFAIRS_%283_December_2026%29.jpg",
       "author": "U.S. Senate COMMITTEE ON BANKING, HOUSING, AND URBAN AFFAIRS",
       "license": "Public domain",
       "license_url": "https://creativecommons.org/publicdomain/mark/1.0/",
       "is_archive": false,
+      "caption": "Ảnh sự kiện: Jensen Huang điều trần trước Ủy ban Ngân hàng Thượng viện Mỹ ngày 3/12/2026. (khung hình từ webcast của Ủy ban; ghi \"Nguồn: Ủy ban Ngân hàng Thượng viện Mỹ\")",
       "attribution_text": "Ảnh: U.S. Senate COMMITTEE ON BANKING, HOUSING, AND URBAN AFFAIRS · Public domain · Wikimedia Commons",
       "excluded": false,
-      "exclude_reason": null
+      "excluded_reason": null
     },
     {
-      "id": "T4-2",
-      "caption": "Ảnh tư liệu: trụ sở Nvidia tại Santa Clara, California (08/2018).",
-      "title": "NVIDIA Headquarters.jpg",
+      "image_id": "T4-2",
       "page_url": "https://commons.wikimedia.org/wiki/File:NVIDIA_Headquarters.jpg",
       "file_url": "https://upload.wikimedia.org/wikipedia/commons/0/0f/NVIDIA_Headquarters.jpg",
       "author": "Coolcaesar",
       "license": "CC BY-SA 4.0",
       "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
       "is_archive": true,
+      "caption": "Ảnh tư liệu: trụ sở Nvidia tại Santa Clara, California (08/2018).",
       "attribution_text": "Ảnh: Coolcaesar · CC BY-SA 4.0 · Wikimedia Commons",
       "excluded": false,
-      "exclude_reason": null
+      "excluded_reason": null
     },
     {
-      "id": "T4-3",
-      "caption": "Ảnh tư liệu: Thượng nghị sĩ Tim Scott, Chủ tịch Ủy ban Ngân hàng Thượng viện (chân dung chính thức 2013).",
-      "title": "Tim Scott, official portrait, 113th Congress.jpg",
+      "image_id": "T4-3",
       "page_url": "https://commons.wikimedia.org/wiki/File:Tim_Scott,_official_portrait,_113th_Congress.jpg",
       "file_url": "https://upload.wikimedia.org/wikipedia/commons/9/9e/Tim_Scott%2C_official_portrait%2C_113th_Congress.jpg",
       "author": "U.S. Senate Photographic Studio-Renee Bouchard",
       "license": "Public domain",
       "license_url": "https://creativecommons.org/publicdomain/mark/1.0/",
       "is_archive": true,
+      "caption": "Ảnh tư liệu: Thượng nghị sĩ Tim Scott, Chủ tịch Ủy ban Ngân hàng Thượng viện (chân dung chính thức 2013).",
       "attribution_text": "Ảnh: U.S. Senate Photographic Studio-Renee Bouchard · Public domain · Wikimedia Commons",
       "excluded": false,
-      "exclude_reason": null
+      "excluded_reason": null
     },
     {
-      "id": "T4-4",
-      "caption": "Ảnh tư liệu: Thượng nghị sĩ Elizabeth Warren (chân dung chính thức 2016). (Commons gắn cảnh báo \"personality rights\": không dùng ảnh ngụ ý bà ủng hộ nội dung)",
-      "title": "Elizabeth Warren, official portrait, 114th Congress.jpg",
+      "image_id": "T4-4",
       "page_url": "https://commons.wikimedia.org/wiki/File:Elizabeth_Warren,_official_portrait,_114th_Congress.jpg",
       "file_url": "https://upload.wikimedia.org/wikipedia/commons/6/6a/Elizabeth_Warren%2C_official_portrait%2C_114th_Congress.jpg",
       "author": "United States Senate",
       "license": "Public domain",
       "license_url": "https://creativecommons.org/publicdomain/mark/1.0/",
       "is_archive": true,
+      "caption": "Ảnh tư liệu: Thượng nghị sĩ Elizabeth Warren (chân dung chính thức 2016). (Commons gắn cảnh báo \"personality rights\": không dùng ảnh ngụ ý bà ủng hộ nội dung)",
       "attribution_text": "Ảnh: United States Senate · Public domain · Wikimedia Commons",
       "excluded": false,
-      "exclude_reason": null
+      "excluded_reason": null
     }
   ],
   "watch": [
@@ -331,7 +331,5 @@
     "Phiên điều trần của Lutnick ngày 17/12.",
     "Phản ứng của Bắc Kinh.",
     "Lập trường của Trump."
-  ],
-  "source_file": "/var/www/html/Research/03-reports/2026-12-04_goi-noi-dung-chay-thu-ban-tin-chinh-tri.md",
-  "source_sha256": "3c4814af3ef7f412a914aa9169f5f1b0985c157b3eb99e813a2a047ee02aee9f"
+  ]
 }

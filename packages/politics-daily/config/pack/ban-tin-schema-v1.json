@@ -1,0 +1,111 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ban-tin-chinh-tri/topic-v1",
+  "title": "Chủ đề bản tin chính trị — chạy thử 05/12/2026",
+  "description": "Một object cho mỗi chủ đề (T1..T4). Nguồn: gói Research 2026-12-04 (sha256 3c4814af…ee9f).",
+  "type": "object",
+  "required": ["topic_id", "title", "summary", "timeline", "facts", "quotes", "sources", "images"],
+  "additionalProperties": false,
+  "properties": {
+    "topic_id": {"type": "string", "pattern": "^T[1-9]$", "description": "T1..T4, theo thứ tự độ nóng"},
+    "title": {"type": "string", "description": "Tiêu đề chủ đề"},
+    "summary": {"type": "array", "items": {"type": "string"}, "minItems": 3, "maxItems": 5, "description": "Tóm tắt trung lập 3–5 câu"},
+    "timeline": {
+      "type": "array",
+      "description": "Mốc giờ VN (UTC+7)",
+      "items": {
+        "type": "object",
+        "required": ["time_vn", "event"],
+        "additionalProperties": false,
+        "properties": {
+          "time_vn": {"type": "string", "description": "Giữ nguyên độ chính xác của nguồn: '2026-12-04 14:39', '2026-12-02 (chiều–tối)', 'Đêm 03–rạng sáng 04/12'"},
+          "event": {"type": "string"},
+          "source_refs": {"type": "array", "items": {"type": "string"}, "description": "outlet trong sources[]"}
+        }
+      }
+    },
+    "facts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["text", "status"],
+        "additionalProperties": false,
+        "properties": {
+          "text": {"type": "string"},
+          "status": {"enum": ["XAC_NHAN", "THEO_BEN", "MAU_THUAN", "CAN_KIEM"]},
+          "party": {"type": ["string", "null"], "description": "Bắt buộc khi status=THEO_BEN hoặc casualty có giá trị: bên công bố"},
+          "casualty": {
+            "type": ["object", "null"],
+            "description": "Chỉ điền khi dữ kiện có số thương vong",
+            "required": ["killed", "injured", "scope"],
+            "additionalProperties": false,
+            "properties": {
+              "killed": {"type": ["array", "null"], "items": {"type": "integer"}, "description": "1 số; MAU_THUAN thì 2 số, vd [9,10]"},
+              "injured": {"type": ["array", "null"], "items": {"type": "integer"}},
+              "scope": {"type": "string", "description": "Kiev / toàn Ukraine / Obolon…"}
+            }
+          },
+          "variants": {"type": "array", "description": "Bắt buộc khi status=MAU_THUAN: mỗi con số kèm nguồn", "items": {"type": "object", "required": ["value", "outlets"], "properties": {"value": {"type": "string"}, "outlets": {"type": "array", "items": {"type": "string"}}}}},
+          "source_refs": {"type": "array", "items": {"type": "string"}}
+        },
+        "allOf": [
+          {"if": {"properties": {"status": {"const": "THEO_BEN"}}}, "then": {"required": ["party"], "properties": {"party": {"type": "string"}}}},
+          {"if": {"properties": {"status": {"const": "MAU_THUAN"}}}, "then": {"required": ["variants"], "properties": {"variants": {"minItems": 2}}}},
+          {"if": {"properties": {"casualty": {"type": "object"}}, "required": ["casualty"]}, "then": {"required": ["party"], "properties": {"party": {"type": "string"}}}}
+        ]
+      }
+    },
+    "quotes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["speaker", "party", "text"],
+        "additionalProperties": false,
+        "properties": {
+          "speaker": {"type": "string"},
+          "party": {"type": "string", "description": "Ukraine / Nga / Đức / NATO…"},
+          "text": {"type": "string", "description": "Lời trích đã dịch"},
+          "via": {"type": ["string", "null"], "description": "Outlet đưa lời trích"}
+        }
+      }
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["outlet", "url", "published_at"],
+        "additionalProperties": false,
+        "properties": {
+          "outlet": {"type": "string"},
+          "url": {"type": ["string", "null"], "description": "null nếu chỉ có tiêu đề RSS (Reuters/AP)"},
+          "published_at": {"type": "string", "description": "ISO 8601 có múi giờ, vd 2026-12-03T08:42:00Z"},
+          "headline": {"type": "string"},
+          "tier": {"type": "integer"},
+          "headline_only": {"type": "boolean", "default": false, "description": "true = chỉ đối chiếu tiêu đề, không trích nội dung"}
+        }
+      }
+    },
+    "images": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["image_id", "page_url", "file_url", "author", "license", "is_archive", "attribution_text", "excluded"],
+        "additionalProperties": false,
+        "properties": {
+          "image_id": {"type": "string", "pattern": "^T[1-9]-[0-9]+$"},
+          "page_url": {"type": "string"},
+          "file_url": {"type": "string"},
+          "author": {"type": "string"},
+          "license": {"type": "string", "description": "CC BY 4.0 / CC BY-SA 4.0 / Public domain"},
+          "license_url": {"type": ["string", "null"]},
+          "is_archive": {"type": "boolean", "description": "true → chú thích phải mở đầu bằng 'Ảnh tư liệu:'"},
+          "caption": {"type": "string"},
+          "attribution_text": {"type": "string", "description": "Dòng ghi công hiện trên màn hình; bắt buộc hiện với CC BY và CC BY-SA"},
+          "excluded": {"type": "boolean", "description": "true = không dùng (vd T1-5)"},
+          "excluded_reason": {"type": ["string", "null"]}
+        }
+      }
+    },
+    "watch": {"type": "array", "items": {"type": "string"}, "description": "Điểm cần theo dõi (không bắt buộc)"}
+  }
+}

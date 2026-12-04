@@ -1,0 +1,490 @@
+{
+  "topic_id": "T1",
+  "title": "Nga tấn công Kiev ban ngày 3 ngày liền; đêm 4/12 đánh lưới điện; Đức gửi thêm tên lửa IRIS-T",
+  "summary": [
+    "Từ ngày 1 đến 3/12, Nga liên tiếp tấn công Kiev vào ban ngày bằng UAV và tên lửa. Các đòn đánh trúng khu Obolon, một trung tâm thương mại, và khu phố quanh Nhà hát Opera Quốc gia, nơi có Đại sứ quán Đức.",
+    "Riêng ngày 2/12, số người chết ở Kiev là 10 theo BBC và Meduza, hoặc 9 theo Tuổi Trẻ dẫn Kyiv Independent; trên toàn Ukraine là 25 theo BBC, hoặc 24 theo Tuổi Trẻ dẫn AFP.",
+    "Đêm 3 rạng sáng 4/12, Nga đánh vào hạ tầng năng lượng. Phía Ukraine báo mất điện ở một số khu vực thuộc 4 tỉnh, nặng nhất ở Dnipropetrovsk và Zaporizhzhia. Bộ Quốc phòng Nga nói đã đánh các trạm biến áp 330 kV phục vụ công nghiệp quốc phòng.",
+    "Đức triệu tập đại sứ Nga và tuyên bố gửi thêm tên lửa IRIS-T rút từ kho của Bundeswehr. Phía Nga cho rằng việc cung cấp vũ khí chỉ kéo dài xung đột."
+  ],
+  "timeline": [
+    {
+      "time_vn": "2026-12-01",
+      "event": "Tấn công ban ngày vào Obolon (Kiev): 5 người chết, 62 người bị thương (theo số liệu Ukraine, Meduza tổng hợp). Một trường học kết hợp mẫu giáo bị trúng UAV.",
+      "source_refs": [
+        "Meduza"
+      ]
+    },
+    {
+      "time_vn": "2026-12-02 (chiều–tối)",
+      "event": "Đòn tấn công vào trung tâm Kiev: khu phố quanh Nhà hát Opera Quốc gia, Thư viện Y khoa Khoa học Quốc gia và Đại sứ quán Đức bị hư hại. Nghệ sĩ contrabass Oleksandr Melnyk, 80 tuổi, của dàn nhạc Nhà hát Opera thiệt mạng (theo BBC, Meduza, Tuổi Trẻ).",
+      "source_refs": [
+        "BBC",
+        "Meduza",
+        "Tuổi Trẻ"
+      ]
+    },
+    {
+      "time_vn": "2026-12-02",
+      "event": "Số người chết ở Kiev: 10 người (BBC, Meduza) hoặc 9 người (Tuổi Trẻ dẫn Kyiv Independent; mô tả ảnh DSNS ghi \"ít nhất 9\"). Toàn Ukraine: 25 người (BBC) hoặc 24 người (AFP qua Tuổi Trẻ). Bị thương ở Kiev: 59 người (theo BBC, Meduza, Tuổi Trẻ).",
+      "source_refs": [
+        "BBC",
+        "Meduza",
+        "Tuổi Trẻ"
+      ]
+    },
+    {
+      "time_vn": "2026-12-03 (sáng)",
+      "event": "Trung tâm thương mại ở Obolon bị đánh trúng mái vài phút sau khi còi báo động đã tắt; ít nhất 5 người chết (theo BBC, Meduza, AP). Klitschko nói có 31 người bị thương ở Obolon và Shevchenkivskyi (theo BBC, Meduza, AP). Kiev để tang ngày 4/12.",
+      "source_refs": [
+        "BBC",
+        "Meduza",
+        "AP"
+      ]
+    },
+    {
+      "time_vn": "2026-12-03",
+      "event": "Đức triệu tập đại sứ Nga. Pistorius nói bằng tiếng Nga, gửi Putin: \"Thưa Tổng thống, những gì xảy ra ở Kiev là nguy hiểm, khiêu khích và hoàn toàn không thể chấp nhận\". Sau đó ông công bố gửi thêm IRIS-T.",
+      "source_refs": [
+        "BBC",
+        "Meduza",
+        "TASS"
+      ]
+    },
+    {
+      "time_vn": "2026-12-03 (bài đăng 06:39 VN 04/12)",
+      "event": "Peskov dọa \"hành động đối xứng\" nếu Ba Lan bắn hạ tên lửa Nga trên không phận Ukraine.",
+      "source_refs": [
+        "Kyiv Independent"
+      ]
+    },
+    {
+      "time_vn": "Đêm 03–rạng sáng 04/12",
+      "event": "Đòn tấn công vào lưới điện. Theo Thủ tướng Koretskyi: cơ sở phát điện ở Kharkiv và các trạm cao áp ở tỉnh Kiev và Dnipropetrovsk bị trúng; một cơ sở hậu cần và kho bãi ở tỉnh Odesa bị đánh, 5 người bị thương.",
+      "source_refs": [
+        "Ukrinform"
+      ]
+    },
+    {
+      "time_vn": "2026-12-04",
+      "event": "Ukrenergo: một số người dùng ở các tỉnh Dnipropetrovsk, Zaporizhzhia, Sumy và Kharkiv bị mất điện; mất điện quy mô lớn ở Dnipropetrovsk và Zaporizhzhia.",
+      "source_refs": [
+        "Ukrinform"
+      ]
+    },
+    {
+      "time_vn": "2026-12-04 14:39",
+      "event": "Bộ Quốc phòng Nga: đã đánh các trạm biến áp 330 kV ở Bila Tserkva (tỉnh Kiev) và Dnipro, cùng một tàu chở hàng \"chở vũ khí\" ở phía tây nam Odesa.",
+      "source_refs": [
+        "TASS"
+      ]
+    }
+  ],
+  "facts": [
+    {
+      "text": "Ba ngày tấn công ban ngày liên tiếp vào Kiev, từ 1 đến 3/12.",
+      "status": "XAC_NHAN",
+      "source_refs": [
+        "BBC",
+        "Meduza",
+        "Tuổi Trẻ",
+        "AP"
+      ]
+    },
+    {
+      "text": "Đại sứ quán Đức và Nhà hát Opera bị hư hại",
+      "status": "XAC_NHAN",
+      "source_refs": [
+        "BBC",
+        "Meduza",
+        "Tuổi Trẻ"
+      ]
+    },
+    {
+      "text": "Không nhân viên đại sứ quán nào bị thương, nhưng ít nhất 1 người chết ngay bên ngoài đại sứ quán",
+      "status": "THEO_BEN",
+      "party": "Đại sứ Đức Ruge (qua BBC)",
+      "casualty": {
+        "killed": [
+          1
+        ],
+        "injured": null,
+        "scope": "bên ngoài Đại sứ quán Đức, Kiev"
+      },
+      "source_refs": [
+        "BBC"
+      ]
+    },
+    {
+      "text": "Nghệ sĩ Oleksandr Melnyk thiệt mạng.",
+      "status": "XAC_NHAN",
+      "party": "BBC, Meduza, Tuổi Trẻ",
+      "casualty": {
+        "killed": [
+          1
+        ],
+        "injured": null,
+        "scope": "Kiev, đòn tấn công 2/12"
+      },
+      "source_refs": [
+        "BBC",
+        "Meduza",
+        "Tuổi Trẻ"
+      ]
+    },
+    {
+      "text": "\"Ít nhất 20 người chết trong 3 ngày\".",
+      "status": "CAN_KIEM",
+      "party": "Meduza tổng hợp số liệu chính quyền Ukraine",
+      "casualty": {
+        "killed": [
+          20
+        ],
+        "injured": null,
+        "scope": "Ukraine, 1–3/12"
+      }
+    },
+    {
+      "text": "Số người chết ở Kiev ngày 2/12",
+      "status": "MAU_THUAN",
+      "party": "BBC, Meduza, Tuổi Trẻ, Kyiv Independent",
+      "casualty": {
+        "killed": [
+          9,
+          10
+        ],
+        "injured": [
+          59
+        ],
+        "scope": "Kiev, 2/12"
+      },
+      "variants": [
+        {
+          "value": "10 người",
+          "outlets": [
+            "BBC",
+            "Meduza"
+          ]
+        },
+        {
+          "value": "9 người",
+          "outlets": [
+            "Tuổi Trẻ",
+            "Kyiv Independent"
+          ]
+        }
+      ],
+      "source_refs": [
+        "BBC",
+        "Meduza",
+        "Tuổi Trẻ",
+        "Kyiv Independent"
+      ]
+    },
+    {
+      "text": "Số người chết trên toàn Ukraine ngày 2/12",
+      "status": "MAU_THUAN",
+      "party": "BBC, Tuổi Trẻ dẫn AFP",
+      "casualty": {
+        "killed": [
+          24,
+          25
+        ],
+        "injured": null,
+        "scope": "toàn Ukraine, 2/12"
+      },
+      "variants": [
+        {
+          "value": "25 người",
+          "outlets": [
+            "BBC"
+          ]
+        },
+        {
+          "value": "24 người",
+          "outlets": [
+            "Tuổi Trẻ dẫn AFP"
+          ]
+        }
+      ],
+      "source_refs": [
+        "BBC",
+        "Tuổi Trẻ"
+      ]
+    },
+    {
+      "text": "Mất điện ở một số khu vực của 4 tỉnh Dnipropetrovsk, Zaporizhzhia, Sumy và Kharkiv (không phải toàn tỉnh); mất điện quy mô lớn ở Dnipropetrovsk và Zaporizhzhia",
+      "status": "THEO_BEN",
+      "party": "Ukraine (Ukrenergo)",
+      "source_refs": [
+        "Ukrinform"
+      ]
+    },
+    {
+      "text": "Đã đánh các trạm biến áp 330 kV ở Bila Tserkva (tỉnh Kiev) và Dnipro, cùng một tàu chở hàng \"chở vũ khí\" ở phía tây nam Odesa",
+      "status": "THEO_BEN",
+      "party": "Bộ Quốc phòng Nga",
+      "source_refs": [
+        "TASS"
+      ]
+    },
+    {
+      "text": "Có đòn đánh vào trạm biến áp ở tỉnh Kiev và Dnipro (hai bên cùng xác nhận)",
+      "status": "THEO_BEN",
+      "party": "Ukraine và Bộ Quốc phòng Nga",
+      "source_refs": [
+        "Ukrinform",
+        "TASS"
+      ]
+    },
+    {
+      "text": "IRIS-T: Đức không công bố số lượng. Tên lửa lấy từ kho Bundeswehr. Ukraine đề nghị Đức được bù lại từ đợt giao năm sau; việc bù kho sẽ do một thỏa thuận riêng quy định.",
+      "status": "XAC_NHAN",
+      "source_refs": [
+        "BBC",
+        "Meduza",
+        "Ukrinform"
+      ]
+    },
+    {
+      "text": "57,8 tỷ euro. Đây là số tiền Đức \"đã phân bổ hoặc dành riêng\" cho viện trợ quân sự, không phải số đã giao.",
+      "status": "CAN_KIEM",
+      "party": "TASS",
+      "source_refs": [
+        "TASS"
+      ]
+    },
+    {
+      "text": "Khoảng 300 tên lửa Patriot đã được giao. Ukrinform và TASS cùng đưa, nhưng cả hai đều dẫn từ một cuộc phỏng vấn trên đài BNR, nên đây chỉ là một nguồn gốc. Việc Mỹ có trì hoãn Patriot hay không là điểm còn tranh cãi: phía Ukraine cho là có, NATO bác bỏ.",
+      "status": "CAN_KIEM",
+      "party": "van Leeuwen/NATO"
+    },
+    {
+      "text": "Nga nhắm vào dân thường",
+      "status": "THEO_BEN",
+      "party": "Ukraine và Đức"
+    },
+    {
+      "text": "Mục tiêu là hạ tầng năng lượng và hậu cần",
+      "status": "THEO_BEN",
+      "party": "Nga"
+    }
+  ],
+  "quotes": [
+    {
+      "speaker": "Zelensky",
+      "party": "Ukraine",
+      "text": "khủng bố hoàn toàn có chủ đích, trơ trẽn và hèn hạ của Nga",
+      "via": "BBC"
+    },
+    {
+      "speaker": "Pistorius",
+      "party": "Đức",
+      "text": "Các cuộc không kích dữ dội của Nga là khủng bố nhắm vào dân thường",
+      "via": "Ukrinform dẫn Die Welt"
+    },
+    {
+      "speaker": "Pistorius",
+      "party": "Đức",
+      "text": "Không quan trọng là cố ý hay không",
+      "via": "BBC"
+    },
+    {
+      "speaker": "Wadephul",
+      "party": "Đức",
+      "text": "Những vụ tấn công UAV như thế này vào trung tâm đông dân của thủ đô Ukraine chỉ nhằm một mục đích: gieo rắc sợ hãi và khủng bố",
+      "via": "BBC"
+    },
+    {
+      "speaker": "Zakharova",
+      "party": "Nga",
+      "text": "không thể chịu trách nhiệm cho hoạt động của lực lượng phòng không Ukraine",
+      "via": "Tuổi Trẻ"
+    },
+    {
+      "speaker": "Bộ Quốc phòng Nga",
+      "party": "Nga",
+      "text": "hạ tầng năng lượng phục vụ công nghiệp quốc phòng",
+      "via": "TASS"
+    },
+    {
+      "speaker": "Bộ Quốc phòng Nga",
+      "party": "Nga",
+      "text": "cơ sở hậu cần",
+      "via": "TASS"
+    },
+    {
+      "speaker": "Phía Nga về IRIS-T",
+      "party": "Nga",
+      "text": "chỉ kéo dài xung đột",
+      "via": "TASS"
+    },
+    {
+      "speaker": "Peskov",
+      "party": "Nga",
+      "text": "hành động đối xứng",
+      "via": "Kyiv Independent"
+    }
+  ],
+  "sources": [
+    {
+      "outlet": "BBC",
+      "url": "https://www.bbc.co.uk/news/articles/ck879rx3ywxxo",
+      "published_at": "2026-12-03T08:42:00Z",
+      "headline": "Russia strikes shopping centre as wave of deadly attacks causes chaos in Kyiv",
+      "tier": 2
+    },
+    {
+      "outlet": "Meduza",
+      "url": "https://meduza.io/en/feature/2026/12/04/russia-strikes-kyiv-in-daylight-for-a-third-straight-day-hitting-a-mall-the-national-opera-a-library-and-the-german-embassy",
+      "published_at": "2026-12-03T22:07:00Z",
+      "headline": "Russia strikes Kyiv in daylight for a third straight day…",
+      "tier": 3
+    },
+    {
+      "outlet": "Tuổi Trẻ",
+      "url": "https://tuoitre.vn/bien-lua-o-kiev-sau-khong-kich-dai-su-quan-duc-hu-hai-nga-noi-gi-10026120311120137.htm",
+      "published_at": "2026-12-03T05:03:00Z",
+      "headline": "Biển lửa ở Kiev sau không kích, đại sứ quán Đức hư hại, Nga nói gì?",
+      "tier": 2
+    },
+    {
+      "outlet": "Meduza",
+      "url": "https://meduza.io/en/news/2026/12/04/germany-will-send-ukraine-more-iris-t-air-defense-missiles-after-a-russian-drone-came-down-near-its-embassy-in-kyiv",
+      "published_at": "2026-12-04T08:29:00Z",
+      "headline": "Germany will send Ukraine more IRIS-T…",
+      "tier": 3
+    },
+    {
+      "outlet": "Ukrinform",
+      "url": "https://www.ukrinform.net/rubric-economy/4191642-russia-targets-ukraines-energy-infrastructure-overnight-damage-reported-in-three-regions.html",
+      "published_at": "2026-12-04T09:41:00Z",
+      "headline": "Russia targets Ukraine's energy infrastructure overnight",
+      "tier": 3
+    },
+    {
+      "outlet": "Ukrinform",
+      "url": "https://www.ukrinform.net/rubric-economy/4191655-significant-outages-reported-in-four-regions-following-russian-attacks-ukrenergo.html",
+      "published_at": "2026-12-04T10:14:00Z",
+      "headline": "Significant outages reported in four regions – Ukrenergo",
+      "tier": 3
+    },
+    {
+      "outlet": "Ukrinform",
+      "url": "https://www.ukrinform.net/rubric-polytics/4191566-nato-says-us-not-blocking-patriot-missile-deliveries-to-ukraine.html",
+      "published_at": "2026-12-04T05:45:00Z",
+      "headline": "NATO says US not blocking Patriot missile deliveries",
+      "tier": 3
+    },
+    {
+      "outlet": "TASS",
+      "url": "https://tass.com/politics/2229415",
+      "published_at": "2026-12-04T07:39:00Z",
+      "headline": "Russian forces strike power substations…",
+      "tier": 3
+    },
+    {
+      "outlet": "TASS",
+      "url": "https://tass.com/world/2229317",
+      "published_at": "2026-12-03T21:43:00Z",
+      "headline": "Berlin to deliver additional interceptor missiles to Kiev",
+      "tier": 3
+    },
+    {
+      "outlet": "Kyiv Independent",
+      "url": "https://kyivindependent.com/kremlin-threatens-symmetrical-actions-if-poland-shoots-down-russian-missiles-over-ukraine/",
+      "published_at": "2026-12-03T23:39:00Z",
+      "headline": "Kremlin threatens 'symmetrical actions' if Poland shoots down Russian missiles",
+      "tier": 3
+    },
+    {
+      "outlet": "AP",
+      "url": null,
+      "published_at": "2026-12-04T01:30:00Z",
+      "headline": "Russia strikes a mall and other sites across Ukraine, killing 5 civilians",
+      "tier": 1,
+      "headline_only": true
+    },
+    {
+      "outlet": "Reuters",
+      "url": null,
+      "published_at": "2026-12-03T13:09:00Z",
+      "headline": "Russian strike on Kyiv shopping mall kills four, after days of deadly attacks",
+      "tier": 1,
+      "headline_only": true
+    }
+  ],
+  "images": [
+    {
+      "image_id": "T1-1",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Destructions_in_Kyiv_after_Russian_attack,_2026-12-02_%2821%29.jpg",
+      "file_url": "https://upload.wikimedia.org/wikipedia/commons/c/c2/Destructions_in_Kyiv_after_Russian_attack%2C_2026-12-02_%2821%29.jpg",
+      "author": "State Emergency Service of Ukraine",
+      "license": "CC BY 4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0",
+      "is_archive": false,
+      "caption": "Ảnh sự kiện: phố Bohdana Khmelnytskoho sau đòn tấn công ngày 2/12/2026; tòa nhà bên phải là Nhà hát Opera Quốc gia Ukraine.",
+      "attribution_text": "Ảnh: State Emergency Service of Ukraine · CC BY 4.0 · Wikimedia Commons",
+      "excluded": false,
+      "excluded_reason": null
+    },
+    {
+      "image_id": "T1-2",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Destructions_in_Kyiv_after_Russian_attack,_2026-12-02_%2861%29.jpg",
+      "file_url": "https://upload.wikimedia.org/wikipedia/commons/1/16/Destructions_in_Kyiv_after_Russian_attack%2C_2026-12-02_%2861%29.jpg",
+      "author": "State Emergency Service of Ukraine",
+      "license": "CC BY 4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0",
+      "is_archive": false,
+      "caption": "Ảnh sự kiện: hậu quả đòn tấn công vào Kiev ngày 2/12/2026 (lực lượng cứu hộ Ukraine chụp).",
+      "attribution_text": "Ảnh: State Emergency Service of Ukraine · CC BY 4.0 · Wikimedia Commons",
+      "excluded": false,
+      "excluded_reason": null
+    },
+    {
+      "image_id": "T1-3",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Destructions_in_Kyiv_after_Russian_attack,_2026-12-01_%2853%29.jpg",
+      "file_url": "https://upload.wikimedia.org/wikipedia/commons/f/fe/Destructions_in_Kyiv_after_Russian_attack%2C_2026-12-01_%2853%29.jpg",
+      "author": "State Emergency Service of Ukraine",
+      "license": "CC BY 4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0",
+      "is_archive": false,
+      "caption": "Ảnh sự kiện: trường mẫu giáo kết hợp trường học ở Kiev sau đòn UAV ngày 1/12/2026.",
+      "attribution_text": "Ảnh: State Emergency Service of Ukraine · CC BY 4.0 · Wikimedia Commons",
+      "excluded": false,
+      "excluded_reason": null
+    },
+    {
+      "image_id": "T1-4",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Ukrainian_IRIS-T_SLM_reload.jpg",
+      "file_url": "https://upload.wikimedia.org/wikipedia/commons/f/f4/Ukrainian_IRIS-T_SLM_reload.jpg",
+      "author": "Повітряне командування \"Захід\" Повітряних Сил ЗС України",
+      "license": "CC BY 4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0",
+      "is_archive": true,
+      "caption": "Ảnh tư liệu: nạp đạn cho bệ phóng IRIS-T SLM của Ukraine (10/2024).",
+      "attribution_text": "Ảnh: Повітряне командування \"Захід\" Повітряних Сил ЗС України · CC BY 4.0 · Wikimedia Commons",
+      "excluded": false,
+      "excluded_reason": null
+    },
+    {
+      "image_id": "T1-5",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Boris_Pistorius_2025_%28cropped%29.jpg",
+      "file_url": "https://upload.wikimedia.org/wikipedia/commons/2/2b/Boris_Pistorius_2025_%28cropped%29.jpg",
+      "author": "U.S. Secretary of Defense (nhiếp ảnh gia Navy PO1 Alexander C. Kubitza)",
+      "license": "Public domain",
+      "license_url": "https://creativecommons.org/publicdomain/mark/1.0/",
+      "is_archive": true,
+      "caption": "Ảnh tư liệu: Bộ trưởng Quốc phòng Đức Boris Pistorius (02/2025). (ảnh cắt từ ảnh Hegseth phát biểu tại UDCG 12/02/2025; danh tính theo tên file và danh mục Commons [CẦN KIỂM])",
+      "attribution_text": "Ảnh: U.S. Secretary of Defense (nhiếp ảnh gia Navy PO1 Alexander C. Kubitza) · Public domain · Wikimedia Commons",
+      "excluded": true,
+      "excluded_reason": "Danh tính chưa kiểm chứng ([CẦN KIỂM] trong gói Research)"
+    }
+  ],
+  "watch": [
+    "Số người chết chính thức được chốt cho ngày 2/12.",
+    "Đợt mất điện luân phiên ở các tỉnh bị đánh.",
+    "Số lượng IRIS-T thực tế.",
+    "Phản ứng của Ba Lan trước lời đe dọa \"hành động đối xứng\"."
+  ]
+}

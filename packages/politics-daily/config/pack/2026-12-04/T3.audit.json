@@ -1,0 +1,464 @@
+{
+  "schema_version": 2,
+  "topic_id": "T3",
+  "title": "Eo biển Hormuz sau 9 tháng chiến tranh Mỹ–Iran: khoảng 150 vụ tấn công nhằm vào tàu, Mỹ phong tỏa",
+  "title_original": "Eo biển Hormuz sau 9 tháng chiến tranh Mỹ–Iran: 150 tàu bị tấn công, Mỹ phong tỏa, UAV Iran được cho là phá hủy radar Patriot ở Bahrain",
+  "title_override": {
+    "decided_by": "Juno duyệt 05/12 03:45 theo gói Research 3c4814af",
+    "reason": "Tiêu đề gốc nêu UAV Iran được cho là phá hủy radar Patriot ở Bahrain, dữ kiện CẦN KIỂM (một nguồn NYT, Lầu Năm Góc bác) nên bỏ cụm đó."
+  },
+  "summary": [
+    "Theo Al Jazeera dẫn Tổ chức Hàng hải Quốc tế (IMO), tính đến ngày 2/12 đã có ít nhất 150 vụ tấn công nhằm vào tàu thuyền ở eo biển Hormuz và vùng lân cận. Cũng theo Al Jazeera dẫn IMO, ít nhất 26 thủy thủ thiệt mạng.",
+    "Phía Mỹ nói hải quân Mỹ đã chặn 163 tàu theo lệnh phong tỏa. Tổng thống Trump gọi đây là \"cuộc phong tỏa trên biển hiệu quả nhất lịch sử\".",
+    "Quân đội Iran cảnh báo trả đũa nhằm vào cơ sở năng lượng nếu bị tấn công."
+  ],
+  "context": [
+    "Chiến tranh Mỹ–Iran bắt đầu từ tháng 2/2026 bằng các đòn không kích của Mỹ và Israel. Sau đó Iran phong tỏa eo biển Hormuz, và Mỹ đáp lại bằng phong tỏa trên biển (Al Jazeera; VietnamPlus).",
+    "Hormuz là tuyến vận chuyển dầu khí trọng yếu của thế giới.",
+    "Lượt tàu qua eo trong tuần đến 29/11 giảm 18,3%, còn 107 lượt (MarineTraffic, qua Al Jazeera)."
+  ],
+  "parties": [
+    "Mỹ: Tổng thống Donald Trump. Bộ Tư lệnh Trung tâm Mỹ (CENTCOM). Lầu Năm Góc.",
+    "Iran: Lực lượng Vệ binh Cách mạng Hồi giáo (IRGC). Quân đội Iran (Thiếu tướng Abdollahi). Ông Amani, Tổng thư ký Đảng Liên minh Hồi giáo (chính trị gia đảng, không phải quan chức chính phủ).",
+    "Bahrain: nước sở tại của các căn cứ Mỹ.",
+    "Tổ chức quốc tế và hàng hải: Tổ chức Hàng hải Quốc tế (IMO). Trung tâm Điều phối Thương mại Hàng hải Anh (UKMTO). MarineTraffic.",
+    "Giới vận tải biển và thủy thủ."
+  ],
+  "timeline_vn": [
+    {
+      "time_vn": "02/2026",
+      "event": "Chiến tranh bắt đầu; Iran phong tỏa Hormuz.",
+      "sources": "Al Jazeera",
+      "source_refs": [
+        "Al Jazeera"
+      ]
+    },
+    {
+      "time_vn": "Tuần đến 29/11",
+      "event": "Lượt tàu qua eo giảm 18,3%, còn 107 lượt.",
+      "sources": "Al Jazeera (MarineTraffic)",
+      "source_refs": [
+        "Al Jazeera"
+      ]
+    },
+    {
+      "time_vn": "2026-12-02",
+      "event": "IMO xác nhận mốc ít nhất 150 vụ tấn công.",
+      "sources": "Al Jazeera; VietnamPlus (Anadolu)",
+      "source_refs": [
+        "Al Jazeera",
+        "VietnamPlus"
+      ]
+    },
+    {
+      "time_vn": "2026-12-04 10:53",
+      "event": "Ông Amani (lãnh đạo đảng Liên minh Hồi giáo, Iran) nói với TASS: sẽ có \"đáp trả đau đớn\" nếu Mỹ tấn công tiếp.",
+      "sources": "TASS",
+      "source_refs": [
+        "TASS"
+      ]
+    },
+    {
+      "time_vn": "2026-12-04 12:22",
+      "event": "Al Jazeera công bố bản đồ 150 vụ tấn công.",
+      "sources": "Al Jazeera",
+      "source_refs": [
+        "Al Jazeera"
+      ]
+    },
+    {
+      "time_vn": "2026-12-04 13:49",
+      "event": "Ông Amani: Tehran sẽ tự đặt ra \"quy tắc đi lại an toàn\" qua Hormuz.",
+      "sources": "TASS",
+      "source_refs": [
+        "TASS"
+      ]
+    }
+  ],
+  "facts": [
+    {
+      "text": "Ít nhất 150 vụ tấn công tàu",
+      "status": "XAC_NHAN",
+      "party": "Al Jazeera dẫn IMO; VietnamPlus dẫn Anadolu (UKMTO và phía Iran)",
+      "casualty": null,
+      "casualty_suspect": false,
+      "source_refs": [
+        "Al Jazeera",
+        "VietnamPlus"
+      ],
+      "raw": "Ít nhất 150 vụ tấn công tàu và 26 thủy thủ thiệt mạng: [XÁC NHẬN]. Lưu ý cách đếm: Al Jazeera dẫn IMO ghi \"150 vụ\" tính đến 2/12; VietnamPlus dẫn Anadolu (tổng hợp từ UKMTO và phía Iran) ghi \"150 tàu\". Khi đọc nên nói \"khoảng 150 vụ tấn công nhằm vào tàu\".",
+      "read_note": "Lưu ý cách đếm: Al Jazeera dẫn IMO ghi \"150 vụ\" tính đến 2/12; VietnamPlus dẫn Anadolu (tổng hợp từ UKMTO và phía Iran) ghi \"150 tàu\". Khi đọc nên nói \"khoảng 150 vụ tấn công nhằm vào tàu\".",
+      "override": {
+        "match": "Ít nhất 150 vụ tấn công tàu",
+        "decided_by": "Juno duyệt 05/12 03:45 theo gói Research 3c4814af",
+        "reason": "Tách 150 vụ (Al Jazeera dẫn IMO; VietnamPlus dẫn Anadolu) khỏi 26 thủy thủ (chỉ Al Jazeera dẫn IMO); thương vong phải kèm đúng bên công bố."
+      },
+      "unverified": false,
+      "speakable": true
+    },
+    {
+      "text": "26 thủy thủ thiệt mạng",
+      "status": "XAC_NHAN",
+      "party": "Al Jazeera dẫn IMO",
+      "casualty": {
+        "killed": [
+          26
+        ],
+        "injured": null,
+        "scope": "tàu ở Hormuz và vùng lân cận, đến 2/12"
+      },
+      "casualty_suspect": false,
+      "source_refs": [
+        "Al Jazeera"
+      ],
+      "raw": "Ít nhất 150 vụ tấn công tàu và 26 thủy thủ thiệt mạng: [XÁC NHẬN]. Lưu ý cách đếm: Al Jazeera dẫn IMO ghi \"150 vụ\" tính đến 2/12; VietnamPlus dẫn Anadolu (tổng hợp từ UKMTO và phía Iran) ghi \"150 tàu\". Khi đọc nên nói \"khoảng 150 vụ tấn công nhằm vào tàu\".",
+      "redactions": [
+        {
+          "find": "Ít nhất 26 thủy thủ thiệt mạng và 52 người bị thương.",
+          "replace": "Cũng theo Al Jazeera dẫn IMO, ít nhất 26 thủy thủ thiệt mạng."
+        }
+      ],
+      "override": {
+        "match": "Ít nhất 150 vụ tấn công tàu",
+        "decided_by": "Juno duyệt 05/12 03:45 theo gói Research 3c4814af",
+        "reason": "Tách 150 vụ (Al Jazeera dẫn IMO; VietnamPlus dẫn Anadolu) khỏi 26 thủy thủ (chỉ Al Jazeera dẫn IMO); thương vong phải kèm đúng bên công bố."
+      },
+      "unverified": false,
+      "speakable": true
+    },
+    {
+      "text": "52 người bị thương; tháng 10 có 35 vụ.",
+      "status": "CAN_KIEM",
+      "party": "Al Jazeera/IMO",
+      "casualty": {
+        "killed": null,
+        "injured": [
+          52
+        ],
+        "scope": "tàu ở Hormuz và vùng lân cận"
+      },
+      "casualty_suspect": true,
+      "source_refs": [],
+      "read_note": ": mới có 1 nguồn.",
+      "raw": "52 người bị thương; tháng 10 có 35 vụ: [THEO Al Jazeera/IMO]. [CẦN KIỂM]: mới có 1 nguồn.",
+      "unverified": true,
+      "speakable": false,
+      "hidden_terms": [
+        "52 người bị thương",
+        "35 vụ"
+      ],
+      "redactions": [
+        {
+          "find": " và 52 người bị thương",
+          "replace": ""
+        }
+      ],
+      "override": {
+        "match": "52 người bị thương; tháng 10",
+        "decided_by": "Juno duyệt 05/12 03:45 theo gói Research 3c4814af",
+        "reason": "CẦN KIỂM: một nguồn; ẩn số bị thương và số vụ tháng 10, cắt khỏi summary."
+      }
+    },
+    {
+      "text": "163 tàu bị hải quân Mỹ chặn.",
+      "status": "THEO_BEN",
+      "party": "CENTCOM",
+      "casualty": null,
+      "casualty_suspect": false,
+      "source_refs": [
+        "VietnamPlus"
+      ],
+      "raw": "163 tàu bị hải quân Mỹ chặn: [THEO CENTCOM] (VietnamPlus).",
+      "unverified": false,
+      "speakable": true
+    },
+    {
+      "text": "Radar Patriot ở Bahrain bị phá hủy. IRGC chỉ tuyên bố đã \"nhắm mục tiêu\" radar. Lầu Năm Góc nói \"phần lớn thông tin này không chính xác\".",
+      "status": "CAN_KIEM",
+      "party": "2 quan chức Mỹ giấu tên, qua NYT",
+      "casualty": null,
+      "casualty_suspect": false,
+      "source_refs": [
+        "VnExpress"
+      ],
+      "read_note": ": chưa đọc được bài NYT gốc. Khi đọc phải nói \"theo New York Times dẫn quan chức Mỹ; Lầu Năm Góc cho rằng phần lớn thông tin không chính xác\".",
+      "raw": "Radar Patriot ở Bahrain bị phá hủy: [THEO 2 quan chức Mỹ giấu tên, qua NYT] (VnExpress dẫn lại). IRGC chỉ tuyên bố đã \"nhắm mục tiêu\" radar. Lầu Năm Góc nói \"phần lớn thông tin này không chính xác\". [CẦN KIỂM]: chưa đọc được bài NYT gốc. Khi đọc phải nói \"theo New York Times dẫn quan chức Mỹ; Lầu Năm Góc cho rằng phần lớn thông tin không chính xác\".",
+      "unverified": true,
+      "speakable": false,
+      "hidden_terms": [
+        "radar",
+        "Patriot",
+        "Parnell",
+        "phần lớn thông tin này không chính xác"
+      ],
+      "override": {
+        "match": "Radar Patriot ở Bahrain",
+        "decided_by": "Juno duyệt 05/12 03:45 theo gói Research 3c4814af",
+        "reason": "CẦN KIỂM: chưa đọc được bài NYT gốc; ẩn mọi câu nhắc radar và lời phản hồi của Lầu Năm Góc đi kèm."
+      }
+    },
+    {
+      "text": "Mỹ mất 3 UAV trong 72 giờ (2 Gray Eagle, 1 MQ-9A); tổng cộng 18 MQ-1C và 51 MQ-9 từ tháng 2. Lầu Năm Góc nói phần lớn thông tin không chính xác.",
+      "status": "CAN_KIEM",
+      "party": "các quan chức Mỹ giấu tên, qua VnExpress",
+      "casualty": null,
+      "casualty_suspect": false,
+      "source_refs": [],
+      "read_note": ": tốt nhất không đọc các con số này.",
+      "raw": "Mỹ mất 3 UAV trong 72 giờ (2 Gray Eagle, 1 MQ-9A); tổng cộng 18 MQ-1C và 51 MQ-9 từ tháng 2: [THEO các quan chức Mỹ giấu tên, qua VnExpress]. Lầu Năm Góc nói phần lớn thông tin không chính xác. [CẦN KIỂM]: tốt nhất không đọc các con số này.",
+      "unverified": true,
+      "speakable": false,
+      "hidden_terms": [
+        "Gray Eagle",
+        "MQ-9",
+        "MQ-1C",
+        "3 UAV"
+      ],
+      "override": {
+        "match": "Mỹ mất 3 UAV trong 72 giờ",
+        "decided_by": "Juno duyệt 05/12 03:45 theo gói Research 3c4814af",
+        "reason": "CẦN KIỂM: nguồn giấu tên; ẩn các con số."
+      }
+    },
+    {
+      "text": "Iran bắn hạ UAV trinh sát ngày 3/12. Chưa tìm thấy phản hồi của phía Mỹ.",
+      "status": "CAN_KIEM",
+      "party": "Iran",
+      "casualty": null,
+      "casualty_suspect": false,
+      "source_refs": [
+        "VietnamPlus"
+      ],
+      "raw": "Iran bắn hạ UAV trinh sát ngày 3/12: [THEO Iran] (VietnamPlus). Chưa tìm thấy phản hồi của phía Mỹ [CẦN KIỂM].",
+      "unverified": true,
+      "speakable": false,
+      "hidden_terms": [
+        "UAV trinh sát"
+      ],
+      "override": {
+        "match": "Iran bắn hạ UAV trinh sát",
+        "decided_by": "Juno duyệt 05/12 03:45 theo gói Research 3c4814af",
+        "reason": "CẦN KIỂM: chưa có phản hồi của Mỹ."
+      }
+    }
+  ],
+  "quotes": [
+    {
+      "speaker": "Trump",
+      "party": "Mỹ",
+      "text": "cuộc phong tỏa trên biển hiệu quả nhất lịch sử",
+      "speaker_note": "trên Truth Social",
+      "reported_by": "VietnamPlus"
+    },
+    {
+      "speaker": "Ông Amani",
+      "party": "Iran",
+      "text": "quy tắc",
+      "speaker_note": "đảng Liên minh Hồi giáo, Iran",
+      "reported_by": "TASS"
+    },
+    {
+      "speaker": "Ông Amani",
+      "party": "Iran",
+      "text": "đáp trả đau đớn",
+      "speaker_note": "đảng Liên minh Hồi giáo, Iran",
+      "reported_by": "TASS"
+    }
+  ],
+  "sources": [
+    {
+      "outlet": "Al Jazeera",
+      "title": "Mapping 150 ship attacks in Strait of Hormuz and beyond amid Iran-US war",
+      "tier": 2,
+      "published_at": "2026-12-04T05:22:00Z",
+      "published_at_note": "04/12 05:22",
+      "url": "https://www.aljazeera.com/news/2026/12/4/mapping-150-ship-attacks-in-strait-of-hormuz-and-beyond-amid-iran-us-war"
+    },
+    {
+      "outlet": "VietnamPlus",
+      "title": "Eo biển Hormuz bất ổn, ít nhất 150 tàu thương mại bị tấn công",
+      "tier": 2,
+      "published_at": "2026-12-04T07:47:00Z",
+      "published_at_note": "04/12 07:47",
+      "url": "https://www.vietnamplus.vn/xung-dot-tai-trung-dong-bat-on-gia-tang-tai-eo-bien-hormuz-post1152398.vnp"
+    },
+    {
+      "outlet": "VietnamPlus",
+      "title": "Iran tuyên bố bắn hạ UAV trinh sát gần eo biển Hormuz",
+      "tier": 2,
+      "published_at": "2026-12-04T04:03:00Z",
+      "published_at_note": "04/12 04:03",
+      "url": "https://www.vietnamplus.vn/iran-tuyen-bo-ban-ha-uav-trinh-sat-o-phia-tay-eo-bien-hormuz-post1152353.vnp"
+    },
+    {
+      "outlet": "VnExpress",
+      "title": "UAV Iran 'phá hủy radar Patriot của Mỹ' khi tập kích Bahrain",
+      "tier": 2,
+      "published_at": "2026-12-04T07:41:00Z",
+      "published_at_note": "04/12 07:41",
+      "url": "https://vnexpress.net/uav-iran-pha-huy-radar-patriot-cua-my-khi-tap-kich-bahrain-5152301.html"
+    },
+    {
+      "outlet": "TASS",
+      "title": "Iran ready to give painful response to new US attacks",
+      "tier": 3,
+      "published_at": "2026-12-04T03:53:00Z",
+      "published_at_note": "04/12 03:53",
+      "url": "https://tass.com/world/2229357"
+    },
+    {
+      "outlet": "TASS",
+      "title": "Tehran to work out rules of safe navigation in Hormuz Strait",
+      "tier": 3,
+      "published_at": "2026-12-04T06:49:00Z",
+      "published_at_note": "04/12 06:49",
+      "url": "https://tass.com/world/2229379"
+    },
+    {
+      "outlet": "Tuổi Trẻ (bối cảnh, tùy chọn)",
+      "title": "Vụ tấn công gây thương vong lớn nhất cho lính Mỹ… lộ nhiều mâu thuẫn điều tra (dẫn AP)",
+      "tier": 2,
+      "published_at": "2026-12-04T06:24:00Z",
+      "published_at_note": "04/12 06:24",
+      "url": "https://tuoitre.vn/vu-tan-cong-gay-thuong-vong-lon-nhat-cho-linh-my-trong-cuoc-chien-iran-lo-nhieu-lo-hong-va-mau-thuan-dieu-tra-100261204123233999.htm"
+    }
+  ],
+  "images": [
+    {
+      "id": "T3-1",
+      "caption": "Ảnh tư liệu: eo biển Hormuz nhìn từ vệ tinh (NASA MODIS, chụp 02/12/2020).",
+      "title": "Strait of Hormuz (MODIS 2020-12-04).jpg",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Strait_of_Hormuz_%28MODIS_2020-12-04%29.jpg",
+      "file_url": "https://upload.wikimedia.org/wikipedia/commons/f/f5/Strait_of_Hormuz_%28MODIS_2020-12-04%29.jpg",
+      "author": "MODIS Land Rapid Response Team, NASA GSFC",
+      "license": "Public domain",
+      "license_url": "https://creativecommons.org/publicdomain/mark/1.0/",
+      "is_archive": true,
+      "attribution_text": "Ảnh: MODIS Land Rapid Response Team, NASA GSFC · Public domain · Wikimedia Commons",
+      "excluded": false,
+      "exclude_reason": null
+    },
+    {
+      "id": "T3-2",
+      "caption": "Ảnh tư liệu: radar AN/MPQ-65 của hệ thống Patriot (diễn tập tại Hàn Quốc, 04/2016) — không phải radar tại Bahrain.",
+      "title": "Patriot Radar integrates into Max Thunder '16 160420-A-DY706-001.jpg",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Patriot_Radar_integrates_into_Max_Thunder_%2716_160420-A-DY706-001.jpg",
+      "file_url": "https://upload.wikimedia.org/wikipedia/commons/e/e7/Patriot_Radar_integrates_into_Max_Thunder_%2716_160420-A-DY706-001.jpg",
+      "author": "Capt. William Leasure",
+      "license": "Public domain",
+      "license_url": "https://creativecommons.org/publicdomain/mark/1.0/",
+      "is_archive": true,
+      "attribution_text": "Ảnh: Capt. William Leasure · Public domain · Wikimedia Commons",
+      "excluded": true,
+      "exclude_reason": "Ảnh gắn dữ kiện CẦN KIỂM (radar Patriot/MQ-9/Bahrain) đã ẩn; Juno chốt chỉ giữ T3-1",
+      "override": {
+        "decided_by": "Juno chốt R1 05/12 (qua PM, giao 04f534bf)",
+        "reason": "Juno chốt R1 05/12 (qua PM, giao 04f534bf): dữ kiện radar/MQ-9 đã ẩn (CẦN KIỂM), Bahrain chỉ gắn chuyện radar nên chỉ giữ T3-1."
+      }
+    },
+    {
+      "id": "T3-3",
+      "caption": "Ảnh tư liệu: UAV MQ-9 Reaper của Mỹ (11/2008).",
+      "title": "MQ-9 Reaper UAV.jpg",
+      "page_url": "https://commons.wikimedia.org/wiki/File:MQ-9_Reaper_UAV.jpg",
+      "file_url": "https://upload.wikimedia.org/wikipedia/commons/8/89/MQ-9_Reaper_UAV.jpg",
+      "author": "U.S. Air Force Photo / Lt. Col. Leslie Pratt",
+      "license": "Public domain",
+      "license_url": "https://creativecommons.org/publicdomain/mark/1.0/",
+      "is_archive": true,
+      "attribution_text": "Ảnh: U.S. Air Force Photo / Lt. Col. Leslie Pratt · Public domain · Wikimedia Commons",
+      "excluded": true,
+      "exclude_reason": "Ảnh gắn dữ kiện CẦN KIỂM (radar Patriot/MQ-9/Bahrain) đã ẩn; Juno chốt chỉ giữ T3-1",
+      "override": {
+        "decided_by": "Juno chốt R1 05/12 (qua PM, giao 04f534bf)",
+        "reason": "Juno chốt R1 05/12 (qua PM, giao 04f534bf): dữ kiện radar/MQ-9 đã ẩn (CẦN KIỂM), Bahrain chỉ gắn chuyện radar nên chỉ giữ T3-1."
+      }
+    },
+    {
+      "id": "T3-4",
+      "caption": "Ảnh tư liệu: vịnh Bahrain, thủ đô Manama (02/2020).",
+      "title": "Manama Bahrain Bay 01.jpg",
+      "page_url": "https://commons.wikimedia.org/wiki/File:Manama_Bahrain_Bay_01.jpg",
+      "file_url": "https://upload.wikimedia.org/wikipedia/commons/8/82/Manama_Bahrain_Bay_01.jpg",
+      "author": "Zairon",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+      "is_archive": true,
+      "attribution_text": "Ảnh: Zairon · CC BY-SA 4.0 · Wikimedia Commons",
+      "excluded": true,
+      "exclude_reason": "Ảnh gắn dữ kiện CẦN KIỂM (radar Patriot/MQ-9/Bahrain) đã ẩn; Juno chốt chỉ giữ T3-1",
+      "override": {
+        "decided_by": "Juno chốt R1 05/12 (qua PM, giao 04f534bf)",
+        "reason": "Juno chốt R1 05/12 (qua PM, giao 04f534bf): dữ kiện radar/MQ-9 đã ẩn (CẦN KIỂM), Bahrain chỉ gắn chuyện radar nên chỉ giữ T3-1."
+      }
+    }
+  ],
+  "watch": [
+    "Lầu Năm Góc có xác nhận vụ radar Patriot không.",
+    "Iran có công bố \"quy tắc đi lại\" qua Hormuz không.",
+    "Số liệu IMO tuần tới.",
+    "Giá dầu."
+  ],
+  "pack_date": "2026-12-04",
+  "source_file": "/var/www/html/Research/03-reports/2026-12-04_goi-noi-dung-chay-thu-ban-tin-chinh-tri.md",
+  "source_sha256": "3c4814af3ef7f412a914aa9169f5f1b0985c157b3eb99e813a2a047ee02aee9f",
+  "narrative_removed": [
+    {
+      "where": "summary",
+      "text": "Ngày 3/12, New York Times dẫn 2 quan chức Mỹ cho biết đòn tập kích của Iran vào Bahrain khoảng ngày 21/11 đã phá hủy radar của một khẩu đội Patriot.",
+      "reason": "chứa dữ kiện CAN_KIEM"
+    },
+    {
+      "where": "summary",
+      "text": "Lầu Năm Góc không bình luận về khí tài cụ thể và nói \"phần lớn thông tin này không chính xác\".",
+      "reason": "chứa dữ kiện CAN_KIEM"
+    },
+    {
+      "where": "summary",
+      "text": "Iran tuyên bố bắn hạ một UAV trinh sát ở phía tây eo biển.",
+      "reason": "chứa dữ kiện CAN_KIEM"
+    },
+    {
+      "where": "timeline",
+      "time_vn": "10/2026",
+      "text": "Tháng có nhiều vụ tấn công tàu nhất (35 vụ).",
+      "reason": "chứa dữ kiện CAN_KIEM"
+    },
+    {
+      "where": "timeline",
+      "time_vn": "2026-11-21",
+      "text": "IRGC tuyên bố đã nhắm mục tiêu 2 radar Patriot tại Al-Riffa và Awali (Bahrain).",
+      "reason": "chứa dữ kiện CAN_KIEM"
+    },
+    {
+      "where": "timeline",
+      "time_vn": "2026-11-21",
+      "text": "IRGC không nói radar bị phá hủy.",
+      "reason": "chứa dữ kiện CAN_KIEM"
+    },
+    {
+      "where": "timeline",
+      "time_vn": "2026-12-03",
+      "text": "NYT dẫn 2 quan chức Mỹ: radar của một khẩu đội Patriot bị phá hủy trong đòn tập kích khoảng 21/11.",
+      "reason": "chứa dữ kiện CAN_KIEM"
+    },
+    {
+      "where": "timeline",
+      "time_vn": "2026-12-03",
+      "text": "Phát ngôn viên Lầu Năm Góc Sean Parnell: \"Phần lớn thông tin này không chính xác\".",
+      "reason": "chứa dữ kiện CAN_KIEM"
+    },
+    {
+      "where": "timeline",
+      "time_vn": "2026-12-03",
+      "text": "Cùng ngày, Iran tuyên bố bắn hạ UAV trinh sát ở phía tây Hormuz.",
+      "reason": "chứa dữ kiện CAN_KIEM"
+    },
+    {
+      "where": "quotes",
+      "speaker": "Lầu Năm Góc",
+      "text": "Chúng tôi không thể bình luận về các khí tài cụ thể, cách bố trí lực lượng hay đánh giá thiệt hại trên chiến trường. Phần lớn thông tin này không chính xác",
+      "reason": "chứa dữ kiện CAN_KIEM"
+    }
+  ]
+}

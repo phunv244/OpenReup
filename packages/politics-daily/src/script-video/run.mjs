@@ -11,6 +11,7 @@ import { planSceneOverlays } from "../video/overlay-generic.mjs";
 import { validateScenes } from "../video/validate.mjs";
 import { ScriptVideoError, normalizeInput } from "./input.mjs";
 import { prepareMedia } from "./media.mjs";
+import { validateMapSpec } from "../media/map.mjs";
 import { narrateScenes, splitSentences } from "./narrate.mjs";
 
 const sec = (t) => +((performance.now() - t) / 1000).toFixed(1);
@@ -38,6 +39,8 @@ function precheck(doc, { allowedDirs, pacing }) {
   const probe = { ...doc, scenes: doc.scenes.map((s) => (s?.type === "map" ? { ...s, map: { ...s.map, file: placeholder }, credit: { license: "Natural Earth (public domain)", ...(s.credit ?? {}) } } : s)) };
   const r = validateScenes(probe, { allowedDirs, pacing });
   if (r.errors.length) throw new ScriptVideoError(r.errors.some((e) => e.code === "E_SOURCE_BLOCKED") ? "E_SOURCE_BLOCKED" : r.errors.some((e) => e.code === "E_CREDIT_MISSING") ? "E_CREDIT_MISSING" : "E_DOC", `tài liệu cảnh lỗi: ${r.errors.slice(0, 5).map((e) => `${e.scene_id ?? "-"} ${e.code} ${e.message}`).join("; ")}`, r.errors);
+  const mapErrors = doc.scenes.flatMap((s) => (s?.type === "map" && s.map?.spec && typeof s.map.spec === "object" ? validateMapSpec(s.map.spec).map((e) => ({ ...e, scene_id: s.id })) : []));
+  if (mapErrors.length) throw new ScriptVideoError("E_MAP", `toạ độ bản đồ không hợp lệ: ${mapErrors.slice(0, 5).map((e) => `${e.scene_id} ${e.message}`).join("; ")}`, mapErrors);
   const plan = probeOverlays(probe, pacing);
   if (plan.length) throw new ScriptVideoError("E_PLAN", `lớp phủ không vừa khung: ${plan.slice(0, 5).map((e) => `${e.scene_id ?? "-"} ${e.code} ${e.message}`).join("; ")}`, plan);
   return r.warnings;

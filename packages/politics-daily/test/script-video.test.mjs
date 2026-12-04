@@ -284,3 +284,54 @@ test("chunkSubtitlePhrases: 'nổ ra' không là khối cứng với tên riêng
   assert.ok(parts.length >= 2 && parts.every((p) => subtitleWidth(p) <= SUBTITLE_MAX_W));
   assert.ok(parts.some((p) => p.includes("nổ ra")) && parts.some((p) => p.includes("Thổ Nhĩ Kỳ")));
 });
+
+test("validateMapSpec / renderMapSvg: lon không phải số, ngoài miền, bbox đảo ngược → E_MAP; spec hợp lệ không bị chặn", async () => {
+  const { validateMapSpec, renderMapSvg } = await import("../src/media/map.mjs");
+  const fixture = JSON.parse(await readFile(new URL("./fixtures/bosphorus.scenes.json", import.meta.url), "utf8"));
+  const specs = fixture.scenes.filter((s) => s.type === "map").map((s) => s.map.spec);
+  assert.ok(specs.length >= 2);
+  for (const spec of specs) assert.deepEqual(validateMapSpec(spec), [], "spec thật của fixture không được báo lỗi");
+  const base = specs[0], pt = base.points[0];
+  const withPoint = (patch) => ({ ...base, points: [{ ...pt, ...patch }, ...base.points.slice(1)] });
+  for (const [name, spec, at] of [
+    ['lon:"abc"', withPoint({ lon: "abc" }), "points[0].lon"],
+    ["lat NaN", withPoint({ lat: NaN }), "points[0].lat"],
+    ["lat > 90", withPoint({ lat: 91 }), "points[0].lat"],
+    ["lon thiếu", withPoint({ lon: undefined }), "points[0].lon"],
+    ["bbox đảo W>E", { ...base, bbox: [42, 40, 26, 47.5] }, "bbox"],
+    ["bbox đảo S>N", { ...base, bbox: [26, 47.5, 42, 40] }, "bbox"],
+    ["bbox thiếu số", { ...base, bbox: [26, 40, 42] }, "bbox"],
+    ["bbox chứa chuỗi", { ...base, bbox: [26, "40", 42, 47.5] }, "bbox"],
+    ["tuyến có điểm hỏng", { ...base, routes: [{ points: [{ lon: 29, lat: 41 }, { lon: "x", lat: 42 }] }] }, "routes[0].points[1].lon"],
+  ]) {
+    const errs = validateMapSpec(spec);
+    assert.ok(errs.some((e) => e.code === "E_MAP" && e.at === at), `${name}: ${JSON.stringify(errs)}`);
+  }
+  // renderMapSvg cũng chặn (không dựng SVG có NaN)
+  assert.throws(() => renderMapSvg(withPoint({ lon: "abc" }), { geo: { features: [] } }), (e) => e.code === "E_MAP" && /lon/.test(e.message));
+});
+
+test("scriptToVideo: toạ độ bản đồ sai → E_MAP kèm details, trước khi gọi resolve hay TTS; toạ độ đúng thì qua kiểm sớm", async () => {
+  const fixture = JSON.parse(await readFile(new URL("./fixtures/bosphorus.scenes.json", import.meta.url), "utf8"));
+  const mapIdx = fixture.scenes.findIndex((s) => s.type === "map");
+  const mutate = (fn) => { const d = structuredClone(fixture); fn(d.scenes[mapIdx].map.spec); return d; };
+  const bads = [
+    ["lon chuỗi", mutate((sp) => { sp.points[0].lon = "abc"; })],
+    ["bbox đảo", mutate((sp) => { sp.bbox = [sp.bbox[2], sp.bbox[1], sp.bbox[0], sp.bbox[3]]; })],
+  ];
+  for (const [name, doc] of bads) {
+    let called = 0;
+    const out = await tmp();
+    const boom = async () => { called++; throw new Error("không được gọi"); };
+    await assert.rejects(scriptToVideo({ doc, job_id: "map-bad" }, { outRoot: out, deps: { config: {}, resolve: boom, narrate: boom } }),
+      (e) => e instanceof ScriptVideoError && e.code === "E_MAP" && e.details.some((d) => d.code === "E_MAP" && d.scene_id === fixture.scenes[mapIdx].id), name);
+    assert.equal(called, 0, `${name}: đã gọi resolve/TTS`);
+    assert.deepEqual(await readdir(out), [], `${name}: đã tạo thư mục việc`);
+  }
+  // đối chứng: doc gốc qua kiểm sớm (dừng ở bước tải vì resolve giả ném lỗi, không phải E_MAP/E_PLAN/E_DOC)
+  let resolved = 0;
+  const out = await tmp();
+  await assert.rejects(scriptToVideo({ doc: fixture, job_id: "map-ok" }, { outRoot: out, deps: { config: {}, resolve: async () => { resolved++; throw new Error("dừng ở resolve"); } } }),
+    (e) => !["E_MAP", "E_PLAN", "E_DOC"].includes(e.code));
+  assert.ok(resolved >= 1, "doc hợp lệ phải đi tới bước tải media");
+});

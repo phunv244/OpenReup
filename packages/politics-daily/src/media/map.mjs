@@ -272,6 +272,35 @@ function islandBoxes(geo) {
   });
 }
 
+const isLon = (v) => typeof v === "number" && Number.isFinite(v) && v >= -180 && v <= 180;
+const isLat = (v) => typeof v === "number" && Number.isFinite(v) && v >= -90 && v <= 90;
+
+/**
+ * Kiểm toạ độ trong map.spec trước khi vẽ: điểm/tuyến phải có lon ∈ [-180,180], lat ∈ [-90,90] là số hữu hạn; bbox [W,S,E,N] đủ 4 số, W<E và S<N
+ * (bbox vắt qua kinh tuyến 180° chưa hỗ trợ). Không kiểm tiêu đề (renderMapSvg lo).
+ * @returns {{ code: "E_MAP", at: string, message: string }[]}
+ */
+export function validateMapSpec(spec) {
+  const errors = [], bad = (at, message) => errors.push({ code: "E_MAP", at, message });
+  const checkPoint = (p, at) => {
+    if (!p || typeof p !== "object") return bad(at, `${at}: cần {lon, lat}`);
+    if (!isLon(p.lon)) bad(`${at}.lon`, `${at}.lon = ${JSON.stringify(p.lon)}: cần số trong [-180, 180]`);
+    if (!isLat(p.lat)) bad(`${at}.lat`, `${at}.lat = ${JSON.stringify(p.lat)}: cần số trong [-90, 90]`);
+  };
+  if (spec?.points != null) { if (Array.isArray(spec.points)) spec.points.forEach((p, i) => checkPoint(p, `points[${i}]`)); else bad("points", "points phải là mảng"); }
+  if (spec?.routes != null) {
+    if (!Array.isArray(spec.routes)) bad("routes", "routes phải là mảng");
+    else spec.routes.forEach((r, i) => { if (Array.isArray(r?.points)) r.points.forEach((p, j) => checkPoint(p, `routes[${i}].points[${j}]`)); else bad(`routes[${i}]`, `routes[${i}].points phải là mảng`); });
+  }
+  if (spec?.bbox != null) {
+    const b = spec.bbox;
+    if (!Array.isArray(b) || b.length !== 4) bad("bbox", "bbox phải là [W, S, E, N] (4 số)");
+    else if (!isLon(b[0]) || !isLat(b[1]) || !isLon(b[2]) || !isLat(b[3])) bad("bbox", `bbox ${JSON.stringify(b)}: cần [W, S, E, N] là số, kinh độ ∈ [-180, 180], vĩ độ ∈ [-90, 90]`);
+    else if (!(b[0] < b[2]) || !(b[1] < b[3])) bad("bbox", `bbox ${JSON.stringify(b)} đảo ngược hoặc rỗng: cần W < E và S < N`);
+  }
+  return errors;
+}
+
 /**
  * Vẽ SVG bản đồ. Bản đồ chỉ nằm giữa thanh tiêu đề (y 0–140) và thanh credit (y 1008–1080); điểm, nhãn và khung nhìn đều tính trong vùng 1920×868 đó.
  * Tiêu đề ≤ 56 ký tự và cách nhãn "BẢN ĐỒ MINH HỌA" ≥ 64 px, nếu không ném lỗi (không cắt chữ).
@@ -283,6 +312,8 @@ function islandBoxes(geo) {
  */
 export function renderMapSvg(spec, { geo, geoVnm, vnmError, countryLabels = {}, countryShift = {}, style = MAP_STYLE } = {}) {
   if (!spec?.title) throw new Error("map: thiếu title");
+  const geoErrors = validateMapSpec(spec);
+  if (geoErrors.length) throw Object.assign(new Error(`map: toạ độ không hợp lệ: ${geoErrors.slice(0, 3).map((e) => e.message).join("; ")}`), { code: "E_MAP", details: geoErrors });
   const { width, height } = style, top = style.topBar, mapH = style.creditBox.y - top;
   const nChars = [...spec.title].length;
   if (nChars > TITLE_MAX_CHARS) throw Object.assign(new Error(`map: tiêu đề ${nChars} ký tự, quá ${TITLE_MAX_CHARS}; rút gọn title_vi`), { code: "E_MAP_TITLE_LONG" });

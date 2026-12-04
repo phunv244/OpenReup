@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { mkdir, mkdtemp, readFile, readdir, stat, utimes, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, stat, symlink, utimes, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
@@ -381,4 +381,27 @@ test("scriptToVideo: toạ độ bản đồ sai → E_MAP kèm details, trướ
   await assert.rejects(scriptToVideo({ doc: fixture, job_id: "map-ok" }, { outRoot: out, deps: { config: {}, resolve: async () => { resolved++; throw new Error("dừng ở resolve"); } } }),
     (e) => !["E_MAP", "E_PLAN", "E_DOC"].includes(e.code));
   assert.ok(resolved >= 1, "doc hợp lệ phải đi tới bước tải media");
+});
+
+test("normalizeClip: clip .webm ngoài mediaDir nhưng trong allowedDirs → chuyển bằng convert THẬT; ngoài cả hai → E_FILE", { skip: !hasFfmpeg && "thiếu ffmpeg libvpx-vp9/libx264" }, async () => {
+  const media = await tmp(), downloads = await tmp(), outside = await tmp();
+  const mk = async (dir) => { const f = path.join(dir, "c.webm"); await run("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "testsrc=s=320x180:d=1:r=30", "-c:v", "libvpx-vp9", "-b:v", "100k", f]); return f; };
+  const local = await mk(downloads), stray = await mk(outside);
+  const out = await normalizeClip(local, { mediaDir: media, ref: "s1", allowedDirs: [downloads] });
+  assert.equal(out, path.join(media, "s1.mp4"));
+  assert.equal(JSON.parse((await run("ffprobe", ["-v", "error", "-show_entries", "stream=codec_name", "-of", "json", out])).stdout).streams[0].codec_name, "h264");
+  // hai chiều: không khai allowedDirs (hành vi cũ) thì clip ở downloads bị chặn; clip ngoài vùng cho phép vẫn bị chặn
+  await assert.rejects(normalizeClip(local, { mediaDir: await tmp(), ref: "s1" }), (e) => e.code === "E_FILE" && /ngoài allowedDir/.test(e.message));
+  await assert.rejects(normalizeClip(stray, { mediaDir: await tmp(), ref: "s2", allowedDirs: [downloads] }), (e) => e.code === "E_FILE" && /ngoài allowedDir/.test(e.message));
+  // symlink trong downloads trỏ ra ngoài cũng bị chặn
+  const link = path.join(downloads, "link.webm"); await symlink(stray, link);
+  await assert.rejects(normalizeClip(link, { mediaDir: await tmp(), ref: "s3", allowedDirs: [downloads] }), (e) => e.code === "E_FILE" && /ngoài allowedDir/.test(e.message));
+});
+
+test("prepareMedia: clip .webm cục bộ trong allowedDirs → mp4 qua convert thật", { skip: !hasFfmpeg && "thiếu ffmpeg libvpx-vp9/libx264" }, async () => {
+  const work = await tmp(), downloads = await tmp(), webm = path.join(downloads, "v.webm");
+  await run("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "testsrc=s=320x180:d=1:r=30", "-c:v", "libvpx-vp9", "-b:v", "100k", webm]);
+  const r = await prepareMedia({ scenes: [{ id: "v", type: "video", image: webm, credit: { license: "tự tạo" } }] }, { workDir: work, allowedDirs: [downloads] });
+  assert.equal(r.doc.scenes[0].file, path.join(work, "media", "v-v.mp4"));
+  await stat(r.doc.scenes[0].file);
 });

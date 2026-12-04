@@ -58,14 +58,16 @@ async function packetDuration(file) {
  * Cắt [start, end) rồi chuyển thành mp4 H.264 yuv420p, không tiếng, đúng khung (cắt giữa nếu lệch tỉ lệ), fps cố định.
  * `end` mặc định: min(thời lượng, start + maxSec). Trả thông tin clip sau khi đo lại bằng ffprobe.
  */
+/** `allowedDir`: một thư mục hoặc mảng; cả nguồn lẫn đích phải nằm trong một thư mục trong danh sách. */
 export async function prepareBroll(src, out, { allowedDir, start = 0, end, maxSec = 16, aspect = "16:9", fps = 30, crf = 21, preset = "veryfast", encoder = "libx264" } = {}) {
   const bad = (m) => Object.assign(new Error(`broll: ${m}`), { code: "E_ARG" });
   if (typeof src !== "string" || typeof out !== "string" || !src || !out) throw bad("thiếu đường dẫn nguồn hoặc đích");
   for (const f of [src, out]) if (path.basename(f).startsWith("-")) throw bad(`tên tệp không được bắt đầu bằng "-": ${path.basename(f)}`);
-  if (typeof allowedDir !== "string" || !allowedDir) throw bad("allowedDir là bắt buộc (thư mục chứa tư liệu và đầu ra)");
+  const dirs = [allowedDir].flat();
+  if (!dirs.length || dirs.some((d) => typeof d !== "string" || !d)) throw bad("allowedDir là bắt buộc (thư mục chứa tư liệu và đầu ra; chuỗi hoặc mảng chuỗi)");
   // realpath: chặn symlink thoát khỏi allowedDir; tệp đích có thể chưa tồn tại nên lấy realpath của tổ tiên gần nhất rồi nối phần còn lại.
-  const root = (await realpathLoose(allowedDir)) + path.sep;
-  for (const f of [src, out]) if (!(await realpathLoose(f) + path.sep).startsWith(root)) throw bad(`đường dẫn nằm ngoài allowedDir: ${f}`);
+  const roots = await Promise.all(dirs.map(async (d) => (await realpathLoose(d)) + path.sep));
+  for (const f of [src, out]) { const r = (await realpathLoose(f)) + path.sep; if (!roots.some((root) => r.startsWith(root))) throw bad(`đường dẫn nằm ngoài allowedDir: ${f}`); }
   const frame = FRAME[aspect];
   if (!frame) throw new Error(`broll: aspect không hợp lệ ${aspect}`);
   const info = await probeVideo(src);

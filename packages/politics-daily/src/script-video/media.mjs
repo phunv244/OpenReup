@@ -16,12 +16,12 @@ const isUrl = (s) => /^https?:\/\//i.test(String(s));
 const slug = (s) => String(s).toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "x";
 
 /** Chuyển clip sang mp4 trong `mediaDir`; bỏ qua nếu bản mp4 đã có và mới hơn nguồn (cache theo mtime). Lỗi → E_FILE kèm visual_ref. */
-export async function normalizeClip(src, { mediaDir, ref, convert = prepareBroll }) {
+export async function normalizeClip(src, { mediaDir, ref, allowedDirs = [], convert = prepareBroll }) {
   if (path.extname(src).toLowerCase() === ".mp4") return src;
   const out = path.join(mediaDir, `${ref}.mp4`);
   const fresh = await Promise.all([stat(out), stat(src)]).then(([o, s]) => o.mtimeMs >= s.mtimeMs, () => false);
   if (fresh) return out;
-  try { await convert(src, out, { allowedDir: mediaDir, aspect: "16:9" }); } catch (e) { throw new ScriptVideoError("E_FILE", `không chuyển được clip ${ref} sang mp4: ${e.message}`, [{ visual_ref: ref }]); }
+  try { await convert(src, out, { allowedDir: [mediaDir, ...allowedDirs.map((d) => path.resolve(d))], aspect: "16:9" }); } catch (e) { throw new ScriptVideoError("E_FILE", `không chuyển được clip ${ref} sang mp4: ${e.message}`, [{ visual_ref: ref }]); }
   return out;
 }
 
@@ -54,7 +54,7 @@ export async function prepareMedia(doc, { workDir, cacheDir = path.join(workDir,
     if (s.type !== "image" && s.type !== "video") { scenes.push(s); continue; }
     let file = files.get(s.id) ?? (isUrl(s.image) ? null : path.resolve(s.image));
     if (!file) throw new ScriptVideoError("E_MEDIA", `cảnh ${s.id}: không có tệp sau khi tải`);
-    if (s.type === "video") file = await normalizeClip(file, { mediaDir, ref: `${slug(s.id)}-${slug(path.basename(file, path.extname(file)))}`, convert: deps.convert });
+    if (s.type === "video") file = await normalizeClip(file, { mediaDir, ref: `${slug(s.id)}-${slug(path.basename(file, path.extname(file)))}`, allowedDirs, convert: deps.convert });
     if (!isUrl(s.image)) credits.push({ scene_id: s.id, file, ...(s.credit ?? {}) });
     scenes.push({ ...s, file });
   }

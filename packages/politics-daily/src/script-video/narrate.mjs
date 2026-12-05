@@ -7,7 +7,7 @@
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdir } from "node:fs/promises";
+import { mkdir, rename, rm } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 import { synthesizeSentences } from "../tts.mjs";
@@ -28,7 +28,12 @@ export function splitSentences(text) {
 export async function tempoClip(file, factor, dir) {
   await mkdir(dir, { recursive: true });
   const out = path.join(dir, `${createHash("sha1").update(`${file}|${factor.toFixed(4)}`).digest("hex").slice(0, 16)}.wav`);
-  if (!existsSync(out)) await run("ffmpeg", ["-y", "-v", "error", "-i", file, "-af", `atempo=${factor.toFixed(4)}`, "-ar", String(SAMPLE_RATE), "-ac", "1", out], { maxBuffer: 1 << 26 });
+  if (existsSync(out)) return out;
+  const tmp = `${out}.${process.pid}.tmp.wav`; // ghi tệp tạm rồi rename nguyên tử: tiến trình chết giữa chừng không để lại wav dở trong cache
+  try {
+    await run("ffmpeg", ["-y", "-v", "error", "-i", file, "-af", `atempo=${factor.toFixed(4)}`, "-ar", String(SAMPLE_RATE), "-ac", "1", tmp], { maxBuffer: 1 << 26 });
+    await rename(tmp, out);
+  } finally { await rm(tmp, { force: true }); }
   return out;
 }
 

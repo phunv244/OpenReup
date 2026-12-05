@@ -2,13 +2,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtemp, mkdir } from "node:fs/promises";
+import { mkdtemp, mkdir, readdir, stat } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { JUNO_TIMING, TIMING_DEFAULTS, fitSceneSpeech, planSceneTiming, resolveTiming } from "../src/script-video/timing.mjs";
 import { FPS, sceneCues, stretchShortCues } from "../src/video/overlay-plan.mjs";
 import { chunkSubtitlePhrases } from "../src/video/subtitle-phrase.mjs";
-import { narrateScenes } from "../src/script-video/narrate.mjs";
+import { narrateScenes, tempoClip } from "../src/script-video/narrate.mjs";
 import { onScreenCredit } from "../src/script-video/media.mjs";
 import { planSceneOverlays } from "../src/video/overlay-generic.mjs";
 import { SAMPLE_RATE } from "../src/video/audio.mjs";
@@ -186,4 +186,11 @@ test("fitSceneSpeech: rate chậm −40 % + lời dài hơn đích không đẩy
   const r = fitAt(-40, [12, 12], 12); // trước sửa: factor 1.91, tempo 1.146
   assert.equal(r.reason, "fast"); assert.ok(r.factor > 1); assert.ok(r.tempo <= 1.0 + 0.006, String(r.tempo)); assert.equal(r.clamped, true);
   for (const pct of [-50, -40, -35, -20, -10]) for (const v of [[9, 9], [12, 12]]) assert.ok(fitAt(pct, v, 12).tempo <= 1.006, `${pct}`);
+});
+
+test("tempoClip: ghi nguyên tử (không để tệp tạm), dựng lại dùng cache", { skip: !hasFfmpeg && "thiếu ffmpeg" }, async () => {
+  const out = await mkdtemp(path.join(os.tmpdir(), "tempo-")), [f] = await wavs(path.join(out, "src"), [2]);
+  const dir = path.join(out, "fit"), a = await tempoClip(f, 0.8, dir), b = await tempoClip(f, 0.8, dir);
+  assert.equal(a, b); assert.deepEqual((await readdir(dir)).filter((n) => n.includes(".tmp")), []); assert.equal((await readdir(dir)).length, 1);
+  assert.ok((await stat(a)).size > 0);
 });

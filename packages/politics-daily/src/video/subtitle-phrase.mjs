@@ -16,6 +16,7 @@ const COMPOUNDS = [
   "viện dẫn", "thiệt mạng", "thiệt hại", "nổ ra", "lan ra", "đổ bộ", "liên quân", "tiếp tế", "chiến dịch", "thất bại", "tâm điểm", "chỗ hẹp", "bán đảo", "tư lệnh", "phòng tuyến", "kháng cự", "dự tính", "ký kết", "phê chuẩn", "góp phần", "thông qua", "áp dụng", "hiệu lực", "quyền lực", "lực lượng", "binh sĩ", "tàu ngầm", "tàu sân bay", "năm tuổi",
   "lý do", "giấu tên", "quan chức", "thủy thủ", "tàu thuyền", "hàng hải", "tổ chức", "thông tin", "bác bỏ", "triệu tập", "điều trần", "chất vấn", "buôn lậu", "khách hàng",
   "công ty", "phản hồi", "nhận định", "văn bản", "cuộc gọi", "bản ghi", "giám đốc", "ủy ban", "ngân hàng", "thượng viện", "mất điện", "khu vực", "bộ trưởng", "ngoại trưởng", "trạm biến áp", "đòn tập kích", "tập kích", "phá hủy",
+  "ủy ban", "uỷ ban",
 ];
 /** Các cặp âm tiết liền nhau thuộc cùng một từ ghép. */
 const PAIRS = new Set(COMPOUNDS.flatMap((c) => { const p = c.split(" "); return p.slice(1).map((x, k) => `${p[k]} ${x}`); }));
@@ -39,7 +40,7 @@ const BEFORE_NUMBER = new Set(["ngày", "tháng", "thứ", "lúc", "khoảng"]);
 /** Từ đứng đầu mảnh mới là tự nhiên (liên từ, giới từ, từ nối). */
 const OPENERS = new Set(["và", "nhưng", "mà", "nên", "vì", "nếu", "khi", "để", "với", "trong", "tại", "từ", "theo", "sau", "trước", "cho", "trên", "dưới", "qua", "hoặc", "hay", "còn", "rồi", "thì", "bởi", "do", "nhằm", "giữa"]);
 /** Từ không nên là từ cuối của mảnh (cần từ đi sau). */
-const NEEDS_NEXT = new Set([...OPENERS, "các", "những", "một", "cả", "đã", "đang", "sẽ", "bị", "được", "là", "không", "rất", "nước", "thành", "cuộc", "sự", "việc", "có", "nói"]);
+const NEEDS_NEXT = new Set([...OPENERS, "các", "những", "một", "cả", "đã", "đang", "sẽ", "bị", "được", "là", "không", "rất", "nước", "thành", "cuộc", "sự", "việc", "có", "nói", "của"]);
 
 /** Từ chỉ lượng/mức độ: không được đứng cuối dòng khi đi trước số hoặc danh từ. */
 const QUANTIFIERS = new Set(["gần", "khoảng", "hơn", "chỉ", "hàng", "mỗi", "các", "những", "một", "vài", "nhiều", "mọi", "từng", "ít", "tới", "chừng", "ngót", "gấp", "cả", "mấy"]);
@@ -65,6 +66,7 @@ function gapCost(words, i) {
   if (PAIRS.has(`${pa} ${pb}`)) return Infinity;
   if (pa === "nhất" && /^(ít|nhiều)$/.test(bare(words[i - 1] ?? "")) && !endsPunct(a)) return Infinity; // "ít nhất | một trăm"
   if (pb === "của" && !endsPunct(a)) return Infinity; // "chip | của Nvidia": "của" bám danh từ đứng trước
+  if (pa === "của" && !endsPunct(a)) return Infinity; // "của" không đứng cuối khối ("Báo cáo của | ủy ban")
   if (NUMBER_WORDS.has(pa) && !endsPunct(a) && (NUMBER_WORDS.has(pb) || UNITS.has(pb))) return Infinity; // hai | mươi, ba | tiếng
   if (BEFORE_NUMBER.has(pa) && !endsPunct(a) && (NUMBER_WORDS.has(pb) || isNum(b))) return Infinity; // tháng | mười hai
   if (QUANTIFIERS.has(pa) && !endsPunct(a)) return Infinity;

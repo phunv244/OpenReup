@@ -98,3 +98,11 @@ test("checkRate: ±50 nhận; ngoài ±50 hoặc sai dạng bị từ chối", (
   for (const ok of ["-50%", "+50%", "-10%", "+0%"]) assert.equal(checkRate(ok), null, ok);
   for (const bad of ["+999%", "-60%", "+51%", "10%", "abc", 5, null]) assert.ok(checkRate(bad), String(bad));
 });
+
+test("chunkSubtitlePhrases: 'của' không đứng cuối khối, vẫn giữ 'của Nvidia' liền", () => {
+  for (const t of ["Báo cáo của ủy ban cho biết hệ thống điện của Ukraine đã bị tấn công nặng nề trong đêm qua, theo đại diện của Bộ Quốc phòng Nga.", "Đại diện của Bộ Quốc phòng Nga nói rằng đòn tấn công của lực lượng Nga nhằm vào các trạm biến áp và nhà máy điện lớn."]) {
+    const c = chunkSubtitlePhrases(t);
+    assert.equal(c.join(" "), t);
+    assert.ok(c.every((x) => !/(^|\s)của$/.test(x)), c.join(" / "));
+  }
+});

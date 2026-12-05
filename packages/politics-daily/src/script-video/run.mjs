@@ -13,6 +13,7 @@ import { ScriptVideoError, normalizeInput } from "./input.mjs";
 import { prepareMedia } from "./media.mjs";
 import { validateMapSpec } from "../media/map.mjs";
 import { narrateScenes, splitSentences } from "./narrate.mjs";
+import { TIMING_DEFAULTS, targetOf } from "./timing.mjs";
 
 const sec = (t) => +((performance.now() - t) / 1000).toFixed(1);
 
@@ -35,6 +36,10 @@ function probeOverlays(doc, { minSec }) {
 
 /** Kiểm sớm trước khi tải/TTS: mọi luật của validateScenes trừ phần chỉ có sau media (tệp bản đồ) và sau TTS (nhịp thật). */
 function precheck(doc, { allowedDirs, pacing }) {
+  // Độ dài đích vượt trần nhịp → lỗi trước TTS (và trước khi dựng đoạn im lặng khổng lồ).
+  const timing = { ...TIMING_DEFAULTS, ...doc.timing };
+  const over = doc.scenes.map((s) => ({ id: s?.id, t: s && typeof s === "object" ? targetOf(s, timing) : null })).filter((x) => x.t != null && x.t > pacing.maxSec);
+  if (over.length) throw new ScriptVideoError("E_PACING", `độ dài đích vượt nhịp ${pacing.maxSec} s: ${over.slice(0, 5).map((x) => `${x.id} ${x.t} s`).join("; ")}`, over.map((x) => ({ code: "E_PACING", scene_id: x.id, message: `độ dài đích ${x.t} s > ${pacing.maxSec} s` })));
   const placeholder = path.join(allowedDirs[0], "_precheck.png");
   const probe = { ...doc, scenes: doc.scenes.map((s) => (s?.type === "map" ? { ...s, map: { ...s.map, file: placeholder }, credit: { license: "Natural Earth (public domain)", ...(s.credit ?? {}) } } : s)) };
   const r = validateScenes(probe, { allowedDirs, pacing });

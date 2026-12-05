@@ -452,3 +452,9 @@ test("errorPayload: mã hệ thống → E_RUN kèm mã gốc; mã có tài li�
   for (const code of ["E_GEO_VNM", "E_GEO_PATH", "E_GEO_SHA", "E_MAP", "E_FILE"]) assert.equal(errorPayload(Object.assign(new Error("x"), { code })).code, code);
   assert.deepEqual(errorPayload(new ScriptVideoError("E_DOC", "m", [{ a: 1 }])).details, [{ a: 1 }]);
 });
+
+test("scriptToVideo: meta.target_sec vượt trần nhịp → E_PACING trước media/TTS (không dựng đoạn im lặng khổng lồ)", async () => {
+  const out = await tmp(); const boom = async () => { throw new Error("không được chạy"); };
+  const doc = { ...okDoc(), date: "2026-12-04", timing: { duration_mode: "script" } }; doc.scenes[0].meta = { target_sec: 1e6 };
+  await assert.rejects(scriptToVideo({ doc, job_id: "big", pacing: { min_sec: 3, max_sec: 45 } }, { outRoot: out, deps: { config: {}, resolve: boom, narrate: boom, convert: boom } }), (e) => e.code === "E_PACING" && e.details[0].scene_id === "s1");
+});

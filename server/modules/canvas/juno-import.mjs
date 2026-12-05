@@ -8,17 +8,18 @@ import { genericLayer, MARGIN_X, MEDIA_LABEL, W } from "../../../packages/politi
 import { textWidth } from "../../../packages/politics-daily/src/media/text-metrics.mjs";
 import { creditTextOf } from "../../../packages/politics-daily/src/video/overlay-generic.mjs";
 import { CAPTION_MAX } from "../../../packages/politics-daily/src/video/scene-schema.mjs";
-import { applyPronunciations, JUNO_TIMING, resolveTiming } from "../../../packages/politics-daily/src/script-video/timing.mjs";
+import { applyPronunciations, checkRate, JUNO_TIMING, resolveTiming } from "../../../packages/politics-daily/src/script-video/timing.mjs";
 import { checkSpeechFields } from "../../../packages/politics-daily/src/script-video/input.mjs";
 
 /** Giới hạn nhịp cho kịch bản Juno: cảnh ước 20–40 s, mặc định M1 (20 s) sẽ báo E_PACING sau khi đã tốn TTS. */
 export const JUNO_PACING = Object.freeze({ min_sec: 3, max_sec: 45 });
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const isPlainObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 const isText = (v) => typeof v === "string" && v.trim() !== "";
 
 /** Giới hạn rẻ, kiểm TRƯỚC mọi bước tốn thời gian (đo độ rộng chữ, regex): chặn đầu vào phình to trong tệp < 1 MB. */
-export const JUNO_LIMITS = Object.freeze({ title: 200, field: 500, text: 5000 });
+export const JUNO_LIMITS = Object.freeze({ title: 200, field: 500, text: 5000, pronunciations: 100, pron_key: 60, pron_value: 120 });
 
 /** Bỏ phần trong ngoặc đơn của tên tác giả để dòng ghi công trên hình không vượt bề rộng; tên đầy đủ giữ ở meta.author_full.
  *  Duyệt tuyến tính (không regex lùi): "(" không có ")" sau nó thì giữ nguyên; khoảng trắng đứng trước ngoặc bị bỏ cùng. */
@@ -51,7 +52,7 @@ function collectProblems(json) {
     need(!isText(s.narration) || s.narration.length <= JUNO_LIMITS.text, `${at}.narration`, `dài ${String(s.narration).length} ký tự, tối đa ${JUNO_LIMITS.text}`);
     need(!isText(s.on_screen_text) || s.on_screen_text.length <= JUNO_LIMITS.field, `${at}.on_screen_text`, `dài ${String(s.on_screen_text).length} ký tự, tối đa ${JUNO_LIMITS.field}`);
     need(isText(s.on_screen_text), `${at}.on_screen_text`, "thiếu hoặc rỗng");
-    need(s.duration_sec == null || Number.isFinite(s.duration_sec), `${at}.duration_sec`, "phải là số");
+    need(s.duration_sec == null || (Number.isFinite(s.duration_sec) && s.duration_sec >= 0 && s.duration_sec <= JUNO_PACING.max_sec), `${at}.duration_sec`, `phải là số từ 0 đến ${JUNO_PACING.max_sec}`);
     const im = s.image;
     if (im === null || typeof im !== "object") return bad.push(`${at}.image: thiếu`);
     for (const k of ["file_url", "page_url", "license", "author", "license_url"]) need(!isText(im[k]) || im[k].length <= JUNO_LIMITS.field, `${at}.image.${k}`, `dài ${String(im[k]).length} ký tự, tối đa ${JUNO_LIMITS.field}`);
@@ -61,8 +62,20 @@ function collectProblems(json) {
     need(im.credit_text == null || (isText(im.credit_text) && im.credit_text.length <= JUNO_LIMITS.field), `${at}.image.credit_text`, `phải là chuỗi tối đa ${JUNO_LIMITS.field} ký tự`);
     need(s.tts_text == null || (isText(s.tts_text) && s.tts_text.length <= JUNO_LIMITS.text), `${at}.tts_text`, `phải là chuỗi tối đa ${JUNO_LIMITS.text} ký tự`);
   });
-  if (isText(json.timing?.speech_rate) || json.timing?.speech_rate == null) { /* hợp lệ */ } else bad.push("timing.speech_rate: phải dạng \"-10%\"");
-  if (json.timing?.speech_rate != null && !/^[+-]\d{1,3}%$/.test(String(json.timing.speech_rate))) bad.push("timing.speech_rate: phải dạng \"-10%\" hoặc \"+5%\"");
+  need(json.timing == null || isPlainObject(json.timing), "timing", "phải là đối tượng");
+  if (isPlainObject(json.timing) && json.timing.speech_rate != null) { const e = checkRate(json.timing.speech_rate); need(!e, "timing.speech_rate", e); }
+  if (json.pronunciations != null) {
+    const p = json.pronunciations;
+    if (!isPlainObject(p)) bad.push("pronunciations: phải là đối tượng { từ: cách đọc }");
+    else {
+      const keys = Object.keys(p);
+      need(keys.length <= JUNO_LIMITS.pronunciations, "pronunciations", `${keys.length} khoá, tối đa ${JUNO_LIMITS.pronunciations}`);
+      for (const k of keys.slice(0, JUNO_LIMITS.pronunciations)) {
+        need(k.length <= JUNO_LIMITS.pron_key, `pronunciations["${k.slice(0, 20)}"]`, `khoá dài ${k.length} ký tự, tối đa ${JUNO_LIMITS.pron_key}`);
+        need(typeof p[k] === "string" && p[k].length <= JUNO_LIMITS.pron_value, `pronunciations["${k.slice(0, 20)}"]`, `cách đọc phải là chuỗi tối đa ${JUNO_LIMITS.pron_value} ký tự`);
+      }
+    }
+  }
   return bad;
 }
 
@@ -82,7 +95,7 @@ const LABEL_MAX = 30;
 export function labelOf(s) {
   const im = s.image ?? {};
   if (isText(im.label)) return im.label.trim().toLocaleUpperCase("vi");
-  const m = /^\s*(ảnh\s+(?:sự kiện|tư liệu|minh họa|minh hoạ|hiện trường))\b/iu.exec(typeof s.visual_note === "string" ? s.visual_note : "");
+  const m = /^\s*(ảnh\s+(?:sự kiện|tư liệu|minh họa|minh hoạ|hiện trường))(?![\p{L}\p{N}])/iu.exec(typeof s.visual_note === "string" ? s.visual_note : "");
   return m ? m[1].replace(/\s+/g, " ").toLocaleUpperCase("vi") : null;
 }
 const creditPx = (credit) => Math.round(18 + textWidth(creditTextOf({ type: "image", credit }) ?? "", 48, 400) + 18);
@@ -116,7 +129,8 @@ function checkBuildRules(json) {
     if (capLong) problems.push(`${at}.on_screen_text: tiêu đề cảnh ${nfcLen(caption)} ký tự, tối đa ${CAPTION_MAX}`);
     if (!im || ![im.license, im.author, im.page_url].every(isText)) return credits.push(null);
     const label = labelOf(s);
-    const credit = { ...(label ? { label } : {}), ...(isText(im.credit_text) ? { credit_text: im.credit_text.trim() } : onScreenSourceOf(s) ? { credit_text: onScreenSourceOf(s) } : {}), license: im.license.trim(), ...(isText(im.license_url) ? { license_url: im.license_url.trim() } : {}), author: shortAuthor(im.author), source_page: im.page_url.trim() };
+    const creditText = isText(im.credit_text) ? im.credit_text.trim() : onScreenSourceOf(s);
+    const credit = { ...(label ? { label } : {}), ...(creditText ? { credit_text: creditText } : {}), license: im.license.trim(), ...(isText(im.license_url) ? { license_url: im.license_url.trim() } : {}), author: shortAuthor(im.author), source_page: im.page_url.trim() };
     const errs = layerErrors(credit, caption);
     if (errs.some((e) => e.code === "E_CREDIT_LONG")) {
       const before = creditPx(credit), fitted = fitAuthor(credit);

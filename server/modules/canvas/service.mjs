@@ -12,7 +12,7 @@ import { CanvasError } from "./doc-builder.mjs";
 import { DISABLED_NODES, NODE_BY_ID, PIPELINE, nodeDefs } from "./nodes/index.mjs";
 import { VOICE_RE } from "./nodes/tts.mjs";
 import { fromJunoScript } from "./juno-import.mjs";
-import { JUNO_RATE } from "../../../packages/politics-daily/src/script-video/timing.mjs";
+import { checkRate, JUNO_RATE } from "../../../packages/politics-daily/src/script-video/timing.mjs";
 import { DEFAULT_SETTINGS, createProject, hasSource, isImageName, listAssets, listProjects, projectDir, readProject, readScript, readSource, removeProject, saveProject, sniffImage, writeScript, writeSource } from "./repo.mjs";
 import { SAMPLE_SCRIPT, makeSampleImages } from "./samples.mjs";
 
@@ -174,7 +174,8 @@ export function createCanvasService({ onTaskEnd, makeImages = makeSampleImages }
       const voice = body.voice ?? p.settings.voice;
       if (typeof voice !== "string" || !VOICE_RE.test(voice.normalize("NFC"))) throw new CanvasError("E_VOICE", "Giọng phải dạng vieneu:<tên> (VieNeu cục bộ).", 400);
       const rate = body.rate ?? p.settings.rate ?? DEFAULT_SETTINGS.rate;
-      if (typeof rate !== "string" || !/^[+-]\d{1,3}%$/.test(rate) || Math.abs(Number(rate.slice(0, -1))) > 50) throw new CanvasError("E_RATE", "Tốc độ đọc phải dạng \"-10%\" hoặc \"+5%\" (trong ±50%).", 400);
+      const rateErr = checkRate(rate);
+      if (rateErr) throw new CanvasError("E_RATE", `Tốc độ đọc ${rateErr}.`, 400);
       p.settings = { ...DEFAULT_SETTINGS, ...p.settings, voice: voice.normalize("NFC"), rate };
       if (body.name != null) {
         if (typeof body.name !== "string") throw new CanvasError("E_ARG", "name phải là chuỗi.", 400);

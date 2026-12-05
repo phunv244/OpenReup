@@ -83,5 +83,13 @@ export function applyPronunciations(text, map) {
   return text.replace(re, (m) => lower.get(m.toLowerCase()) ?? m);
 }
 
+/** Giới hạn tốc độ đọc của canvas/Juno (±%): dùng chung cho nạp JSON và PUT settings. */
+export const RATE_LIMIT = 50;
+/** Kiểm `rate` dạng "+5%"/"-10%" trong ±RATE_LIMIT; trả thông báo lỗi hoặc null nếu hợp lệ. */
+export function checkRate(rate, limit = RATE_LIMIT) {
+  if (typeof rate !== "string" || !/^[+-]\d{1,3}%$/.test(rate)) return `phải dạng "-10%" hoặc "+5%"`;
+  return Math.abs(Number(rate.slice(0, -1))) > limit ? `phải trong ±${limit}%` : null;
+}
+
 /** Số tỉ lệ của `rate` dạng "+10%"/"-12%" → hệ số tốc độ (atempo): "-10%" → 0,9. */
 export const rateFactor = (rate) => { const m = /^([+-]\d{1,3})%$/.exec(String(rate ?? "")); return m ? 1 + Number(m[1]) / 100 : 1; };

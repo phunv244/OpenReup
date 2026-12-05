@@ -92,3 +92,9 @@ test("checkSpeechFields: tts_text phải cùng số câu; pronunciations không 
   assert.equal(checkSpeechFields({ scenes: [{ narration: "A." }], pronunciations: { A: 5 } }).length, 1);
   assert.equal(checkSpeechFields({ scenes: [{ narration: "A." }], timing: { scene_gap_sec: 99 } }).length, 1);
 });
+
+import { checkRate } from "../src/script-video/timing.mjs";
+test("checkRate: ±50 nhận; ngoài ±50 hoặc sai dạng bị từ chối", () => {
+  for (const ok of ["-50%", "+50%", "-10%", "+0%"]) assert.equal(checkRate(ok), null, ok);
+  for (const bad of ["+999%", "-60%", "+51%", "10%", "abc", 5, null]) assert.ok(checkRate(bad), String(bad));
+});

@@ -223,3 +223,18 @@ test("fromJunoScript: dòng nguồn trên màn hình lấy từ visual_note (c�
   assert.equal(fromJunoScript(raw).doc.scenes[0].credit.credit_text, "Tự ghi");
   assert.equal(doc.scenes[0].credit.credit_text, undefined);
 });
+
+test("fromJunoScript: giới hạn speech_rate ±50, duration_sec 0–45, timing/pronunciations đúng kiểu và cỡ", () => {
+  const bad = (patch) => codeOf(() => fromJunoScript(Object.assign(clone(), patch)));
+  for (const r of ["+999%", "-60%", "+51%", "10%", "abc", 5]) { const e = bad({ timing: { speech_rate: r } }); assert.equal(e?.code, "E_JUNO_FIELD", String(r)); assert.equal(e.details.filter((d) => d.startsWith("timing.speech_rate")).length, 1, "một lỗi, không trùng"); }
+  for (const r of ["-50%", "+50%", "-10%"]) assert.equal(fromJunoScript(Object.assign(clone(), { timing: { speech_rate: r } })).speechRate, r);
+  for (const t of ["abc", [1], 5]) assert.ok(bad({ timing: t }).details.includes("timing: phải là đối tượng"));
+  for (const d of [1e6, -1, 46, Infinity]) { const raw = clone(); raw.scenes[0].duration_sec = d; assert.ok(codeOf(() => fromJunoScript(raw))?.details.some((x) => x.startsWith("scenes[0].duration_sec")), String(d)); }
+  const ok = clone(); ok.scenes[0].duration_sec = 45; assert.ok(fromJunoScript(ok));
+  const many = Object.fromEntries(Array.from({ length: 101 }, (_, i) => [`k${i}`, "x"]));
+  assert.ok(bad({ pronunciations: many }).details.some((d) => d.startsWith("pronunciations:")));
+  assert.ok(bad({ pronunciations: { ["k".repeat(61)]: "x" } }).details.some((d) => d.includes("khoá dài")));
+  assert.ok(bad({ pronunciations: { a: "y".repeat(121) } }).details.some((d) => d.includes("cách đọc")));
+  assert.ok(bad({ pronunciations: [1] }).details.some((d) => d.startsWith("pronunciations:")));
+  const raw = clone(); raw.scenes[0].visual_note = "Ảnh minh hoạ, nền mờ"; assert.equal(fromJunoScript(raw).doc.scenes[0].credit.label, "ẢNH MINH HOẠ");
+});

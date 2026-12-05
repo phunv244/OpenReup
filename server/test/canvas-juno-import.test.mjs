@@ -370,3 +370,59 @@ test("R4: JSON rỗng/chỉ khoảng trắng dùng cùng câu 'Tệp JSON trốn
   }
 });
 
+// ── Juno v2.2 ↔ PR #18: bí danh, thứ tự ưu tiên, tệp thật ───────────────────────────────
+const { canonicalJuno, normalizeJuno, KIND_LABEL, JUNO_LIMITS } = await import("../modules/canvas/juno-import.mjs");
+const V22 = "/tmp/juno-ban-tin/kich-ban-ban-tin-v2.2.json";
+const withImg = (patch, extra = {}) => { const r = clone(); Object.assign(r.scenes[0].image, patch); Object.assign(r, extra); return r; };
+
+test("v2.2: image.kind → nhãn; label thắng kind; kind lạ bị bỏ qua", () => {
+  assert.equal(KIND_LABEL.event, "ẢNH SỰ KIỆN"); assert.equal(KIND_LABEL.archive, "ẢNH TƯ LIỆU");
+  assert.equal(fromJunoScript(withImg({ kind: "event" })).doc.scenes[0].credit.label, "ẢNH SỰ KIỆN");
+  const a = fromJunoScript(withImg({ kind: "archive" })).doc.scenes[0];
+  assert.equal(a.credit.label, "ẢNH TƯ LIỆU"); assert.equal(a.archival, true);
+  assert.equal(fromJunoScript(withImg({ kind: "event", label: "Ảnh vệ tinh" })).doc.scenes[0].credit.label.toUpperCase(), "ẢNH VỆ TINH");
+  assert.doesNotThrow(() => fromJunoScript(withImg({ kind: "khác" })));
+});
+
+test("v2.2: credit_text > caption; caption thay thế khi không có credit_text", () => {
+  const c1 = fromJunoScript(withImg({ caption: "Nguồn: Cap" })).doc.scenes[0].credit.credit_text;
+  assert.equal(c1, "Nguồn: Cap");
+  const c2 = fromJunoScript(withImg({ caption: "Nguồn: Cap", credit_text: "Nguồn: CT" })).doc.scenes[0].credit.credit_text;
+  assert.equal(c2, "Nguồn: CT");
+});
+
+test("v2.2: narration_tts → tts_text; tts_text thắng; phụ đề vẫn từ narration", () => {
+  const r = clone(); r.scenes[0].narration_tts = "đọc khác.";
+  const c = canonicalJuno(r); assert.equal(c.scenes[0].tts_text, "đọc khác.");
+  r.scenes[0].tts_text = "tts thắng."; assert.equal(canonicalJuno(r).scenes[0].tts_text, "tts thắng.");
+  assert.equal(normalizeJuno(r).scenes[0].narration, RAWJ.scenes[0].narration);
+  assert.equal(canonicalJuno(clone()).scenes[1].tts_text, undefined);
+});
+const RAWJ = JSON.parse(RAW);
+
+test("v2.2: pronunciation_guide gộp vào pronunciations, pronunciations thắng; giới hạn tính trên kết quả gộp", () => {
+  const r = clone(); r.pronunciation_guide = [{ text: "A", say_as: "a1" }, { text: "B", say_as: "b1" }]; r.pronunciations = { B: "b2" };
+  assert.deepEqual(canonicalJuno(r).pronunciations, { A: "a1", B: "b2" });
+  assert.deepEqual(normalizeJuno(r).pronunciations, { A: "a1", B: "b2" });
+  const big = clone(); big.pronunciation_guide = Array.from({ length: JUNO_LIMITS.pronunciations + 1 }, (_, i) => ({ text: `k${i}`, say_as: "x" }));
+  assert.equal(codeOf(() => fromJunoScript(big))?.code, "E_JUNO_FIELD");
+  const bad = clone(); bad.pronunciation_guide = "x"; assert.equal(codeOf(() => fromJunoScript(bad))?.code, "E_JUNO_FIELD");
+});
+
+test("v2.2: trường lạ bị bỏ, không lỗi", () => {
+  const r = clone(); r.truong_la = 1; r.scenes[0].la = 2; r.scenes[0].image.la = 3;
+  const n = normalizeJuno(r);
+  assert.ok(!("truong_la" in n) && !("la" in n.scenes[0]) && !("la" in n.scenes[0].image));
+  assert.doesNotThrow(() => fromJunoScript(r));
+});
+
+test("v2.1 (không có trường v2.2) giữ nguyên kết quả", () => {
+  assert.deepEqual(fromJunoScript(RAW).doc, EXPECTED);
+  const v21 = "/tmp/juno-ban-tin/kich-ban-ban-tin-v2.1.json";
+  if (existsSync(v21)) assert.doesNotThrow(() => fromJunoScript(readFileSync(v21, "utf8")));
+});
+
+test("tệp thật v2.2 nạp không lỗi", { skip: !existsSync(V22) }, () => {
+  const { doc } = fromJunoScript(readFileSync(V22, "utf8"));
+  assert.ok(doc.scenes.length > 0 && doc.scenes.every((s) => s.type === "image"));
+});

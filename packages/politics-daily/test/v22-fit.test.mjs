@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { FPS, sceneCues, stretchShortCues } from "../src/video/overlay-plan.mjs";
 import { chunkSubtitlePhrases } from "../src/video/subtitle-phrase.mjs";
+import { onScreenCredit } from "../src/script-video/media.mjs";
 import { planSceneOverlays } from "../src/video/overlay-generic.mjs";
 
 // ───── (a) phụ đề ≥ subtitle_min_sec ─────
@@ -36,4 +37,15 @@ test("planSceneOverlays: cảnh không đủ chỗ → cảnh báo subtitle_shor
   assert.deepEqual(planSceneOverlays(mkDoc(3)).warnings, []);
   const w = planSceneOverlays(mkDoc(0.5)).warnings;
   assert.equal(w.length, 1); assert.equal(w[0].code, "subtitle_short"); assert.equal(w[0].scene_id, "s1"); assert.match(w[0].message, /không đủ chỗ/);
+});
+
+// ───── (c) credits.json ─────
+test("onScreenCredit: label và credit_text của credits.json khớp đúng chữ trên màn hình từng ảnh", () => {
+  const ev = { id: "s2", type: "image", archival: false, credit: { label: "ẢNH SỰ KIỆN", author: "A", license: "CC BY 4.0" } };
+  const ar = { id: "s1", type: "image", archival: true, credit: { author: "B", license: "CC0", credit_text: "Nguồn: X" } };
+  const none = { id: "s3", type: "image", credit: { author: "C", license: "CC0" } };
+  assert.deepEqual(onScreenCredit(ev, ev.credit), { label: "ẢNH SỰ KIỆN", credit_text: "Ảnh: A · CC BY 4.0" });
+  assert.deepEqual(onScreenCredit(ar, ar.credit), { label: "ẢNH TƯ LIỆU", credit_text: "Nguồn: X" });
+  assert.deepEqual(onScreenCredit(none, none.credit), { label: null, credit_text: "Ảnh: C · CC0" });
+  assert.deepEqual(onScreenCredit(undefined, {}), {});
 });

@@ -12,6 +12,7 @@ import { prepareBroll } from "../media/broll.mjs";
 import { CREDIT_TEXT, MAP_STYLE, loadGeo, loadGeoVnm, rasterizeSvg, renderMapSvg } from "../media/map.mjs";
 import { resolveAssets } from "../media/resolve.mjs";
 import { ScriptVideoError } from "./input.mjs";
+import { creditTextOf, labelOf } from "../video/overlay-generic.mjs";
 
 const isUrl = (s) => /^https?:\/\//i.test(String(s));
 const slug = (s) => String(s).toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "x";
@@ -24,6 +25,15 @@ export async function normalizeClip(src, { mediaDir, ref, allowedDirs = [], conv
   if (fresh) return out;
   try { await convert(src, out, { allowedDir: [mediaDir, ...allowedDirs.map((d) => path.resolve(d))], aspect: "16:9" }); } catch (e) { throw new ScriptVideoError("E_FILE", `không chuyển được clip ${ref} sang mp4: ${e.message}`, [{ visual_ref: ref }]); }
   return out;
+}
+
+/**
+ * `label` và `credit_text` của credits.json = đúng chuỗi hiện trên màn hình cho cảnh đó (labelOf/creditTextOf của lớp phủ), không phải mặc định chung.
+ * Cảnh không có nhãn trên màn hình → label: null.
+ */
+export function onScreenCredit(scene, base) {
+  if (!scene) return {};
+  return { label: labelOf(scene), credit_text: creditTextOf(scene) ?? base.credit_text };
 }
 
 /**
@@ -47,7 +57,7 @@ export async function prepareMedia(doc, { workDir, cacheDir = path.join(workDir,
   if (assets.length) {
     const r = await resolve(assets.map(({ _scene, ...a }) => a), { cacheDir, mediaDir, strict: true, ...(deps.fetchImpl ? { fetchImpl: deps.fetchImpl } : {}), ...(deps.resizeImpl ? { resizeImpl: deps.resizeImpl } : {}) });
     for (const a of assets) files.set(a._scene, r.files.get(a.id));
-    credits.push(...r.credits.map((c) => ({ ...c, scene_id: assets.find((a) => a.id === c.id)?._scene })));
+    credits.push(...r.credits.map((c) => { const id = assets.find((a) => a.id === c.id)?._scene; return { ...c, ...onScreenCredit(doc.scenes.find((x) => x.id === id), c), scene_id: id }; }));
     warnings.push(...r.report.warnings.map((w) => ({ code: "media_warning", scene_id: assets.find((a) => a.id === w.id)?._scene, message: w.warning })));
   }
   const scenes = [];
@@ -56,7 +66,7 @@ export async function prepareMedia(doc, { workDir, cacheDir = path.join(workDir,
     let file = files.get(s.id) ?? (isUrl(s.image) ? null : path.resolve(s.image));
     if (!file) throw new ScriptVideoError("E_MEDIA", `cảnh ${s.id}: không có tệp sau khi tải`);
     if (s.type === "video") file = await normalizeClip(file, { mediaDir, ref: `${slug(s.id)}-${slug(path.basename(file, path.extname(file)))}`, allowedDirs, convert: deps.convert });
-    if (!isUrl(s.image)) credits.push({ scene_id: s.id, file, ...(s.credit ?? {}) });
+    if (!isUrl(s.image)) credits.push({ scene_id: s.id, file, ...(s.credit ?? {}), ...onScreenCredit(s, s.credit ?? {}) });
     scenes.push({ ...s, file });
   }
   timings.media = +((performance.now() - t) / 1000).toFixed(1);

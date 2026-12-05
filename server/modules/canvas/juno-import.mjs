@@ -32,8 +32,47 @@ function imageUrlProblem(u) {
   return null;
 }
 
+/** Nhãn theo `image.kind` của Juno v2.2. */
+export const KIND_LABEL = Object.freeze({ event: "ẢNH SỰ KIỆN", archive: "ẢNH TƯ LIỆU" });
+
+/**
+ * Đưa tên trường Juno v2.2 về tên PR #18 (hàm thuần, không sửa đầu vào). Cả hai bộ tên đều được nhận; tên PR #18 thắng khi có cả hai.
+ *  image.kind "event"|"archive" → image.label (+ is_archival nếu chưa khai) · image.caption → image.credit_text · scenes[].narration_tts → tts_text
+ *  pronunciation_guide [{text, say_as}] → pronunciations (gộp; trùng khoá thì `pronunciations` thắng). Trường lạ giữ nguyên (normalizeJuno sẽ bỏ).
+ * Dữ liệu sai kiểu không bị ném ở đây: để nguyên cho collectProblems báo lỗi có vị trí.
+ */
+export function canonicalJuno(json) {
+  if (!isPlainObject(json)) return json;
+  const out = { ...json };
+  if (Array.isArray(json.scenes)) {
+    out.scenes = json.scenes.map((s) => {
+      if (!isPlainObject(s)) return s;
+      const n = { ...s };
+      if (n.tts_text == null && n.narration_tts != null) n.tts_text = n.narration_tts;
+      if (isPlainObject(s.image)) {
+        const im = { ...s.image };
+        if (im.label == null && Object.hasOwn(KIND_LABEL, im.kind)) im.label = KIND_LABEL[im.kind];
+        if (im.is_archival == null && Object.hasOwn(KIND_LABEL, im.kind)) im.is_archival = im.kind === "archive";
+        if (im.credit_text == null && im.caption != null) im.credit_text = im.caption;
+        n.image = im;
+      }
+      return n;
+    });
+  }
+  if (json.pronunciation_guide != null) {
+    const g = json.pronunciation_guide;
+    if (Array.isArray(g)) {
+      const fromGuide = {};
+      for (const e of g) if (isPlainObject(e) && typeof e.text === "string" && typeof e.say_as === "string" && e.text.trim()) fromGuide[e.text.trim()] = e.say_as.trim();
+      if (isPlainObject(json.pronunciations) || json.pronunciations == null) out.pronunciations = { ...fromGuide, ...(json.pronunciations ?? {}) };
+    }
+  }
+  return out;
+}
+
 /** Bản đã chuẩn hoá để lưu input/source.json: chỉ các trường adapter dùng, chuỗi đã trim (bỏ trường lạ). */
-export function normalizeJuno(json) {
+export function normalizeJuno(input) {
+  const json = canonicalJuno(input);
   const t = (v) => (typeof v === "string" ? v.trim() : v);
   const pick = (o, ks) => Object.fromEntries(ks.filter((k) => o[k] !== undefined).map((k) => [k, t(o[k])]));
   return {
@@ -85,6 +124,11 @@ function collectProblems(json) {
     need(s.tts_text == null || (isText(s.tts_text) && s.tts_text.length <= JUNO_LIMITS.text), `${at}.tts_text`, `phải là chuỗi tối đa ${JUNO_LIMITS.text} ký tự`);
     need(im.is_archival == null || typeof im.is_archival === "boolean", `${at}.image.is_archival`, "phải là true/false");
   });
+  if (json.pronunciation_guide != null) {
+    const g = json.pronunciation_guide;
+    if (!Array.isArray(g)) bad.push("pronunciation_guide: phải là mảng [{ text, say_as }]");
+    else g.slice(0, JUNO_LIMITS.pronunciations + 1).forEach((e, i) => need(isPlainObject(e) && isText(e.text) && typeof e.say_as === "string" && e.say_as.trim() !== "", `pronunciation_guide[${i}]`, "phải là { text, say_as } với cả hai là chuỗi không rỗng"));
+  }
   need(json.timing == null || isPlainObject(json.timing), "timing", "phải là đối tượng");
   if (isPlainObject(json.timing) && json.timing.speech_rate != null) { const e = checkRate(json.timing.speech_rate); need(!e, "timing.speech_rate", e); }
   if (json.pronunciations != null) {
@@ -208,6 +252,7 @@ export function fromJunoScript(input) {
   if (typeof input === "string") {
     try { json = JSON.parse(input); } catch (ex) { throw new CanvasError("E_JUNO_JSON", describeJsonError(input, ex), 400); }
   }
+  json = canonicalJuno(json); // tên trường Juno v2.2 → tên PR #18
   // Giới hạn rẻ trước mọi kiểm tốn thời gian.
   if (Array.isArray(json?.scenes) && json.scenes.length > MAX_SCENES) throw new CanvasError("E_SCRIPT_LONG", `Kịch bản quá dài cho bản chạy thử (${json.scenes.length} cảnh, tối đa ${MAX_SCENES}).`, 400);
   if (Array.isArray(json?.scenes)) {

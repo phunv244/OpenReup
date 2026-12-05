@@ -8,9 +8,11 @@ import { genericLayer, MARGIN_X, MEDIA_LABEL, W } from "../../../packages/politi
 import { textWidth } from "../../../packages/politics-daily/src/media/text-metrics.mjs";
 import { creditTextOf } from "../../../packages/politics-daily/src/video/overlay-generic.mjs";
 import { CAPTION_MAX } from "../../../packages/politics-daily/src/video/scene-schema.mjs";
+import { applyPronunciations, JUNO_TIMING, resolveTiming } from "../../../packages/politics-daily/src/script-video/timing.mjs";
+import { checkSpeechFields } from "../../../packages/politics-daily/src/script-video/input.mjs";
 
-/** Giới hạn nhịp cho kịch bản Juno: cảnh ước 20–22 s, mặc định M1 (20 s) sẽ báo E_PACING sau khi đã tốn TTS. */
-export const JUNO_PACING = Object.freeze({ min_sec: 3, max_sec: 30 });
+/** Giới hạn nhịp cho kịch bản Juno: cảnh ước 20–40 s, mặc định M1 (20 s) sẽ báo E_PACING sau khi đã tốn TTS. */
+export const JUNO_PACING = Object.freeze({ min_sec: 3, max_sec: 45 });
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const isText = (v) => typeof v === "string" && v.trim() !== "";
@@ -55,14 +57,34 @@ function collectProblems(json) {
     for (const k of ["file_url", "page_url", "license", "author", "license_url"]) need(!isText(im[k]) || im[k].length <= JUNO_LIMITS.field, `${at}.image.${k}`, `dài ${String(im[k]).length} ký tự, tối đa ${JUNO_LIMITS.field}`);
     for (const k of ["file_url", "page_url", "license", "author"]) need(isText(im[k]), `${at}.image.${k}`, "thiếu hoặc rỗng");
     need(im.license_url == null || isText(im.license_url), `${at}.image.license_url`, "phải là chuỗi hoặc null");
+    need(im.label == null || (isText(im.label) && im.label.trim().length <= LABEL_MAX), `${at}.image.label`, `phải là chuỗi 1–${LABEL_MAX} ký tự`);
+    need(im.credit_text == null || (isText(im.credit_text) && im.credit_text.length <= JUNO_LIMITS.field), `${at}.image.credit_text`, `phải là chuỗi tối đa ${JUNO_LIMITS.field} ký tự`);
+    need(s.tts_text == null || (isText(s.tts_text) && s.tts_text.length <= JUNO_LIMITS.text), `${at}.tts_text`, `phải là chuỗi tối đa ${JUNO_LIMITS.text} ký tự`);
   });
+  if (isText(json.timing?.speech_rate) || json.timing?.speech_rate == null) { /* hợp lệ */ } else bad.push("timing.speech_rate: phải dạng \"-10%\"");
+  if (json.timing?.speech_rate != null && !/^[+-]\d{1,3}%$/.test(String(json.timing.speech_rate))) bad.push("timing.speech_rate: phải dạng \"-10%\" hoặc \"+5%\"");
   return bad;
 }
 
 const MAX_DETAILS = 200;
 const nfcLen = (t) => t.normalize("NFC").length;
 /** Lỗi lớp phủ của bước dựng cho một cảnh ảnh (dòng ghi công + tiêu đề cảnh) — chính hàm genericLayer sẽ chạy lúc render. */
-const layerErrors = (credit, caption) => genericLayer({ creditText: creditTextOf({ type: "image", credit }), label: MEDIA_LABEL.image, caption }).errors;
+const layerErrors = (credit, caption) => genericLayer({ creditText: creditTextOf({ type: "image", credit }), label: credit.label || MEDIA_LABEL.image, caption }).errors;
+
+/** Dòng nguồn ghi trên màn hình, lấy từ `visual_note` ("… Ghi trên màn hình: Nguồn: X.") khi JSON không có `image.credit_text`; ghép thêm giấy phép. */
+export function onScreenSourceOf(s) {
+  const m = /Ghi trên màn hình:\s*(.+?)\s*\.?\s*$/su.exec(typeof s.visual_note === "string" ? s.visual_note : "");
+  return m && m[1].length <= 200 ? `${m[1].replace(/\s+/g, " ")}${isText(s.image?.license) ? ` · ${s.image.license.trim()}` : ""}` : null;
+}
+
+/** Nhãn trên ảnh: `image.label` (viết hoa, tối đa 30 ký tự) → suy từ tiền tố `visual_note` ("Ảnh sự kiện…" → "ẢNH SỰ KIỆN") → mặc định "ẢNH TƯ LIỆU". */
+const LABEL_MAX = 30;
+export function labelOf(s) {
+  const im = s.image ?? {};
+  if (isText(im.label)) return im.label.trim().toLocaleUpperCase("vi");
+  const m = /^\s*(ảnh\s+(?:sự kiện|tư liệu|minh họa|minh hoạ|hiện trường))\b/iu.exec(typeof s.visual_note === "string" ? s.visual_note : "");
+  return m ? m[1].replace(/\s+/g, " ").toLocaleUpperCase("vi") : null;
+}
 const creditPx = (credit) => Math.round(18 + textWidth(creditTextOf({ type: "image", credit }) ?? "", 48, 400) + 18);
 const CREDIT_MAX_PX = W - 2 * MARGIN_X; // 1728: đúng maxW của creditLine
 
@@ -93,7 +115,8 @@ function checkBuildRules(json) {
     const capLong = Boolean(caption) && nfcLen(caption) > CAPTION_MAX;
     if (capLong) problems.push(`${at}.on_screen_text: tiêu đề cảnh ${nfcLen(caption)} ký tự, tối đa ${CAPTION_MAX}`);
     if (!im || ![im.license, im.author, im.page_url].every(isText)) return credits.push(null);
-    const credit = { license: im.license.trim(), ...(isText(im.license_url) ? { license_url: im.license_url.trim() } : {}), author: shortAuthor(im.author), source_page: im.page_url.trim() };
+    const label = labelOf(s);
+    const credit = { ...(label ? { label } : {}), ...(isText(im.credit_text) ? { credit_text: im.credit_text.trim() } : onScreenSourceOf(s) ? { credit_text: onScreenSourceOf(s) } : {}), license: im.license.trim(), ...(isText(im.license_url) ? { license_url: im.license_url.trim() } : {}), author: shortAuthor(im.author), source_page: im.page_url.trim() };
     const errs = layerErrors(credit, caption);
     if (errs.some((e) => e.code === "E_CREDIT_LONG")) {
       const before = creditPx(credit), fitted = fitAuthor(credit);
@@ -120,7 +143,8 @@ export function fromJunoScript(input) {
   if (Array.isArray(json?.scenes) && json.scenes.length > MAX_SCENES) throw new CanvasError("E_SCRIPT_LONG", `Kịch bản quá dài cho bản chạy thử (${json.scenes.length} cảnh, tối đa ${MAX_SCENES}).`, 400);
   const problems = collectProblems(json);
   const rules = Array.isArray(json?.scenes) && json.scenes.length ? checkBuildRules(json) : { problems: [], warnings: [], credits: [] };
-  const all = [...problems, ...rules.problems];
+  const speech = problems.length ? [] : checkSpeechFields({ pronunciations: json.pronunciations, timing: json.timing && (({ speech_rate, ...t }) => t)(json.timing), scenes: json.scenes });
+  const all = [...problems, ...rules.problems, ...speech];
   if (all.length) throw new CanvasError("E_JUNO_FIELD", `Kịch bản Juno không qua kiểm đầu vào: ${all.length} lỗi (đầu tiên: ${all[0]}).`, 400, all.slice(0, MAX_DETAILS));
 
   const scenes = json.scenes.map((s, i) => {
@@ -130,9 +154,14 @@ export function fromJunoScript(input) {
       id: `s${String(i + 1).padStart(2, "0")}`, type: "image",
       narration: s.narration.trim(), caption: s.on_screen_text.trim(),
       image: im.file_url.trim(), duration_sec: null, credit,
-      meta: { ...(s.topic != null ? { topic: s.topic } : {}), ...(s.visual_note != null ? { visual_note: s.visual_note } : {}), juno_duration_sec: s.duration_sec ?? null, author_full: im.author.trim() },
+      ...(isText(s.tts_text) ? { tts_text: s.tts_text.trim() } : {}),
+      meta: { ...(s.topic != null ? { topic: s.topic } : {}), ...(s.visual_note != null ? { visual_note: s.visual_note } : {}), juno_duration_sec: s.duration_sec ?? null, ...(Number.isFinite(s.duration_sec) ? { target_sec: s.duration_sec } : {}), author_full: im.author.trim() },
     };
   });
-  const doc = { kind: "video", ...(json.date ? { date: json.date } : {}), title: json.title.trim(), scenes };
-  return { doc, sentences: sentencesOf(scenes.map((s) => s.narration)), warnings: rules.warnings };
+  const { speech_rate: _rate, ...jt } = json.timing ?? {};
+  const timing = resolveTiming(jt, JUNO_TIMING).timing;
+  const doc = { kind: "video", ...(json.date ? { date: json.date } : {}), title: json.title.trim(), timing, ...(json.pronunciations ? { pronunciations: json.pronunciations } : {}), scenes };
+  // Câu gửi TTS = lời đọc (tts_text hoặc narration đã thay cách đọc): khoá cache khớp narrate.mjs.
+  const spoken = scenes.map((s) => s.tts_text ?? applyPronunciations(s.narration, json.pronunciations));
+  return { doc, sentences: sentencesOf(spoken), warnings: rules.warnings, speechRate: json.timing?.speech_rate ?? null };
 }

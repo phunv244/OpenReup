@@ -53,13 +53,13 @@ test("fromJunoScript: thiếu trường → E_JUNO_FIELD kèm vị trí; JSON h�
   assert.equal(codeOf(() => fromJunoScript("{không phải json"))?.code, "E_JUNO_JSON");
 });
 
-test("doc sau chuyển đổi qua luật kiểm của M1 (schema, nguồn ảnh, credit) không còn lỗi; pacing 30 s được M1 nhận", async () => {
+test("doc sau chuyển đổi qua luật kiểm của M1 (schema, nguồn ảnh, credit) không còn lỗi; pacing 45 s được M1 nhận", async () => {
   const { doc } = fromJunoScript(RAW);
   const full = { schema: "openreup.scenes/1", aspect: "16:9", voice: "vi-VN-HoaiMyNeural", ...doc };
   const r = validateScenes(full, { allowedDirs: [tmp], pacing: { minSec: JUNO_PACING.min_sec, maxSec: JUNO_PACING.max_sec } });
   assert.deepEqual(r.errors, []);
   const { opts } = await normalizeInput({ doc: full, aspect: "16:9", pacing: JUNO_PACING, job_id: "t1" }, { allowedDirs: [tmp] });
-  assert.equal(opts.pacing.maxSec, 30);
+  assert.equal(opts.pacing.maxSec, 45);
   // đối chứng: JSON thô chưa chuyển bị M1 từ chối
   const rawErrs = validateScenes({ ...clone(), schema: "openreup.scenes/1", aspect: "16:9", kind: "video" }, { allowedDirs: [tmp] }).errors.map((e) => e.code);
   assert.ok(rawErrs.includes("E_SCENE_ID") && rawErrs.includes("E_FIELD"), rawErrs.join());
@@ -104,7 +104,7 @@ test("API import: tạo dự án MỚI, không ghi đè dự án đang mở; l�
   assert.equal(doc.scenes[2].credit.author, "Dan Hadani");
   let m1;
   render.spawn({ dir, project, runId: "rtest" }).prepare({ writeFileSync: (_f, s) => { m1 = JSON.parse(s); } });
-  assert.deepEqual(m1.pacing, { min_sec: 3, max_sec: 30 });
+  assert.deepEqual(m1.pacing, { min_sec: 3, max_sec: 45 });
   assert.equal(m1.job_id, "rtest");
 
   // Start không đòi ảnh cục bộ khi đã có JSON; node script chạy được qua API
@@ -179,4 +179,47 @@ test("B2: tác giả 60k khoảng trắng + ngoặc, hoặc 60k '(' không đón
 test("M3: title quá dài bị E_JUNO_FIELD", () => {
   const d = clone(); d.title = "t".repeat(201);
   assert.throws(() => fromJunoScript(d), (e) => e.code === "E_JUNO_FIELD" && e.details.some((x) => x.startsWith("title:")));
+});
+
+test("fromJunoScript: nhãn ảnh theo từng cảnh (image.label > tiền tố visual_note > mặc định) và credit_text", () => {
+  const raw = clone();
+  raw.scenes[0].visual_note = "Ảnh sự kiện: cuộc họp"; delete raw.scenes[0].image.label;
+  raw.scenes[1].image.label = "ảnh vệ tinh"; raw.scenes[1].image.credit_text = "Ảnh: Maxar · CC BY 4.0";
+  raw.scenes[2].visual_note = "Chân dung"; delete raw.scenes[2].image.label;
+  const { doc } = fromJunoScript(raw);
+  assert.equal(doc.scenes[0].credit.label, "ẢNH SỰ KIỆN");
+  assert.equal(doc.scenes[1].credit.label, "ẢNH VỆ TINH");
+  assert.equal(doc.scenes[1].credit.credit_text, "Ảnh: Maxar · CC BY 4.0");
+  assert.equal(doc.scenes[2].credit.label, undefined); // mặc định ẢNH TƯ LIỆU áp lúc dựng lớp
+  raw.scenes[3].image.label = "x".repeat(31);
+  assert.ok(codeOf(() => fromJunoScript(raw)).details.some((d) => d.startsWith("scenes[3].image.label")));
+});
+
+test("fromJunoScript: timing mặc định Juno, ghi đè từng khoá, target_sec, speech_rate, tts_text/pronunciations", () => {
+  const raw = clone();
+  const base = fromJunoScript(raw);
+  assert.equal(base.doc.timing.scene_gap_sec, 0.8); assert.equal(base.doc.timing.fade_out_sec, 1); assert.equal(base.speechRate, null);
+  assert.equal(base.doc.scenes[1].meta.target_sec, raw.scenes[1].duration_sec);
+  raw.timing = { scene_gap_sec: 1.2, speech_rate: "-15%" };
+  raw.pronunciations = { Ukraine: "U-crai-na" };
+  raw.scenes[0].tts_text = raw.scenes[0].narration.replace(/Bốn/, "4");
+  const r = fromJunoScript(raw);
+  assert.equal(r.doc.timing.scene_gap_sec, 1.2); assert.equal(r.doc.timing.fade_in_sec, 0.4); assert.equal(r.speechRate, "-15%");
+  assert.ok(!("speech_rate" in r.doc.timing));
+  assert.ok(r.sentences[0].text.startsWith("4 tin"));
+  for (const bad of [{ timing: { scene_gap_sec: -1 } }, { timing: { speech_rate: "nhanh" } }, { pronunciations: { A: "" } }]) assert.equal(codeOf(() => fromJunoScript({ ...clone(), ...bad }))?.code, "E_JUNO_FIELD");
+});
+
+test("fromJunoScript: JSON v2.1 (không có trường mới) vẫn nhập được, tải trọng cũ giữ nguyên", () => {
+  const { doc } = fromJunoScript(clone());
+  assert.ok(doc.scenes.every((s) => !("tts_text" in s)) && !("pronunciations" in doc));
+});
+
+test("fromJunoScript: dòng nguồn trên màn hình lấy từ visual_note (cảnh 5) kèm giấy phép; image.credit_text thắng", () => {
+  const { doc } = fromJunoScript(clone());
+  const raw = clone(); raw.scenes[0].visual_note = "Ảnh tư liệu: A. Ghi trên màn hình: Nguồn: Ủy ban X.";
+  assert.equal(fromJunoScript(raw).doc.scenes[0].credit.credit_text, `Nguồn: Ủy ban X · ${raw.scenes[0].image.license}`);
+  raw.scenes[0].image.credit_text = "Tự ghi";
+  assert.equal(fromJunoScript(raw).doc.scenes[0].credit.credit_text, "Tự ghi");
+  assert.equal(doc.scenes[0].credit.credit_text, undefined);
 });

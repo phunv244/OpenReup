@@ -2,6 +2,15 @@
   "kind": "video",
   "date": "2026-12-03",
   "title": "Bản tin quốc tế tối 03/12/2026 (kịch bản mẫu test OpenReup canvas)",
+  "timing": {
+    "duration_mode": "script",
+    "scene_gap_sec": 0.8,
+    "sentence_gap_sec": 0.2,
+    "max_sentence_gap_sec": 0.8,
+    "fade_in_sec": 0.4,
+    "fade_out_sec": 1,
+    "subtitle_min_sec": 1
+  },
   "scenes": [
     {
       "id": "s01",
@@ -20,6 +29,7 @@
         "topic": "Mở đầu",
         "visual_note": "Ảnh nền mờ, chữ tiêu đề lớn; ảnh Kyiv dùng tạm làm nền mở đầu.",
         "juno_duration_sec": 5,
+        "target_sec": 5,
         "author_full": "Haidamac"
       }
     },
@@ -31,6 +41,7 @@
       "image": "https://upload.wikimedia.org/wikipedia/commons/f/f5/Kyiv_National_Opera.JPG",
       "duration_sec": null,
       "credit": {
+        "label": "ẢNH MINH HỌA",
         "license": "CC BY-SA 4.0",
         "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
         "author": "Haidamac",
@@ -40,6 +51,7 @@
         "topic": "Ukraine",
         "visual_note": "Ảnh minh họa: tòa nhà Nhà hát Opera Kyiv (không phải ảnh hiện trường).",
         "juno_duration_sec": 22,
+        "target_sec": 22,
         "author_full": "Haidamac"
       }
     },
@@ -51,6 +63,7 @@
       "image": "https://upload.wikimedia.org/wikipedia/commons/1/1a/A_wild_area_still_exist_near_the_Gaza_Strip_%28FL45802761%29.jpg",
       "duration_sec": null,
       "credit": {
+        "label": "ẢNH MINH HỌA",
         "license": "CC BY 4.0",
         "license_url": "https://creativecommons.org/licenses/by/4.0",
         "author": "Dan Hadani",
@@ -60,6 +73,7 @@
         "topic": "Gaza",
         "visual_note": "Ảnh minh họa: cảnh quan gần Dải Gaza (không phải ảnh hiện trường).",
         "juno_duration_sec": 21,
+        "target_sec": 21,
         "author_full": "Dan Hadani (Dan Hadani collection, National Library of Israel)"
       }
     },
@@ -71,6 +85,7 @@
       "image": "https://upload.wikimedia.org/wikipedia/commons/5/5a/Mountains_in_snow%2C_Mountain_lake%2C_Chola_Valley%2C_Nepal%2C_Himalayas.jpg",
       "duration_sec": null,
       "credit": {
+        "label": "ẢNH MINH HỌA",
         "license": "CC BY 4.0",
         "license_url": "https://creativecommons.org/licenses/by/4.0",
         "author": "Vyacheslav Argenberg",
@@ -80,6 +95,7 @@
         "topic": "Nepal",
         "visual_note": "Ảnh minh họa: dãy Himalaya (không phải ảnh hiện trường).",
         "juno_duration_sec": 20,
+        "target_sec": 20,
         "author_full": "Vyacheslav Argenberg"
       }
     },
@@ -91,6 +107,7 @@
       "image": "https://upload.wikimedia.org/wikipedia/commons/e/e6/Sea_surface_temperature_anomalies_from_March_to_August_1997_showing_evolution_of_major_El_Nino_%282268-446%29.jpg",
       "duration_sec": null,
       "credit": {
+        "label": "ẢNH MINH HỌA",
         "license": "Public domain",
         "author": "NOAA",
         "source_page": "https://commons.wikimedia.org/wiki/File:Sea_surface_temperature_anomalies_from_March_to_August_1997_showing_evolution_of_major_El_Nino_(2268-446).jpg"
@@ -99,6 +116,7 @@
         "topic": "El Niño",
         "visual_note": "Ảnh minh họa: bản đồ El Niño năm 1997 của NOAA (không phải dữ liệu 2026).",
         "juno_duration_sec": 20,
+        "target_sec": 20,
         "author_full": "NOAA"
       }
     },
@@ -118,6 +136,7 @@
         "topic": "Kết",
         "visual_note": "Cảnh kết, mờ dần.",
         "juno_duration_sec": 8,
+        "target_sec": 8,
         "author_full": "NOAA"
       }
     }

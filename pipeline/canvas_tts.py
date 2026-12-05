@@ -1,5 +1,5 @@
 """Node "Đọc lời" của canvas: VieNeu TTS cục bộ → wav 48 kHz mono vào cache của script_to_video (khoá sha1(voice|rate|text)[:16]).
-Dùng: python pipeline/canvas_tts.py <sentences.json> <cache_dir> <voice> [rate]
+Dùng: python pipeline/canvas_tts.py <sentences.json> <cache_dir> <voice> [rate]  (rate "-10%" → atempo 0,9)
 sentences.json: [{"id": "...", "text": "..."}]. Lỗi: in @@ERROR {code,message} ra stderr, thoát 1."""
 import hashlib, json, subprocess, sys, tempfile
 from pathlib import Path
@@ -26,6 +26,10 @@ def main(argv):
     voice, rate = argv[3], (argv[4] if len(argv) > 4 else "+0%")
     key_voice = argv[5] if len(argv) > 5 else voice  # M1 chỉ nhận tên giọng edge: khoá cache dùng tên đó
     from pipeline.common import FFMPEG_BIN
+    import re
+    m = re.fullmatch(r"([+-]\d{1,3})%", rate)
+    tempo = max(0.5, min(2.0, 1 + int(m.group(1)) / 100)) if m else 1.0  # VieNeu không có tham số tốc độ: áp atempo khi đổi sang wav (giữ cao độ)
+    af = [] if abs(tempo - 1) < 1e-9 else ["-af", f"atempo={tempo:.4f}"]
     try:
         from pipeline.tts import VieNeuEngine
         eng = VieNeuEngine(voice)
@@ -45,7 +49,7 @@ def main(argv):
                 if not eng.synth_mp3(it["text"], mp3):
                     fail("E_TTS_EMPTY", f"VieNeu không tạo được âm thanh cho câu {it['id']}")
                 tmp = wav.with_suffix(".part.wav")
-                subprocess.run([FFMPEG_BIN, "-y", "-v", "error", "-i", str(mp3), "-ar", "48000", "-ac", "1", "-f", "wav", str(tmp)], check=True)
+                subprocess.run([FFMPEG_BIN, "-y", "-v", "error", "-i", str(mp3), *af, "-ar", "48000", "-ac", "1", "-f", "wav", str(tmp)], check=True)
                 tmp.rename(wav)
             pct = 2 + int(96 * (i + 1) / max(len(todo), 1))
             print(f"@@PROGRESS {json.dumps({'pct': pct, 'label': f'Đọc câu {i + 1}/{len(todo)}', 'eta': None, 'stage': 1})}", flush=True)

@@ -29,7 +29,7 @@ async function api(method,url,body){
   let r;try{r=await fetch(API+url,{method,headers:body?{'content-type':'application/json'}:{},body:body?JSON.stringify(body):undefined})}catch(e){throw {code:'E_NET',message:'Không nối được server.'}}
   const d=await r.json().catch(()=>({}));if(!r.ok||d.ok===false)throw {code:d.code||('HTTP_'+r.status),message:d.error||d.message||'Lỗi không rõ',details:d.details};return d}
 let tt=0;function toast(msg,err){const t=$('#toast');t.textContent=msg;t.className='fl'+(err?' err':'');t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,err?7000:2500)}
-const fail=e=>toast((e.code?e.code+': ':'')+e.message,true);
+const fail=e=>{if(e?.code)console.warn(e.code,e.details||'');toast(e?.message||'Lỗi không rõ',true)}; /* mã lỗi chỉ ở console, người dùng chỉ thấy tiếng Việt */
 const fileUrl=(rel)=>`${API}/projects/${encodeURIComponent(cur.project.id)}/file/${rel.split('/').map(encodeURIComponent).join('/')}`;
 
 /* ---------- dựng node ---------- */
@@ -59,7 +59,7 @@ const nd=id=>cur?.project.nodes[id]||{status:'wait'};
 const VNF=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Ho_Chi_Minh',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});
 const vnTime=t=>{const d=new Date(t);return t&&!isNaN(d)?VNF.format(d)+' (VN)':String(t||'')};
 const errLines=e=>{const m=new Map();for(const t of [e.message,...(Array.isArray(e.details)?e.details:[])]){const k=typeof t==='string'?t.trim():JSON.stringify(t);if(k)m.set(k,(m.get(k)||0)+1)}return [...m].map(([k,n])=>n>1?`${k} (×${n})`:k)};
-const errBox=e=>e?`<div class="errbox" title="${esc(e.code)}"><b>${esc(e.code)}</b><div class="eb" tabindex="0">${errLines(e).map(l=>`<div>${esc(l)}</div>`).join('')}</div></div>`:'';
+const errBox=e=>e?`<div class="errbox"><div class="eb" tabindex="0">${errLines(e).map(l=>`<div>${esc(l)}</div>`).join('')}</div></div>`:'';
 const mmss=s=>s==null?'':`${Math.floor(s/60)}:${String(Math.round(s%60)).padStart(2,'0')}`;
 function bodyOf(id){
   if(!cur)return '<div class="empty">Chưa mở dự án.</div>';
@@ -109,7 +109,7 @@ let dirty=false,saved='',st=0;
 async function flushScript(){if(cur?.source)dirty=false;if(!dirty||!cur)return;clearTimeout(st);const t=$('#stxt').value;dirty=false;try{await api('PUT',`/projects/${encodeURIComponent(cur.project.id)}/script`,{text:t});cur.script=t;saved='Đã lưu'}catch(e){dirty=true;throw e}}
 document.addEventListener('input',e=>{if(e.target.id!=='stxt'||!cur||cur.source)return;dirty=true;saved='Đang lưu…';$('#smeta').textContent=saved;clearTimeout(st);st=setTimeout(()=>flushScript().then(()=>refresh(),fail),700)});
 document.addEventListener('click',e=>{if(e.target.id==='pickScript'&&!cur?.source)$('#fscript').click()});
-$('#fscript').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f||!cur||cur.source)return;if(!/\.txt$/i.test(f.name)||(f.type&&f.type!=='text/plain'))return toast('Chỉ nhận tệp .txt (văn bản thuần).',true);if(f.size>500000)return toast('E_SCRIPT_BIG: file quá lớn (tối đa 500 KB).',true);
+$('#fscript').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f||!cur||cur.source)return;if(!/\.txt$/i.test(f.name)||(f.type&&f.type!=='text/plain'))return toast('Chỉ nhận tệp .txt (văn bản thuần).',true);if(f.size>500000)return (console.warn('E_SCRIPT_BIG'),toast('Tệp quá lớn (tối đa 500 KB).',true));
   const r=new FileReader();r.onload=()=>{const t=String(r.result);const t2=t.replace(/^\ufeff/,'');if(t2.includes('\u0000'))return toast('Tệp không phải văn bản thuần (có dữ liệu nhị phân).',true);$('#stxt').value=t2;dirty=true;flushScript().then(()=>refresh(),fail)};r.readAsText(f,'utf-8')};
 /* ---------- ảnh ---------- */
 $('#fimg').onchange=e=>{const fs=[...e.target.files];e.target.value='';if(!cur||!fs.length)return;

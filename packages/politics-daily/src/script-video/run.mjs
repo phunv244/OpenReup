@@ -73,6 +73,7 @@ export async function scriptToVideo(raw, { outRoot, allowedDirs = [], edgeBin, g
       let t = performance.now();
       const nar = await (deps.narrate ?? narrateScenes)(media.doc, { voice: opts.voice, rate: opts.rate, edgeBin: edgeBin ?? cfg.edgeTtsBin ?? "edge-tts", concurrency: opts.concurrency, outDir: path.join(workDir, "audio"), clipsDir: path.join(cacheDir, "tts"), minSec: opts.pacing.minSec });
       const tts = sec(t);
+      warnings.push(...(nar.warnings ?? []));
       const report = await (deps.render ?? renderScenesVideo)(nar.doc, {}, { audio: nar.masterFile, outRoot, jobId: opts.jobId, concurrency: opts.concurrency, memSampler: mem, allowedDirs: media.allowedDirs, validateOpts: { pacing: opts.pacing }, planner: planSceneOverlays, keepWork, fade: nar.doc.timing && (nar.doc.timing.fade_in_sec || nar.doc.timing.fade_out_sec) ? { inSec: nar.doc.timing.fade_in_sec, outSec: nar.doc.timing.fade_out_sec } : null });
       const peak = await mem.stop();
       if (peak.warning) warnings.push({ code: "mem_unmeasured", scene_id: null, message: peak.warning });

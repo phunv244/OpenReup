@@ -9,7 +9,11 @@
     "max_sentence_gap_sec": 0.8,
     "fade_in_sec": 0.4,
     "fade_out_sec": 1,
-    "subtitle_min_sec": 1
+    "subtitle_min_sec": 1,
+    "fit_speech": true,
+    "fit_min_tempo": 0.75,
+    "fit_max_tempo": 1.15,
+    "max_tail_sec": 1.2
   },
   "scenes": [
     {

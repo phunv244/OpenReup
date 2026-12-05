@@ -12,17 +12,23 @@ export const TIMING_DEFAULTS = Object.freeze({
   fade_in_sec: 0, // mờ từ đen ở đầu video (cả hình)
   fade_out_sec: 0, // mờ về đen ở cuối video (hình + tiếng); cảnh cuối luôn có đuôi im lặng ≥ giá trị này
   subtitle_min_sec: 0, // mọi khối phụ đề phải ≥ giá trị này (gộp vào khối kề, rồi kéo vào khoảng nghỉ kề; kể cả làm tròn khung hình); 0 = tắt
+  fit_speech: false, // true (cần duration_mode "script"): tự khớp tốc độ đọc từng cảnh với độ dài đích trong [fit_min_tempo, fit_max_tempo]
+  fit_min_tempo: 0.75, // tốc độ đọc chậm nhất so với giọng gốc (0,75 = −25 %; atempo bị áp hai lần nên không hạ thấp hơn), tính cả `rate` chung
+  fit_max_tempo: 1.15, // tốc độ đọc nhanh nhất so với giọng gốc (1,15 = +15 %)
+  max_tail_sec: 1.2, // im lặng sau tiếng cuối của một cảnh (trừ cảnh cuối) vượt giá trị này → cảnh báo "tail_silence"
 });
 
 /** Giá trị bản tin Juno dùng khi JSON không ghi `timing` (đo từ lỗi bản chạy thử 04/12/2026: nghỉ cảnh 0,23–0,30 s, cắt cuối 0,13 s, đọc 4,3 tiếng/giây). */
 export const JUNO_TIMING = Object.freeze({
-  duration_mode: "script", scene_gap_sec: 0.8, sentence_gap_sec: 0.2, max_sentence_gap_sec: 0.8, fade_in_sec: 0.4, fade_out_sec: 1, subtitle_min_sec: 1,
+  duration_mode: "script", scene_gap_sec: 0.8, sentence_gap_sec: 0.2, max_sentence_gap_sec: 0.8, fade_in_sec: 0.4, fade_out_sec: 1, subtitle_min_sec: 1, fit_speech: true, fit_min_tempo: 0.75, fit_max_tempo: 1.15, max_tail_sec: 1.2,
 });
 /** Tốc độ đọc mặc định của bản tin Juno (VieNeu đọc nhanh): làm chậm 10 %, áp dụng bằng atempo ở pipeline/canvas_tts.py. */
 export const JUNO_RATE = "-10%";
 
-const NUM_KEYS = ["scene_gap_sec", "sentence_gap_sec", "max_sentence_gap_sec", "fade_in_sec", "fade_out_sec", "subtitle_min_sec"];
-const NUM_MAX = { scene_gap_sec: 5, sentence_gap_sec: 3, max_sentence_gap_sec: 5, fade_in_sec: 3, fade_out_sec: 5, subtitle_min_sec: 5 };
+const NUM_KEYS = ["scene_gap_sec", "sentence_gap_sec", "max_sentence_gap_sec", "fade_in_sec", "fade_out_sec", "subtitle_min_sec", "max_tail_sec"];
+const NUM_MAX = { scene_gap_sec: 5, sentence_gap_sec: 3, max_sentence_gap_sec: 5, fade_in_sec: 3, fade_out_sec: 5, subtitle_min_sec: 5, max_tail_sec: 10 };
+/** Khoảng hợp lệ của hai giới hạn tốc độ khớp (so với giọng gốc): ±50 % theo RATE_LIMIT, atempo 0,5–2 luôn thoả. */
+const TEMPO_RANGE = { fit_min_tempo: [0.5, 1], fit_max_tempo: [1, 1.5] };
 export const DURATION_MODES = Object.freeze(["natural", "script"]);
 
 /**
@@ -37,6 +43,11 @@ export function resolveTiming(raw, base = TIMING_DEFAULTS, at = "timing") {
   for (const [k, v] of Object.entries(raw)) {
     if (k === "duration_mode") {
       if (DURATION_MODES.includes(v)) out[k] = v; else errors.push(`${at}.${k}: phải thuộc ${DURATION_MODES.join("|")}`);
+    } else if (k === "fit_speech") {
+      if (typeof v === "boolean") out[k] = v; else errors.push(`${at}.${k}: phải là true/false`);
+    } else if (k in TEMPO_RANGE) {
+      const [lo, hi] = TEMPO_RANGE[k];
+      if (typeof v === "number" && Number.isFinite(v) && v >= lo && v <= hi) out[k] = v; else errors.push(`${at}.${k}: phải là số từ ${lo} đến ${hi}`);
     } else if (NUM_KEYS.includes(k)) {
       if (typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= NUM_MAX[k]) out[k] = v; else errors.push(`${at}.${k}: phải là số từ 0 đến ${NUM_MAX[k]}`);
     } // khoá lạ được bỏ qua (tương thích về sau)
@@ -71,6 +82,40 @@ export function planSceneTiming({ sentenceSecs, targetSec = null, minSec = 0, ti
   const padSec = ms(endGap + Math.max(0, slack));
   const outGaps = gaps.map(ms);
   return { gaps: outGaps, padSec, totalSec: ms(voiceSec + outGaps.reduce((a, b) => a + b, 0) + padSec), voiceSec: ms(voiceSec), slackSec: ms(Math.max(0, slack)) };
+}
+
+/** Phần dư (so với độ dài đích) mà nghỉ giữa câu và đuôi cảnh có thể nhận mà im lặng cuối cảnh vẫn ≤ max_tail_sec. */
+const absorbOf = (t, n, endGap, isLast) => (isLast ? Infinity : (n - 1) * Math.max(0, t.max_sentence_gap_sec - t.sentence_gap_sec) + Math.max(0, t.max_tail_sec - endGap));
+
+/**
+ * Hệ số tốc độ đọc thêm cho một cảnh (hàm thuần): khớp lời đọc với độ dài đích để im lặng cuối cảnh ≤ max_tail_sec.
+ * Ưu tiên giữ nhịp tự nhiên: dư ≤ sức chứa của nghỉ câu + đuôi (planSceneTiming) thì giữ nguyên (factor 1). Dư hơn → làm chậm giọng sao cho
+ * phần dư chỉ còn 25 % sức chứa nghỉ; thiếu chỗ (lời dài hơn đích) → tăng tốc vừa đủ. Kết quả bị kẹp để tốc độ cuối (baseTempo × factor)
+ * nằm trong [fit_min_tempo, fit_max_tempo] (mặc định 0,75–1,15, trong ±50 % và atempo 0,5–2); chênh nhỏ hơn 2 % bỏ qua (trừ khi bị kẹp: giữ clamped). Không bao giờ đảo chiều `rate` của người dùng: factor chỉ ≤ 1 khi cần làm chậm, ≥ 1 khi cần tăng tốc, và phía rate đã ngoài giới hạn thì giữ factor 1. Factor lượng tử hoá 0,01.
+ * @param {{ sentenceSecs: number[], targetSec?: number|null, timing?: object, baseTempo?: number, isLast?: boolean }} o  baseTempo = rateFactor(rate): sentenceSecs đo ở tốc độ này
+ * @returns {{ factor: number, tempo: number, clamped: boolean, tailSec: number, reason: "off"|"fits"|"slow"|"fast" }}  tailSec = im lặng sau tiếng cuối dự kiến sau khi áp factor
+ */
+export function fitSceneSpeech({ sentenceSecs, targetSec = null, timing = TIMING_DEFAULTS, baseTempo = 1, isLast = false }) {
+  const t = { ...TIMING_DEFAULTS, ...timing }, n = sentenceSecs.length, voice = sentenceSecs.reduce((a, b) => a + b, 0);
+  const tail = (f) => planSceneTiming({ sentenceSecs: sentenceSecs.map((x) => x / f), targetSec, timing: t, isLast }).padSec;
+  const out = (factor, reason, clamped = false) => ({ factor: ms(factor), tempo: ms(baseTempo * factor), clamped, tailSec: tail(factor), reason });
+  if (!t.fit_speech || t.duration_mode !== "script" || !Number.isFinite(targetSec) || !n || !(voice > 0)) return out(1, "off");
+  const endGap = Math.max(t.scene_gap_sec, isLast ? t.fade_out_sec : 0), fixed = (n - 1) * t.sentence_gap_sec + endGap;
+  const slack = targetSec - voice - fixed, absorb = absorbOf(t, n, endGap, isLast);
+  let want = 1, reason = "fits";
+  if (slack > absorb) { want = voice / (targetSec - fixed - 0.75 * absorb); reason = "slow"; }
+  else if (slack < 0 && targetSec - fixed > 0) { want = voice / (targetSec - fixed); reason = "fast"; }
+  // Chỉ được lệch khỏi tốc độ nền theo hướng mà phần dư thời gian đòi, không bao giờ ép ngược `rate` hợp lệ của người dùng:
+  // lo ≤ 1 ≤ hi. rate ngoài [fit_min, fit_max] (vd −50 %, +30 %) thì phía đó không được đổi (factor 1), kèm clamped.
+  const lo = Math.min(Math.max(t.fit_min_tempo / baseTempo, 0.5), 1), hi = Math.max(Math.min(t.fit_max_tempo / baseTempo, 2), 1);
+  const clampedF = Math.min(hi, Math.max(lo, want));
+  // Lượng tử hoá 0,01 (cache clips/fit không phình) nhưng không vượt biên: làm tròn vào trong.
+  let factor = Math.round(clampedF * 100) / 100;
+  if (factor < lo) factor = Math.ceil(lo * 100 - 1e-9) / 100; else if (factor > hi) factor = Math.floor(hi * 100 + 1e-9) / 100;
+  factor = Math.min(hi, Math.max(lo, factor));
+  const clamped = clampedF !== want;
+  if (!clamped && Math.abs(factor - 1) < 0.02) return out(1, "fits");
+  return out(Math.abs(factor - 1) < 0.02 ? 1 : factor, reason, clamped);
 }
 
 /** Thay cách đọc theo bảng `pronunciations` { "Ukrenergo": "U-cren-ner-gô" }: khớp nguyên từ (không phân biệt hoa/thường), dài trước; không đổi chữ phụ đề. */

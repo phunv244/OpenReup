@@ -194,3 +194,15 @@ test("tempoClip: ghi nguyên tử (không để tệp tạm), dựng lại dùng
   assert.equal(a, b); assert.deepEqual((await readdir(dir)).filter((n) => n.includes(".tmp")), []); assert.equal((await readdir(dir)).length, 1);
   assert.ok((await stat(a)).size > 0);
 });
+
+// ───── PR follow-up: duration_over, subtitle_short nhất quán, build-report ─────
+import { subtitleShortMessage } from "../src/video/overlay-plan.mjs";
+
+test("subtitleShortMessage: khối 1,026 s (31 khung) với ngưỡng 1 s không bị báo; khối thật sự dưới ngưỡng báo câu chữ nhất quán", () => {
+  assert.equal(subtitleShortMessage({ text: "Tin thứ tư.", sec: 1.026 }, 1), null);
+  assert.equal(subtitleShortMessage({ text: "x", sec: 1 }, 1), null);
+  assert.equal(subtitleShortMessage({ text: "x", sec: 0.5 }, 0), null);
+  const m = subtitleShortMessage({ text: "Tin thứ tư.", sec: 0.97 }, 1);
+  assert.match(m, /29 khung \(0\.97 s\) < 1 s/); // số báo ≤ ngưỡng ghi trong câu: không tự mâu thuẫn
+  const sec = Number(/\(([\d.]+) s\)/.exec(m)[1]); assert.ok(sec < 1);
+});

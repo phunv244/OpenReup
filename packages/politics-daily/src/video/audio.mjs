@@ -33,7 +33,7 @@ export async function writeSilence(file, samples) {
 const q = (p) => `'${p.replace(/'/g, "'\\''")}'`;
 
 /**
- * @param {{ id: string, clips: string[], pad_sec?: number }[]} scenes
+ * @param {{ id: string, clips: string[], gaps_sec?: number[], pad_sec?: number }[]} scenes  gaps_sec[i] = im lặng chèn SAU clip i (tuỳ chọn; thiếu = 0)
  * @param {string} outFile  master .wav
  * @param {{ workDir: string, loudnorm?: boolean }} o
  * @returns {Promise<{ scenes: { id: string, start: number, end: number, samples: number, voiceSamples: number, padSamples: number }[], totalSamples: number, totalSec: number, fileSamples: number }>}
@@ -43,17 +43,22 @@ export async function buildSceneMaster(scenes, outFile, { workDir, loudnorm = tr
   await mkdir(workDir, { recursive: true });
   await mkdir(path.dirname(outFile), { recursive: true });
   const list = [], out = [], silences = new Map();
+  const silence = async (samples) => {
+    if (!silences.has(samples)) { const f = path.join(workDir, `silence-${samples}.wav`); await writeSilence(f, samples); silences.set(samples, f); }
+    return silences.get(samples);
+  };
   let at = 0;
   for (const s of scenes) {
-    let voice = 0;
-    for (const c of s.clips) { voice += await probeSamples(c); list.push(c); }
-    const pad = s.pad_sec ? secToSamples(s.pad_sec) : 0;
-    if (pad) {
-      if (!silences.has(pad)) { const f = path.join(workDir, `silence-${pad}.wav`); await writeSilence(f, pad); silences.set(pad, f); }
-      list.push(silences.get(pad));
+    let voice = 0, gapSamples = 0;
+    for (const [i, c] of s.clips.entries()) {
+      voice += await probeSamples(c); list.push(c);
+      const gap = s.gaps_sec?.[i] ? secToSamples(s.gaps_sec[i]) : 0;
+      if (gap) { list.push(await silence(gap)); gapSamples += gap; }
     }
-    out.push({ id: s.id, start: at / SAMPLE_RATE, end: (at + voice + pad) / SAMPLE_RATE, samples: voice + pad, voiceSamples: voice, padSamples: pad });
-    at += voice + pad;
+    const pad = s.pad_sec ? secToSamples(s.pad_sec) : 0;
+    if (pad) list.push(await silence(pad));
+    out.push({ id: s.id, start: at / SAMPLE_RATE, end: (at + voice + gapSamples + pad) / SAMPLE_RATE, samples: voice + gapSamples + pad, voiceSamples: voice, gapSamples, padSamples: pad });
+    at += voice + gapSamples + pad;
   }
   const listFile = path.join(workDir, "concat.txt"), raw = path.join(workDir, "master-raw.wav");
   await writeFile(listFile, list.map((f) => `file ${q(path.resolve(f))}`).join("\n") + "\n");

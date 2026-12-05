@@ -159,7 +159,7 @@ async function stagePublic(plan, publicDir, warnings = []) {
  * @param {{ audio: string, outRoot: string, jobId: string, range?: [number, number], concurrency?: number, bitrate?: string, scale?: number }} o
  *   `range` = [từ, đến) theo chỉ số cảnh; `scale` (mặc định 1) chỉ để thử nhanh.
  */
-export async function renderScenesVideo(doc, ctx, { audio, outRoot, jobId, range, concurrency = DEFAULT_CONCURRENCY, bitrate = VIDEO_BITRATE, scale = 1, allowedDirs = [], keepWork = false, validateOpts = {}, planner = planOverlays, memSampler = null }) {
+export async function renderScenesVideo(doc, ctx, { audio, outRoot, jobId, range, concurrency = DEFAULT_CONCURRENCY, bitrate = VIDEO_BITRATE, scale = 1, allowedDirs = [], keepWork = false, validateOpts = {}, planner = planOverlays, memSampler = null, fade = null }) {
   if (typeof jobId !== "string" || !/^[A-Za-z0-9_-]+$/.test(jobId)) throw new RenderError("E_ARG", `jobId không hợp lệ "${jobId}" (chỉ A-Z a-z 0-9 _ -)`);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(doc?.date))) throw new RenderError("E_ARG", `date phải YYYY-MM-DD, nhận "${doc?.date}"`);
   if (!KINDS.includes(doc?.kind)) throw new RenderError("E_ARG", `kind phải thuộc ${KINDS.join("|")}, nhận "${doc?.kind}"`);
@@ -183,6 +183,10 @@ export async function renderScenesVideo(doc, ctx, { audio, outRoot, jobId, range
   const base = scenes[0].from;
   const plan = { fps: FPS, totalFrames: scenes.reduce((n, s) => n + s.frames, 0), scenes: scenes.map((s) => ({ ...s, from: s.from - base, layers: s.layers.map((l) => ({ ...l })) })) };
   const startSec = (doc.scenes[a].meta?.audio_start ?? 0), durSec = plan.totalFrames / FPS;
+  // Mờ đầu/cuối (tuỳ chọn): hình mờ từ/về đen trong Remotion, tiếng afade ở bước ghép. Không đặt → đường cũ, không đổi lệnh.
+  const fin = Math.min(Math.round((fade?.inSec ?? 0) * FPS), plan.totalFrames), fout = Math.min(Math.round((fade?.outSec ?? 0) * FPS), plan.totalFrames);
+  if (fin || fout) plan.fade = { in: fin, out: fout };
+  const afade = [fin ? `afade=t=in:st=0:d=${(fin / FPS).toFixed(3)}` : null, fout ? `afade=t=out:st=${(durSec - fout / FPS).toFixed(3)}:d=${(fout / FPS).toFixed(3)}` : null].filter(Boolean).join(",");
 
   const browserInfo = await resolveBrowser(); // trước mọi ghi đĩa: biến sai thì không để lại thư mục rỗng
   await mkdir(path.dirname(outDir), { recursive: true });
@@ -212,7 +216,7 @@ export async function renderScenesVideo(doc, ctx, { audio, outRoot, jobId, range
     } finally { await browser.close({ silent: true }); }
     mark("render", t);
     t = performance.now();
-    await run("ffmpeg", ["-y", "-v", "error", "-i", silent, "-ss", startSec.toFixed(6), "-t", durSec.toFixed(6), "-i", audio, "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-shortest", finalMp4], { maxBuffer: 1 << 26 });
+    await run("ffmpeg", ["-y", "-v", "error", "-i", silent, "-ss", startSec.toFixed(6), "-t", durSec.toFixed(6), "-i", audio, "-map", "0:v", "-map", "1:a", ...(afade ? ["-af", afade] : []), "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-shortest", finalMp4], { maxBuffer: 1 << 26 });
     mark("mux", t);
   } finally {
     var peakMem = memSampler ? null : await rss.stop();

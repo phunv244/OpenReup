@@ -5,6 +5,7 @@
 import { readFile, realpath } from "node:fs/promises";
 import path from "node:path";
 import { SCENES_SCHEMA } from "../video/scene-schema.mjs";
+import { applyPronunciations, resolveTiming } from "./timing.mjs";
 
 export class ScriptVideoError extends Error {
   constructor(code, message, details = []) { super(message); this.name = "ScriptVideoError"; this.code = code; this.details = details; }
@@ -38,6 +39,23 @@ const nfc = (v) => (typeof v === "string" ? v.normalize("NFC") : v);
 /** Ngày hôm nay theo giờ Việt Nam, YYYY-MM-DD. */
 export const todayVN = (now = new Date()) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Ho_Chi_Minh" }).format(now);
 
+/** Số câu như narrate.mjs (tách theo . ! ? …); khai báo lại để input.mjs không kéo theo TTS. */
+const sentenceCount = (t) => String(t).replace(/\s+/g, " ").trim().split(/(?<=[.!?…])\s+/u).filter(Boolean).length;
+
+/** Kiểm trường lời đọc riêng + nhịp: scenes[i].tts_text (chuỗi, cùng số câu với narration), doc.pronunciations ({từ: cách đọc}), doc.timing. Trả danh sách lỗi có vị trí. */
+export function checkSpeechFields(doc) {
+  const errs = [];
+  doc.scenes.forEach((s, i) => {
+    if (!isObj(s) || s.tts_text == null) return;
+    if (typeof s.tts_text !== "string" || !s.tts_text.trim()) return errs.push(`scenes[${i}].tts_text: phải là chuỗi không rỗng`);
+    if (sentenceCount(s.tts_text) !== sentenceCount(s.narration ?? "")) errs.push(`scenes[${i}].tts_text: ${sentenceCount(s.tts_text)} câu ≠ ${sentenceCount(s.narration ?? "")} câu của narration (mỗi câu đọc phải ứng với một câu phụ đề)`);
+  });
+  if (doc.pronunciations != null && (!isObj(doc.pronunciations) || !Object.values(doc.pronunciations).every((v) => typeof v === "string" && v.trim()))) errs.push("pronunciations: phải là đối tượng { từ: cách đọc } với cách đọc là chuỗi không rỗng");
+  if (doc.timing != null) errs.push(...resolveTiming(doc.timing).errors);
+  if (!errs.length && isObj(doc.pronunciations)) doc.scenes.forEach((s, i) => { if (isObj(s) && s.tts_text == null && typeof s.narration === "string" && sentenceCount(applyPronunciations(s.narration, doc.pronunciations)) !== sentenceCount(s.narration)) errs.push(`pronunciations: cách đọc làm đổi số câu ở scenes[${i}].narration (không dùng dấu . ! ? … trong cách đọc)`); });
+  return errs;
+}
+
 /** @param {object} raw  { doc | doc_path, aspect?, voice?, rate?, pacing?: {min_sec,max_sec}, concurrency?, job_id? } */
 export async function normalizeInput(raw, { allowedDirs = [], now = new Date() } = {}) {
   const bad = (code, msg, details) => { throw new ScriptVideoError(code, msg, details); };
@@ -69,9 +87,12 @@ export async function normalizeInput(raw, { allowedDirs = [], now = new Date() }
   const jobId = raw.job_id ?? `s2v-${now.toISOString().replace(/\D/g, "").slice(0, 14)}`;
   if (typeof jobId !== "string" || !/^[A-Za-z0-9_-]{1,64}$/.test(jobId)) bad("E_ARG", `job_id không hợp lệ "${jobId}" (A-Z a-z 0-9 _ -, ≤ 64)`);
 
-  const scenes = doc.scenes.map((s) => (isObj(s) ? { ...s, narration: nfc(s.narration), caption: nfc(s.caption) ?? s.caption } : s));
+  const scenes = doc.scenes.map((s) => (isObj(s) ? { ...s, narration: nfc(s.narration), caption: nfc(s.caption) ?? s.caption, ...(typeof s.tts_text === "string" ? { tts_text: nfc(s.tts_text) } : {}) } : s));
+  const extra = checkSpeechFields({ ...doc, scenes });
+  if (extra.length) bad("E_DOC", `tài liệu cảnh lỗi: ${extra.slice(0, 5).join("; ")}`, extra.map((message) => ({ code: "E_FIELD", message })));
+  const timing = doc.timing != null ? resolveTiming(doc.timing).timing : undefined;
   return {
-    doc: { ...doc, schema: doc.schema ?? SCENES_SCHEMA, aspect, kind, voice, date: doc.date ?? todayVN(now), scenes },
+    doc: { ...doc, ...(timing ? { timing } : {}), schema: doc.schema ?? SCENES_SCHEMA, aspect, kind, voice, date: doc.date ?? todayVN(now), scenes },
     opts: { voice, rate, pacing: { minSec, maxSec }, concurrency, jobId },
   };
 }

@@ -41,7 +41,15 @@ const Scene = ({ scene }) => {
 export const NewsLong = ({ plan }) => (
   <AbsoluteFill>
     {plan.scenes.map((s) => <Sequence key={s.id} from={s.from} durationInFrames={s.frames} name={s.id}><Scene scene={s} /></Sequence>)}
+    {plan.fade ? <FadeToBlack fade={plan.fade} total={plan.totalFrames} /> : null}
   </AbsoluteFill>
 );
+
+/** Mờ từ đen ở đầu và về đen ở cuối video (plan.fade = số khung); chỉ có khi kế hoạch đặt fade. */
+const FadeToBlack = ({ fade, total }) => {
+  const f = useCurrentFrame();
+  const a = Math.max(fade.in ? 1 - Math.min(1, f / fade.in) : 0, fade.out ? Math.min(1, Math.max(0, (f - (total - fade.out)) / fade.out)) : 0);
+  return a > 0 ? <AbsoluteFill style={{ background: "#000", opacity: a }} /> : null;
+};
 
 export const newsLongMeta = ({ props }) => ({ durationInFrames: Math.max(1, props.plan.totalFrames), fps: props.plan.fps, width: 1920, height: 1080 });

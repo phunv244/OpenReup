@@ -196,7 +196,30 @@ test("tempoClip: ghi nguyên tử (không để tệp tạm), dựng lại dùng
 });
 
 // ───── PR follow-up: duration_over, subtitle_short nhất quán, build-report ─────
+import { durationOver } from "../src/script-video/timing.mjs";
+import { speechFitOf } from "../src/script-video/run.mjs";
 import { subtitleShortMessage } from "../src/video/overlay-plan.mjs";
+
+test("durationOver: chỉ báo khi vượt đích > 5 %; không có đích / bằng ngưỡng → null", () => {
+  assert.equal(durationOver({ totalSec: 20, targetSec: 20 }), null);
+  assert.equal(durationOver({ totalSec: 21, targetSec: 20 }), null); // đúng +5 %
+  assert.equal(durationOver({ totalSec: 21.5, targetSec: 20 }), 1.5);
+  assert.equal(durationOver({ totalSec: 30, targetSec: null }), null);
+  assert.equal(durationOver({ totalSec: 30, targetSec: 20, tolerance: 0.6 }), null);
+});
+
+test("narrateScenes: cảnh dài hơn duration_sec > 5 % sau khi khớp → cảnh báo duration_over (không chặn); cảnh vừa thì không", { skip: !hasFfmpeg && "thiếu ffmpeg" }, async () => {
+  const out = await mkdtemp(path.join(os.tmpdir(), "fit-")), secs = { "s1#0": 8, "s1#1": 8, "s2#0": 3 };
+  const files = await wavs(path.join(out, "src"), Object.values(secs)), byId = new Map(Object.keys(secs).map((k, i) => [k, files[i]]));
+  const synth = async (list) => list.map((s) => ({ id: s.id, file: byId.get(s.id), dur: secs[s.id] }));
+  const mk = (id, narration, target) => ({ id, type: "card", narration, card: { kind: "title" }, meta: { target_sec: target } });
+  const doc = { schema: "openreup.scenes/1", aspect: "16:9", kind: "video", voice: "v", date: "2026-12-04", timing: { ...J, fade_in_sec: 0, fade_out_sec: 0 },
+    scenes: [mk("s1", "Câu một. Câu hai.", 10), mk("s2", "Câu ba.", 4)] }; // s1: 16 s lời vào 10 s, tăng tốc tối đa 1,15 → vẫn dài
+  const r = await narrateScenes(doc, { voice: "v", rate: "+0%", outDir: out, minSec: 0, synth });
+  const w = r.warnings.filter((x) => x.code === "duration_over");
+  assert.deepEqual(w.map((x) => x.scene_id), ["s1"]); assert.match(w[0].message, /vượt/); assert.match(w[0].message, /chạm giới hạn/);
+  assert.ok(r.doc.scenes[0].tts_sec > 10 * 1.05);
+});
 
 test("subtitleShortMessage: khối 1,026 s (31 khung) với ngưỡng 1 s không bị báo; khối thật sự dưới ngưỡng báo câu chữ nhất quán", () => {
   assert.equal(subtitleShortMessage({ text: "Tin thứ tư.", sec: 1.026 }, 1), null);
@@ -205,4 +228,10 @@ test("subtitleShortMessage: khối 1,026 s (31 khung) với ngưỡng 1 s không
   const m = subtitleShortMessage({ text: "Tin thứ tư.", sec: 0.97 }, 1);
   assert.match(m, /29 khung \(0\.97 s\) < 1 s/); // số báo ≤ ngưỡng ghi trong câu: không tự mâu thuẫn
   const sec = Number(/\(([\d.]+) s\)/.exec(m)[1]); assert.ok(sec < 1);
+});
+
+test("speechFitOf: build-report liệt kê meta.speech_fit từng cảnh có khớp tốc độ", () => {
+  const doc = { scenes: [{ id: "s1", meta: { pad_sec: 0.9, speech_fit: { factor: 0.92, tempo: 0.83, reason: "slow", clamped: false } } }, { id: "s2", meta: {} }] };
+  assert.deepEqual(speechFitOf(doc), [{ scene_id: "s1", factor: 0.92, tempo: 0.83, reason: "slow", clamped: false, pad_sec: 0.9 }]);
+  assert.deepEqual(speechFitOf({ scenes: [{ id: "s1" }] }), []);
 });

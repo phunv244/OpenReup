@@ -91,7 +91,7 @@ const absorbOf = (t, n, endGap, isLast) => (isLast ? Infinity : (n - 1) * Math.m
  * Hệ số tốc độ đọc thêm cho một cảnh (hàm thuần): khớp lời đọc với độ dài đích để im lặng cuối cảnh ≤ max_tail_sec.
  * Ưu tiên giữ nhịp tự nhiên: dư ≤ sức chứa của nghỉ câu + đuôi (planSceneTiming) thì giữ nguyên (factor 1). Dư hơn → làm chậm giọng sao cho
  * phần dư chỉ còn 25 % sức chứa nghỉ; thiếu chỗ (lời dài hơn đích) → tăng tốc vừa đủ. Kết quả bị kẹp để tốc độ cuối (baseTempo × factor)
- * nằm trong [fit_min_tempo, fit_max_tempo] (mặc định 0,75–1,15, trong ±50 % và atempo 0,5–2); chênh nhỏ hơn 2 % bỏ qua (trừ khi bị kẹp: giữ clamped). Không bao giờ đảo chiều `rate` của người dùng: factor chỉ ≤ 1 khi cần làm chậm, ≥ 1 khi cần tăng tốc, và phía rate đã ngoài giới hạn thì giữ factor 1. Factor lượng tử hoá 0,01. Rate chậm (< 1) không bị tăng tốc quá giọng gốc (tốc độ cuối ≤ 1,0).
+ * nằm trong [fit_min_tempo, fit_max_tempo] (mặc định 0,75–1,15, so với giọng gốc); chênh nhỏ hơn 2 % bỏ qua (trừ khi bị kẹp: giữ clamped). Không bao giờ đảo chiều `rate` của người dùng: factor chỉ ≤ 1 khi cần làm chậm, ≥ 1 khi cần tăng tốc, và phía rate đã ngoài giới hạn thì giữ factor 1. Factor lượng tử hoá 0,01. Rate chậm (< 1) không bị tăng tốc quá giọng gốc (tốc độ cuối ≤ 1,0).
  * @param {{ sentenceSecs: number[], targetSec?: number|null, timing?: object, baseTempo?: number, isLast?: boolean }} o  baseTempo = rateFactor(rate): sentenceSecs đo ở tốc độ này
  * @returns {{ factor: number, tempo: number, clamped: boolean, tailSec: number, reason: "off"|"fits"|"slow"|"fast" }}  tailSec = im lặng sau tiếng cuối dự kiến sau khi áp factor
  */
@@ -118,6 +118,19 @@ export function fitSceneSpeech({ sentenceSecs, targetSec = null, timing = TIMING
   const clamped = clampedF !== want;
   if (!clamped && Math.abs(factor - 1) < 0.02) return out(1, "fits");
   return out(Math.abs(factor - 1) < 0.02 ? 1 : factor, reason, clamped);
+}
+
+/** Ngưỡng vượt độ dài đích (tỉ lệ) mà cảnh báo `duration_over` được phát. */
+export const DURATION_OVER_TOLERANCE = 0.05;
+
+/**
+ * Cảnh dài hơn `targetSec` quá `tolerance` (mặc định 5 %) sau khi đã khớp tốc độ → số giây vượt; không thì null (hàm thuần).
+ * @param {{ totalSec: number, targetSec?: number|null, tolerance?: number }} o
+ * @returns {number|null}
+ */
+export function durationOver({ totalSec, targetSec = null, tolerance = DURATION_OVER_TOLERANCE }) {
+  if (!Number.isFinite(targetSec) || !(targetSec > 0) || !Number.isFinite(totalSec)) return null;
+  return totalSec > targetSec * (1 + tolerance) + 1e-9 ? ms(totalSec - targetSec) : null;
 }
 
 /** Thay cách đọc theo bảng `pronunciations` { "Ukrenergo": "U-cren-ner-gô" }: khớp nguyên từ (không phân biệt hoa/thường), dài trước; không đổi chữ phụ đề. */

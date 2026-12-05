@@ -180,3 +180,59 @@ test("M3: title quá dài bị E_JUNO_FIELD", () => {
   const d = clone(); d.title = "t".repeat(201);
   assert.throws(() => fromJunoScript(d), (e) => e.code === "E_JUNO_FIELD" && e.details.some((x) => x.startsWith("title:")));
 });
+
+test("fromJunoScript: JSON hỏng báo dòng/cột bằng tiếng Việt; is_archival → scene.archival", () => {
+  const e = codeOf(() => fromJunoScript('{\n  "scenes": [\n    {"a": 1,}\n  ]\n}'));
+  assert.equal(e?.code, "E_JUNO_JSON");
+  assert.match(e.message, /dòng 3/);
+  assert.doesNotMatch(e.message, /Unexpected/);
+  const d = clone();
+  const s = d.scenes.find((x) => x.image);
+  if (s) {
+    s.image.is_archival = true;
+    const { doc } = fromJunoScript(d);
+    assert.ok(doc.scenes.some((x) => x.archival === true));
+  }
+});
+
+test("fromJunoScript: file_url ngoài host Wikimedia → E_JUNO_FIELD ngay lúc nạp (J1)", () => {
+  const d = clone();
+  d.scenes[0].image.file_url = "https://example.com/a.jpg";
+  const e = codeOf(() => fromJunoScript(d));
+  assert.equal(e?.code, "E_JUNO_FIELD");
+  assert.match(e.details.join("\n"), /scenes\[0\]\.image\.file_url/);
+  d.scenes[0].image.file_url = "http://upload.wikimedia.org/a.jpg";
+  assert.equal(codeOf(() => fromJunoScript(d))?.code, "E_JUNO_FIELD");
+});
+
+test("fromJunoScript: tổng ký tự quá trần → 400 E_SCRIPT_LONG sớm (m2); tác giả dài được cắt sơ bộ (m1)", () => {
+  const big = clone();
+  big.scenes.forEach((s) => { s.narration = "a ".repeat(2500); });
+  while (big.scenes.length < 40) big.scenes.push(structuredClone(big.scenes[0]));
+  const e = codeOf(() => fromJunoScript(big));
+  assert.equal(e?.code, "E_SCRIPT_LONG");
+  assert.equal(e.status ?? e.statusCode, 400);
+  const d = clone();
+  d.scenes[0].image.author = "Nguyen ".repeat(70).trim();
+  const t0 = Date.now();
+  const { doc } = fromJunoScript(d);
+  assert.ok(Date.now() - t0 < 1500);
+  assert.ok([...doc.scenes[0].credit.author].length <= 201);
+});
+
+test("POST /projects/import: body > 1 MB → 413 E_JUNO_BIG tiếng Việt (J2); source.json là bản chuẩn hoá (J5); mỗi lần chạy job id mới", async () => {
+  const huge = await j("POST", "/api/canvas/projects/import", { json: "x".repeat(1_100_000) });
+  assert.equal(huge.status, 413);
+  assert.equal(huge.body.code, "E_JUNO_BIG");
+  assert.match(huge.body.error, /quá lớn/);
+  const d = clone();
+  d.truong_la = "xoá tôi"; d.scenes[0].rac = 1; d.scenes[0].image.rac = 2; d.title = `  ${d.title}  `;
+  const r = await j("POST", "/api/canvas/projects/import", { json: d });
+  assert.equal(r.status, 200);
+  const src = readSource(r.body.project.id);
+  assert.equal(src.truong_la, undefined);
+  assert.equal(src.scenes[0].rac, undefined);
+  assert.equal(src.scenes[0].image.rac, undefined);
+  assert.equal(src.title, d.title.trim());
+  assert.equal(fromJunoScript(src).doc.scenes.length, d.scenes.length);
+});

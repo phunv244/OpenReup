@@ -27,7 +27,14 @@ export default async function canvasRoutes(app, _ctx, svc) {
   app.post("/api/canvas/projects", wrap(async (req) => svc.create({ name: req.body?.name, sample: Boolean(req.body?.sample) })));
   app.get("/api/canvas/projects/:id", wrap(async (req) => svc.view(req.params.id)));
   app.put("/api/canvas/projects/:id/script", wrap(async (req) => svc.saveScript(req.params.id, req.body?.text)));
-  app.post("/api/canvas/projects/import", { bodyLimit: 1_000_000 }, wrap(async (req) => svc.importJuno(req.body ?? {})));
+  app.post("/api/canvas/projects/import", {
+    bodyLimit: 1_000_000,
+    errorHandler: (err, _req, reply) => err.code === "FST_ERR_CTP_BODY_TOO_LARGE"
+      ? reply.code(413).send({ ok: false, error: "Tệp JSON quá lớn (tối đa 1 MB).", code: "E_JUNO_BIG" })
+      : err.code === "FST_ERR_CTP_INVALID_JSON_BODY" || err.statusCode === 400
+        ? reply.code(400).send({ ok: false, error: "Nội dung gửi lên không phải JSON hợp lệ.", code: "E_JUNO_JSON" })
+        : reply.code(err.statusCode >= 400 ? err.statusCode : 500).send({ ok: false, error: err.statusCode >= 400 ? err.message : "Lỗi nội bộ.", code: "E_REQUEST" }),
+  }, wrap(async (req) => svc.importJuno(req.body ?? {})));
   app.put("/api/canvas/projects/:id/settings", wrap(async (req) => svc.saveSettings(req.params.id, req.body ?? {})));
   app.post("/api/canvas/projects/:id/assets", {
     bodyLimit: IMAGE_ROUTE_LIMIT,

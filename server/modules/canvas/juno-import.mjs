@@ -1,5 +1,6 @@
 /**
  * Kịch bản JSON của Juno → tài liệu cảnh openreup.scenes/1 cho script_to_video (M1) + danh sách câu cho node Đọc lời.
+ * Trường `image.is_archival: true` đánh dấu ảnh tư liệu → nhãn "ẢNH TƯ LIỆU" trên hình; không có thì không gắn nhãn.
  * Hàm thuần: không đọc/ghi đĩa, không gọi mạng. Bảng chuyển đổi: doi-chieu-json-juno-m1-canvas.md.
  */
 import { CanvasError, MAX_SCENES, sentencesOf } from "./doc-builder.mjs";
@@ -16,7 +17,28 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const isText = (v) => typeof v === "string" && v.trim() !== "";
 
 /** Giới hạn rẻ, kiểm TRƯỚC mọi bước tốn thời gian (đo độ rộng chữ, regex): chặn đầu vào phình to trong tệp < 1 MB. */
-export const JUNO_LIMITS = Object.freeze({ title: 200, field: 500, text: 5000 });
+export const JUNO_LIMITS = Object.freeze({ title: 200, field: 500, text: 5000, author: 200 });
+/** Trần tổng ký tự kịch bản (khớp writeScript ở repo.mjs): kiểm sớm để không tốn ~3 s đo chữ rồi mới bị 413. */
+export const SCRIPT_TOTAL_MAX = 200_000;
+/** Host ảnh được M1 cho phép (khớp packages/politics-daily/config/media.json allowedHosts): kiểm lúc nạp để khỏi chờ TTS rồi mới E_SOURCE_BLOCKED. */
+const IMAGE_HOSTS = Object.freeze(["commons.wikimedia.org", "upload.wikimedia.org", "thumb.wikimedia.org"]);
+function imageUrlProblem(u) {
+  let url;
+  try { url = new URL(u.trim()); } catch { return "không phải URL hợp lệ"; }
+  if (url.protocol !== "https:") return "phải là URL https";
+  if (!IMAGE_HOSTS.includes(url.hostname.toLowerCase())) return `host "${url.hostname}" không được phép (chỉ ${IMAGE_HOSTS.join(", ")})`;
+  return null;
+}
+
+/** Bản đã chuẩn hoá để lưu input/source.json: chỉ các trường adapter dùng, chuỗi đã trim (bỏ trường lạ). */
+export function normalizeJuno(json) {
+  const t = (v) => (typeof v === "string" ? v.trim() : v);
+  const pick = (o, ks) => Object.fromEntries(ks.filter((k) => o[k] !== undefined).map((k) => [k, t(o[k])]));
+  return {
+    ...pick(json, ["title", "date"]),
+    scenes: json.scenes.map((s) => ({ ...pick(s, ["narration", "on_screen_text", "topic", "visual_note", "duration_sec"]), image: pick(s.image, ["file_url", "page_url", "license", "license_url", "author", "is_archival"]) })),
+  };
+}
 
 /** Bỏ phần trong ngoặc đơn của tên tác giả để dòng ghi công trên hình không vượt bề rộng; tên đầy đủ giữ ở meta.author_full.
  *  Duyệt tuyến tính (không regex lùi): "(" không có ")" sau nó thì giữ nguyên; khoảng trắng đứng trước ngoặc bị bỏ cùng. */
@@ -54,21 +76,25 @@ function collectProblems(json) {
     if (im === null || typeof im !== "object") return bad.push(`${at}.image: thiếu`);
     for (const k of ["file_url", "page_url", "license", "author", "license_url"]) need(!isText(im[k]) || im[k].length <= JUNO_LIMITS.field, `${at}.image.${k}`, `dài ${String(im[k]).length} ký tự, tối đa ${JUNO_LIMITS.field}`);
     for (const k of ["file_url", "page_url", "license", "author"]) need(isText(im[k]), `${at}.image.${k}`, "thiếu hoặc rỗng");
+    if (isText(im.file_url)) { const why = imageUrlProblem(im.file_url); need(!why, `${at}.image.file_url`, why); }
     need(im.license_url == null || isText(im.license_url), `${at}.image.license_url`, "phải là chuỗi hoặc null");
+    need(im.is_archival == null || typeof im.is_archival === "boolean", `${at}.image.is_archival`, "phải là true/false");
   });
   return bad;
 }
 
 const MAX_DETAILS = 200;
 const nfcLen = (t) => t.normalize("NFC").length;
+/** Cắt sơ bộ theo số ký tự trước khi đo chữ (fitAuthor + wrapLines tốn CPU với tác giả rất dài). */
+const capAuthor = (a) => ([...a].length > JUNO_LIMITS.author ? `${[...a].slice(0, JUNO_LIMITS.author).join("").trimEnd()}…` : a);
 /** Lỗi lớp phủ của bước dựng cho một cảnh ảnh (dòng ghi công + tiêu đề cảnh) — chính hàm genericLayer sẽ chạy lúc render. */
-const layerErrors = (credit, caption) => genericLayer({ creditText: creditTextOf({ type: "image", credit }), label: MEDIA_LABEL.image, caption }).errors;
+const layerErrors = (credit, caption, archival) => genericLayer({ creditText: creditTextOf({ type: "image", credit }), label: archival ? MEDIA_LABEL.image : null, caption }).errors;
 const creditPx = (credit) => Math.round(18 + textWidth(creditTextOf({ type: "image", credit }) ?? "", 48, 400) + 18);
 const CREDIT_MAX_PX = W - 2 * MARGIN_X; // 1728: đúng maxW của creditLine
 
 /** Rút gọn tên tác giả (cắt + "…") đến khi dòng ghi công vừa; null nếu cắt hết vẫn không vừa (giấy phép quá dài). */
-function fitAuthor(credit) {
-  const tooLong = (a) => layerErrors({ ...credit, author: a }, null).some((e) => e.code === "E_CREDIT_LONG");
+function fitAuthor(credit, archival) {
+  const tooLong = (a) => layerErrors({ ...credit, author: a }, null, archival).some((e) => e.code === "E_CREDIT_LONG");
   const full = credit.author;
   let lo = 0, hi = [...full].length - 1, best = null;
   while (lo <= hi) {
@@ -93,10 +119,10 @@ function checkBuildRules(json) {
     const capLong = Boolean(caption) && nfcLen(caption) > CAPTION_MAX;
     if (capLong) problems.push(`${at}.on_screen_text: tiêu đề cảnh ${nfcLen(caption)} ký tự, tối đa ${CAPTION_MAX}`);
     if (!im || ![im.license, im.author, im.page_url].every(isText)) return credits.push(null);
-    const credit = { license: im.license.trim(), ...(isText(im.license_url) ? { license_url: im.license_url.trim() } : {}), author: shortAuthor(im.author), source_page: im.page_url.trim() };
-    const errs = layerErrors(credit, caption);
+    const credit = { license: im.license.trim(), ...(isText(im.license_url) ? { license_url: im.license_url.trim() } : {}), author: capAuthor(shortAuthor(im.author)), source_page: im.page_url.trim() };
+    const archival = im.is_archival === true, errs = layerErrors(credit, caption, archival);
     if (errs.some((e) => e.code === "E_CREDIT_LONG")) {
-      const before = creditPx(credit), fitted = fitAuthor(credit);
+      const before = creditPx(credit), fitted = fitAuthor(credit, archival);
       if (fitted) { credit.author = fitted; warnings.push(`${at}.image.author: ghi công rộng ${before} px > ${CREDIT_MAX_PX} px, đã rút gọn thành "${fitted}"`); }
       else problems.push(`${at}.image.license: ghi công rộng ${before} px > ${CREDIT_MAX_PX} px dù đã bỏ tên tác giả`);
     }
@@ -114,10 +140,22 @@ function checkBuildRules(json) {
 export function fromJunoScript(input) {
   let json = input;
   if (typeof input === "string") {
-    try { json = JSON.parse(input); } catch { throw new CanvasError("E_JUNO_JSON", "Tệp không phải JSON hợp lệ.", 400); }
+    try { json = JSON.parse(input); } catch (ex) {
+      const m = /position (\d+)/.exec(ex?.message ?? "");
+      let where = "";
+      if (m) {
+        const pre = String(input).slice(0, Number(m[1]));
+        where = ` Lỗi ở dòng ${pre.split("\n").length}, cột ${Number(m[1]) - pre.lastIndexOf("\n")}.`;
+      }
+      throw new CanvasError("E_JUNO_JSON", `Tệp không phải JSON hợp lệ.${where}`, 400);
+    }
   }
   // Giới hạn rẻ trước mọi kiểm tốn thời gian.
   if (Array.isArray(json?.scenes) && json.scenes.length > MAX_SCENES) throw new CanvasError("E_SCRIPT_LONG", `Kịch bản quá dài cho bản chạy thử (${json.scenes.length} cảnh, tối đa ${MAX_SCENES}).`, 400);
+  if (Array.isArray(json?.scenes)) {
+    const total = (typeof json.title === "string" ? json.title.length : 0) + json.scenes.reduce((n, s) => n + (typeof s?.narration === "string" ? s.narration.length + 2 : 0), 0);
+    if (total > SCRIPT_TOTAL_MAX) throw new CanvasError("E_SCRIPT_LONG", `Kịch bản quá dài (${total} ký tự, tối đa ${SCRIPT_TOTAL_MAX}).`, 400);
+  }
   const problems = collectProblems(json);
   const rules = Array.isArray(json?.scenes) && json.scenes.length ? checkBuildRules(json) : { problems: [], warnings: [], credits: [] };
   const all = [...problems, ...rules.problems];
@@ -129,7 +167,7 @@ export function fromJunoScript(input) {
     return {
       id: `s${String(i + 1).padStart(2, "0")}`, type: "image",
       narration: s.narration.trim(), caption: s.on_screen_text.trim(),
-      image: im.file_url.trim(), duration_sec: null, credit,
+      image: im.file_url.trim(), duration_sec: null, credit, ...(im.is_archival === true ? { archival: true } : {}),
       meta: { ...(s.topic != null ? { topic: s.topic } : {}), ...(s.visual_note != null ? { visual_note: s.visual_note } : {}), juno_duration_sec: s.duration_sec ?? null, author_full: im.author.trim() },
     };
   });

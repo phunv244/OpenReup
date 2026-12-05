@@ -19,6 +19,10 @@ const sec = (t) => +((performance.now() - t) / 1000).toFixed(1);
 
 const WIDTH_CODES = new Set(["E_CAPTION_LONG", "E_CREDIT_LONG", "E_SUBTITLE_LONG", "E_TITLE_LONG", "E_MAP_COVER"]);
 
+/** meta.speech_fit từng cảnh → [{ scene_id, factor, tempo, reason, clamped, pad_sec }] cho build-report.json (cảnh không khớp tốc độ thì bỏ). */
+export const speechFitOf = (doc) => doc.scenes.filter((s) => s.meta?.speech_fit).map((s) => ({ scene_id: s.id, ...s.meta.speech_fit, pad_sec: s.meta.pad_sec ?? null }));
+
+
 /**
  * Bản probe: meta.segments giả (tách câu như narrate.mjs, thời lượng chia đều theo nhịp tối thiểu) để planSceneOverlays bắt lỗi chiều rộng
  * trước khi tải media/TTS. Chiều rộng chữ không phụ thuộc thời lượng nên số giây giả không làm lệch kết quả.
@@ -80,7 +84,7 @@ export async function scriptToVideo(raw, { outRoot, allowedDirs = [], edgeBin, g
       const video = report.probe.streams.find((s) => s.codec_name === "h264") ?? report.probe.streams[0];
       const timings = { tts, media: media.timings.media, map: media.timings.map, ...report.timings, total: sec(t0) };
       const result = {
-        mp4: report.mp4, out_dir: report.outDir, duration_sec: report.seconds, width: video.width, height: video.height, credits: media.credits, warnings: [...warnings, ...report.warnings],
+        mp4: report.mp4, out_dir: report.outDir, duration_sec: report.seconds, width: video.width, height: video.height, credits: media.credits, speech_fit: speechFitOf(nar.doc), warnings: [...warnings, ...report.warnings],
         timings, mem: { peak_tree_rss_mb: peak.rssMB, peak_tree_rss_swap_mb: peak.rssSwapMB, swap_used_delta_mb: peak.swapDeltaMB }, build_report: path.join(report.outDir, "build-report.json"),
       };
       await writeFile(path.join(report.outDir, "credits.json"), JSON.stringify(media.credits, null, 2));

@@ -426,3 +426,26 @@ test("tệp thật v2.2 nạp không lỗi", { skip: !existsSync(V22) }, () => {
   const { doc } = fromJunoScript(readFileSync(V22, "utf8"));
   assert.ok(doc.scenes.length > 0 && doc.scenes.every((s) => s.type === "image"));
 });
+
+// ── PR follow-up v2.2: tên trường trong lỗi ghi công quá dài, image.kind lạ ─────────────
+const LONG = "Nguồn rất dài ".repeat(30);
+const detailsOf = (raw) => codeOf(() => fromJunoScript(raw))?.details ?? [];
+
+test("ghi công quá dài: lỗi gọi đúng tên trường (credit_text / caption / visual_note / license)", () => {
+  const d1 = detailsOf(withImg({ credit_text: LONG }));
+  assert.ok(d1.some((x) => x.startsWith("scenes[0].image.credit_text:") && /px/.test(x)), d1.join("\n")); assert.ok(!d1.some((x) => x.includes("image.license")));
+  const d2 = detailsOf(withImg({ caption: LONG }));
+  assert.ok(d2.some((x) => x.startsWith("scenes[0].image.caption:")), d2.join("\n")); assert.ok(!d2.some((x) => x.includes("image.credit_text") || x.includes("image.license")));
+  const r = clone(); r.scenes[0].visual_note = `Ảnh sự kiện. Ghi trên màn hình: ${"Nguồn dài ".repeat(20)}.`; delete r.scenes[0].image.credit_text;
+  assert.ok(detailsOf(r).some((x) => x.startsWith("scenes[0].visual_note")));
+  const d4 = detailsOf(withImg({ license: "Giấy phép ".repeat(40) }));
+  assert.ok(d4.some((x) => x.startsWith("scenes[0].image.license:")), d4.join("\n")); // không có credit_text: vẫn là license
+});
+
+test("image.kind lạ → cảnh báo nêu vị trí và giá trị, không lỗi; kind hợp lệ hoặc vắng → không cảnh báo", () => {
+  const w = fromJunoScript(withImg({ kind: "other" })).warnings;
+  assert.ok(w.some((x) => x.startsWith("scenes[0].image.kind:") && x.includes('"other"')), w.join("\n"));
+  assert.ok(!fromJunoScript(withImg({ kind: "event" })).warnings.some((x) => x.includes("image.kind")));
+  assert.ok(!fromJunoScript(RAW).warnings.some((x) => x.includes("image.kind")));
+  assert.ok(fromJunoScript(withImg({ kind: 5 })).warnings.some((x) => x.includes("image.kind"))); // sai kiểu cũng chỉ cảnh báo
+});

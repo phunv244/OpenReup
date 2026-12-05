@@ -5,7 +5,7 @@
  * Hiện chỉ 1920×1080 (M1); khung dọc là M2.
  */
 import { MAP_INSET, MEDIA_LABEL, genericLayer, mapCovering, textCardLayer } from "../media/cards.mjs";
-import { FPS, sceneCues } from "./overlay-plan.mjs";
+import { FPS, sceneCues, subtitleShortMessage } from "./overlay-plan.mjs";
 import { chunkSubtitlePhrases } from "./subtitle-phrase.mjs";
 import { sceneSeconds } from "./scene-schema.mjs";
 
@@ -61,7 +61,7 @@ export function planSceneOverlays(doc, { width = 1920, height = 1080 } = {}) {
     let cursor = 0;
     const shortLog = [];
     const cues = sceneCues(s, chunkSubtitlePhrases, { minCueSec: doc.timing?.subtitle_min_sec, log: shortLog });
-    shortLog.forEach((l) => warnings.push({ code: "subtitle_short", scene_id: s.id, message: `khối phụ đề "${l.text}" chỉ ${l.sec} s (< ${doc.timing.subtitle_min_sec} s): cảnh không đủ chỗ để kéo dài` }));
+    shortLog.forEach((l) => { const message = subtitleShortMessage(l, doc.timing.subtitle_min_sec); if (message) warnings.push({ code: "subtitle_short", scene_id: s.id, message }); });
     for (const c of cues) {
       const a = Math.max(c.from, 0), b = Math.min(c.to, dur);
       if (b <= a) continue;

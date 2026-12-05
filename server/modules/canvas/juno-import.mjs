@@ -189,7 +189,7 @@ function fitAuthor(credit) {
  * Kiểm đầu vào theo quy tắc bước dựng, gom TẤT CẢ cảnh lỗi. Ghi công quá rộng thì tự rút gọn tác giả (kèm cảnh báo), không thì báo lỗi.
  * @returns {{ problems: string[], warnings: string[], credits: (object|null)[] }}
  */
-function checkBuildRules(json) {
+function checkBuildRules(json, viaCaption = []) {
   const problems = [], warnings = [], credits = [];
   json.scenes.forEach((s, i) => {
     const at = `scenes[${i}]`;
@@ -200,11 +200,16 @@ function checkBuildRules(json) {
     const capLong = Boolean(caption) && nfcLen(caption) > CAPTION_MAX;
     if (capLong) problems.push(`${at}.on_screen_text: tiêu đề cảnh ${nfcLen(caption)} ký tự, tối đa ${CAPTION_MAX}`);
     if (!im || ![im.license, im.author, im.page_url].every(isText)) return credits.push(null);
+    if (im.kind != null && !Object.hasOwn(KIND_LABEL, im.kind)) warnings.push(`${at}.image.kind: giá trị lạ ${JSON.stringify(String(im.kind).slice(0, 40))} (chỉ nhận ${Object.keys(KIND_LABEL).join("|")}): bỏ qua kind, nhãn lấy từ image.label hoặc visual_note, không có thì mặc định`);
     const label = labelOf(s);
     const creditText = isText(im.credit_text) ? im.credit_text.trim() : onScreenSourceOf(s);
     const credit = { ...(label ? { label } : {}), ...(creditText ? { credit_text: creditText } : {}), license: im.license.trim(), ...(isText(im.license_url) ? { license_url: im.license_url.trim() } : {}), author: capAuthor(shortAuthor(im.author)), source_page: im.page_url.trim() };
     const archival = im.is_archival === true, errs = layerErrors(credit, caption, archival);
-    if (errs.some((e) => e.code === "E_CREDIT_LONG")) {
+    if (errs.some((e) => e.code === "E_CREDIT_LONG") && creditText) {
+      // Dòng ghi công lấy nguyên văn từ credit_text/caption/visual_note: rút tên tác giả không giúp được, báo đúng trường phải sửa.
+      const field = isText(im.credit_text) ? (viaCaption[i] ? "image.caption" : "image.credit_text") : "visual_note (\"Ghi trên màn hình: …\")";
+      problems.push(`${at}.${field}: dòng ghi công rộng ${creditPx(credit)} px > ${CREDIT_MAX_PX} px: rút ngắn nội dung này`);
+    } else if (errs.some((e) => e.code === "E_CREDIT_LONG")) {
       const before = creditPx(credit), fitted = fitAuthor(credit);
       if (fitted) { credit.author = fitted; warnings.push(`${at}.image.author: ghi công rộng ${before} px > ${CREDIT_MAX_PX} px, đã rút gọn thành "${fitted}"`); }
       else problems.push(`${at}.image.license: ghi công rộng ${before} px > ${CREDIT_MAX_PX} px dù đã bỏ tên tác giả`);
@@ -252,6 +257,8 @@ export function fromJunoScript(input) {
   if (typeof input === "string") {
     try { json = JSON.parse(input); } catch (ex) { throw new CanvasError("E_JUNO_JSON", describeJsonError(input, ex), 400); }
   }
+  // Cảnh nào lấy credit_text từ `image.caption` (bí danh v2.2): để lỗi/cảnh báo gọi đúng tên trường người dùng đã viết.
+  const viaCaption = Array.isArray(json?.scenes) ? json.scenes.map((s) => isPlainObject(s?.image) && s.image.credit_text == null && s.image.caption != null) : [];
   json = canonicalJuno(json); // tên trường Juno v2.2 → tên PR #18
   // Giới hạn rẻ trước mọi kiểm tốn thời gian.
   if (Array.isArray(json?.scenes) && json.scenes.length > MAX_SCENES) throw new CanvasError("E_SCRIPT_LONG", `Kịch bản quá dài cho bản chạy thử (${json.scenes.length} cảnh, tối đa ${MAX_SCENES}).`, 400);
@@ -261,7 +268,7 @@ export function fromJunoScript(input) {
     if (total > SCRIPT_TOTAL_MAX) throw new CanvasError("E_SCRIPT_LONG", `Kịch bản quá dài (${total} ký tự, tối đa ${SCRIPT_TOTAL_MAX}).`, 400);
   }
   const problems = collectProblems(json);
-  const rules = Array.isArray(json?.scenes) && json.scenes.length ? checkBuildRules(json) : { problems: [], warnings: [], credits: [] };
+  const rules = Array.isArray(json?.scenes) && json.scenes.length ? checkBuildRules(json, viaCaption) : { problems: [], warnings: [], credits: [] };
   const speech = problems.length ? [] : checkSpeechFields({ pronunciations: json.pronunciations, timing: json.timing && (({ speech_rate, ...t }) => t)(json.timing), scenes: json.scenes });
   const all = [...problems, ...rules.problems, ...speech];
   if (all.length) throw new CanvasError("E_JUNO_FIELD", `Kịch bản Juno không qua kiểm đầu vào: ${all.length} lỗi (đầu tiên: ${all[0]}).`, 400, all.slice(0, MAX_DETAILS));

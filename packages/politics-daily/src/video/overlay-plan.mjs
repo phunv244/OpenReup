@@ -75,6 +75,17 @@ export function stretchShortCues(cues, minSec, end = Infinity, log = []) {
 }
 
 /**
+ * Cảnh báo `subtitle_short` cho một khối trong `log` của stretchShortCues, hoặc null nếu khối đạt `minSec` sau khi làm tròn khung hình.
+ * Ngưỡng kéo dài là minSec + 1/FPS (để làm tròn không đẩy khối xuống dưới minSec), nên khối 1,026 s (31 khung = 1,033 s) với minSec = 1 là ĐẠT:
+ * chỉ cảnh báo khi số khung thật < minSec, và câu chữ nêu đúng số khung đó.
+ * @param {{ text: string, sec: number }} l  @param {number} minSec  @returns {string|null}
+ */
+export function subtitleShortMessage(l, minSec) {
+  if (!(minSec > 0) || Math.round(l.sec * FPS) / FPS >= minSec - 1e-9) return null;
+  return `khối phụ đề "${l.text}" chỉ ${Math.round(l.sec * FPS)} khung (${(Math.round(l.sec * FPS) / FPS).toFixed(2)} s) < ${minSec} s: cảnh không đủ chỗ để kéo dài`;
+}
+
+/**
  * Cue phụ đề trong cảnh: [{from, to, text}] tính bằng giây từ đầu cảnh, thời gian chia theo số ký tự; bỏ đoạn im lặng pad cuối.
  * `seg.gap` (nghỉ sau câu, giây) được cộng vào mốc câu kế tiếp; cue của câu kéo dài đến hết lời đọc, không phủ khoảng nghỉ.
  * `opts.minCueSec` > 0: mọi khối phải dài ≥ minCueSec sau khi làm tròn khung hình (ngưỡng thật = minCueSec + 1/FPS): gộp khối ngắn vào khối kề cùng câu

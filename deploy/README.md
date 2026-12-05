@@ -14,6 +14,17 @@ deploy/install-user-service.sh --app-dir /var/www/html/myTool/OpenReup-main --dr
 
 Bản cài nằm ở `~/.config/systemd/user/openreup.service`. Biến riêng (nếu có) đặt ở `~/.config/openreup/openreup.env` (ngoài repo, `chmod 600`); app không dùng `.env`.
 
+Ví dụ chuyển dữ liệu và media ra ngoài repo (mỗi dòng `KEY=giá trị`, không dấu nháy), rồi `systemctl --user restart openreup.service`:
+
+```
+REUP_DATA_DIR=/đường/dẫn/openreup-data
+REUP_MEDIA_ROOT=/đường/dẫn/openreup-media
+```
+
+`REUP_DATA_DIR` chứa DB và JSON dự án; `REUP_MEDIA_ROOT` chứa thư mục `downloads/`. Không đặt thì dùng `data/` và thư mục repo.
+
+Unit ghi cố định đường dẫn `node` (nvm) lúc cài: gỡ hoặc nâng node nvm thì chạy lại `deploy/install-user-service.sh`.
+
 ## Chuyển server đang chạy sang unit (làm lúc restart lên commit mới)
 
 ```bash

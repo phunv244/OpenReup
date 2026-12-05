@@ -181,3 +181,9 @@ test("fitSceneSpeech: factor lượng tử hoá 0,01 và nằm trong biên", () 
     assert.ok(r.tempo >= Math.min(b, J.fit_min_tempo) - 0.006 && r.tempo <= Math.max(b, J.fit_max_tempo) + 0.006, `${pct}/${target}: ${r.tempo}`);
   }
 });
+
+test("fitSceneSpeech: rate chậm −40 % + lời dài hơn đích không đẩy tốc độ cuối vượt giọng gốc (≤ 1,0)", () => {
+  const r = fitAt(-40, [12, 12], 12); // trước sửa: factor 1.91, tempo 1.146
+  assert.equal(r.reason, "fast"); assert.ok(r.factor > 1); assert.ok(r.tempo <= 1.0 + 0.006, String(r.tempo)); assert.equal(r.clamped, true);
+  for (const pct of [-50, -40, -35, -20, -10]) for (const v of [[9, 9], [12, 12]]) assert.ok(fitAt(pct, v, 12).tempo <= 1.006, `${pct}`);
+});

@@ -91,7 +91,7 @@ const absorbOf = (t, n, endGap, isLast) => (isLast ? Infinity : (n - 1) * Math.m
  * Hệ số tốc độ đọc thêm cho một cảnh (hàm thuần): khớp lời đọc với độ dài đích để im lặng cuối cảnh ≤ max_tail_sec.
  * Ưu tiên giữ nhịp tự nhiên: dư ≤ sức chứa của nghỉ câu + đuôi (planSceneTiming) thì giữ nguyên (factor 1). Dư hơn → làm chậm giọng sao cho
  * phần dư chỉ còn 25 % sức chứa nghỉ; thiếu chỗ (lời dài hơn đích) → tăng tốc vừa đủ. Kết quả bị kẹp để tốc độ cuối (baseTempo × factor)
- * nằm trong [fit_min_tempo, fit_max_tempo] (mặc định 0,75–1,15, trong ±50 % và atempo 0,5–2); chênh nhỏ hơn 2 % bỏ qua (trừ khi bị kẹp: giữ clamped). Không bao giờ đảo chiều `rate` của người dùng: factor chỉ ≤ 1 khi cần làm chậm, ≥ 1 khi cần tăng tốc, và phía rate đã ngoài giới hạn thì giữ factor 1. Factor lượng tử hoá 0,01.
+ * nằm trong [fit_min_tempo, fit_max_tempo] (mặc định 0,75–1,15, trong ±50 % và atempo 0,5–2); chênh nhỏ hơn 2 % bỏ qua (trừ khi bị kẹp: giữ clamped). Không bao giờ đảo chiều `rate` của người dùng: factor chỉ ≤ 1 khi cần làm chậm, ≥ 1 khi cần tăng tốc, và phía rate đã ngoài giới hạn thì giữ factor 1. Factor lượng tử hoá 0,01. Rate chậm (< 1) không bị tăng tốc quá giọng gốc (tốc độ cuối ≤ 1,0).
  * @param {{ sentenceSecs: number[], targetSec?: number|null, timing?: object, baseTempo?: number, isLast?: boolean }} o  baseTempo = rateFactor(rate): sentenceSecs đo ở tốc độ này
  * @returns {{ factor: number, tempo: number, clamped: boolean, tailSec: number, reason: "off"|"fits"|"slow"|"fast" }}  tailSec = im lặng sau tiếng cuối dự kiến sau khi áp factor
  */
@@ -107,7 +107,9 @@ export function fitSceneSpeech({ sentenceSecs, targetSec = null, timing = TIMING
   else if (slack < 0 && targetSec - fixed > 0) { want = voice / (targetSec - fixed); reason = "fast"; }
   // Chỉ được lệch khỏi tốc độ nền theo hướng mà phần dư thời gian đòi, không bao giờ ép ngược `rate` hợp lệ của người dùng:
   // lo ≤ 1 ≤ hi. rate ngoài [fit_min, fit_max] (vd −50 %, +30 %) thì phía đó không được đổi (factor 1), kèm clamped.
-  const lo = Math.min(Math.max(t.fit_min_tempo / baseTempo, 0.5), 1), hi = Math.max(Math.min(t.fit_max_tempo / baseTempo, 2), 1);
+  // Người dùng chọn đọc chậm (baseTempo < 1) thì tốc độ cuối không vượt giọng gốc 1,0: hi ≤ 1/baseTempo.
+  const lo = Math.min(Math.max(t.fit_min_tempo / baseTempo, 0.5), 1);
+  const hi = Math.max(Math.min(t.fit_max_tempo / baseTempo, 2, baseTempo < 1 ? 1 / baseTempo : Infinity), 1);
   const clampedF = Math.min(hi, Math.max(lo, want));
   // Lượng tử hoá 0,01 (cache clips/fit không phình) nhưng không vượt biên: làm tròn vào trong.
   let factor = Math.round(clampedF * 100) / 100;

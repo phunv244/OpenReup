@@ -7,7 +7,7 @@ import { setupApp } from "./helpers.mjs";
 
 const { app, cleanup, dir: tmp } = await setupApp();
 after(cleanup);
-const { fromJunoScript, shortAuthor, JUNO_PACING, SCRIPT_TOTAL_MAX } = await import("../modules/canvas/juno-import.mjs");
+const { fromJunoScript, shortAuthor, JUNO_PACING, describeJsonError, SCRIPT_TOTAL_MAX } = await import("../modules/canvas/juno-import.mjs");
 const { CanvasError, scriptTextOf } = await import("../modules/canvas/doc-builder.mjs");
 const { projectDir, readSource } = await import("../modules/canvas/repo.mjs");
 const { validateScenes } = await import("../../packages/politics-daily/src/video/validate.mjs");
@@ -238,6 +238,24 @@ test("POST /projects/import: body > 1 MB → 413 E_JUNO_BIG tiếng Việt (J2);
 });
 
 // ───── Vòng 3 ─────
+
+test("N2: JSON bị cụt hoặc có ký tự lạ luôn báo dòng/cột, không lộ chữ tiếng Anh của V8", () => {
+  const cases = [
+    ['{\n  "title": "x",\n  "scenes": [\n    {"narration": "a"', /bị cụt.*dòng 4/],            // cụt giữa chừng: "Unexpected end of JSON input"
+    ['{\n  "title": "abc', /bị cụt.*dòng 2/],                                                    // chuỗi chưa đóng
+    ['{\n  "title": "x",\n  "scenes": tru\n}', /Lỗi ở dòng 3, cột \d+/],                       // token lạ: V8 không nêu vị trí
+    ['{\n  "a": 1\n}\n}', /Lỗi ở dòng 4, cột 1/],                                              // thừa ký tự sau JSON
+    ['{"a": 1,\n', /bị cụt.*dòng 2/],                                                           // dấu phẩy cuối rồi hết tệp
+  ];
+  for (const [src, re] of cases) {
+    const e = codeOf(() => fromJunoScript(src));
+    assert.equal(e?.code, "E_JUNO_JSON", src);
+    assert.match(e.message, re, src);
+    assert.match(e.message, /dòng \d+, cột \d+/, src);
+    assert.doesNotMatch(e.message, /Unexpected|Expected|JSON input|token/i, src);
+  }
+  assert.equal(describeJsonError("{", new SyntaxError("Unexpected end of JSON input")), "Tệp JSON bị cụt: hết tệp ở dòng 1, cột 2 mà còn thiếu dấu đóng ngoặc hoặc dấu nháy kép.");
+});
 
 test("N3: sát trần 200 000 ký tự — kiểm lúc nạp khớp độ dài script.txt thật; vượt 1 ký tự thì 400 ngay, không phải 413 ở bước ghi", async () => {
   const mk = (total) => {

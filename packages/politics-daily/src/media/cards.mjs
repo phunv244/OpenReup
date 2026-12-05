@@ -37,10 +37,17 @@ const wrap = (parts, bg = "none", extra = "") => `<svg xmlns="http://www.w3.org/
 
 /** Tỉ lệ pixel "ảnh rõ" (không bị thẻ có alpha ≥ 0,20 che) trên khung 1920×1080, lấy mẫu bước 4 px. */
 export function clearRatio(boxes) {
-  const solid = boxes.filter((b) => b.a >= 0.2);
-  let clear = 0, total = 0;
-  for (let y = 2; y < H; y += 4) for (let x = 2; x < W; x += 4) { total++; if (!solid.some((b) => x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h)) clear++; }
-  return clear / total;
+  const nx = Math.ceil((W - 2) / 4), ny = Math.ceil((H - 2) / 4); // số điểm mẫu theo x, y: 2, 6, 10, …
+  const hit = new Uint8Array(nx * ny);
+  const span = (from, size, n) => [Math.max(0, Math.ceil((from - 2) / 4)), Math.min(n, Math.ceil((from + size - 2) / 4))]; // [đầu, cuối) các chỉ số mẫu nằm trong [from, from+size)
+  for (const b of boxes) {
+    if (b.a < 0.2) continue;
+    const [x0, x1] = span(b.x, b.w, nx), [y0, y1] = span(b.y, b.h, ny);
+    for (let j = y0; j < y1; j++) hit.fill(1, j * nx + x0, j * nx + Math.max(x0, x1));
+  }
+  let covered = 0;
+  for (let i = 0; i < hit.length; i++) covered += hit[i];
+  return (hit.length - covered) / hit.length;
 }
 
 // ───────────────────────── thành phần ─────────────────────────

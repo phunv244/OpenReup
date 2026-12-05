@@ -304,3 +304,10 @@ test("N3: sát trần 200 000 ký tự — kiểm lúc nạp khớp độ dài s
   const pad = mk(SCRIPT_TOTAL_MAX); pad.scenes[39].narration = `   ${pad.scenes[39].narration}   `; pad.title = "  T  ";
   assert.equal((await j("POST", "/api/canvas/projects/import", { json: pad })).status, 200);
 });
+
+test("R4: JSON rỗng/chỉ khoảng trắng dùng cùng câu 'Tệp JSON trống' với giao diện, không báo 'bị cụt'", () => {
+  for (const raw of ["", "  \n\t "]) {
+    assert.equal(describeJsonError(raw, new SyntaxError("Unexpected end of JSON input")), "Tệp JSON trống. Hãy chọn tệp kịch bản Juno.");
+    assert.throws(() => fromJunoScript(raw), (e) => e.code === "E_JUNO_JSON" && /Tệp JSON trống/.test(e.message));
+  }
+});

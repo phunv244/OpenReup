@@ -155,6 +155,7 @@ export function jsonErrorPos(text, ex) {
 }
 /** Thông báo tiếng Việt cho JSON hỏng, luôn kèm dòng/cột (tệp cụt: nơi hết tệp). */
 export function describeJsonError(text, ex) {
+  if (!String(text).trim()) return "Tệp JSON trống. Hãy chọn tệp kịch bản Juno."; // cùng câu với giao diện (juno-import.js)
   const { pos, truncated } = jsonErrorPos(text, ex), { line, col } = lineCol(text, pos);
   if (truncated) return `Tệp JSON bị cụt: hết tệp ở dòng ${line}, cột ${col} mà còn thiếu dấu đóng ngoặc hoặc dấu nháy kép.`;
   return `Tệp không phải JSON hợp lệ. Lỗi ở dòng ${line}, cột ${col}.`;

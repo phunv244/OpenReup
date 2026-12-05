@@ -33,5 +33,5 @@
 .jerr{white-space:pre-line;max-width:min(560px,90vw);border-radius:var(--r1);text-align:left;line-height:1.5}
 #toast.err{border-radius:var(--r2);max-width:min(560px,90vw);line-height:1.5;text-align:left}
 .node.chip .nh{gap:6px;padding:0 10px}.node.chip .nm{font-size:12px;text-overflow:clip}.node.gy .chev{display:none}
-#bc{max-width:calc(50% - 230px);min-width:0}#bc #bcn{display:inline-block;max-width:calc(100% - 56px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}
+#bc{display:flex;align-items:center;white-space:nowrap;overflow:hidden;min-width:0;max-width:calc(50% - 400px)}#bc #bcn{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}/* max-width của #bc được fitBc() (canvas.js) đặt lại = mép trái #ctl − mép trái nhãn − 16px; giá trị trên chỉ là dự phòng khi JS chưa chạy */
 .btn[disabled],.btn[aria-disabled=true]{opacity:.4;cursor:not-allowed;background:transparent;border:1px dashed var(--edge)}

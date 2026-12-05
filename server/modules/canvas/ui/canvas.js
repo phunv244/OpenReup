@@ -87,7 +87,7 @@ function paint(){
   $('#prog').style.transform=`scaleX(${frac})`;
   $('#runcount').textContent=!cur?'Chưa mở dự án':errId?`Lỗi · ${TITLE[errId]}`:busy?`Đang chạy · ${doneN}/${ORDER.length}`:doneN===ORDER.length?`Xong · ${doneN}/${ORDER.length}`:`Sẵn sàng · ${doneN}/${ORDER.length}`;
   const s=$('#start');s.disabled=busy||!cur;s.setAttribute('aria-busy',busy);s.querySelector('.sl').textContent=busy?'Đang chạy…':'Start';$('#stopb').disabled=!busy;
-  $('#pname').textContent=p?p.name:'Chưa mở dự án';$('#bcn').innerHTML='&nbsp;'+esc(p?.name||'—')+'&nbsp;';$('#bcn').title=p?.name||'';
+  $('#pname').textContent=p?p.name:'Chưa mở dự án';$('#bcn').innerHTML='&nbsp;'+esc(p?.name||'—')+'&nbsp;';$('#bcn').title=p?.name||'';fitBc();
   // kịch bản
   const ta=$('#stxt');if(ta&&cur){if(cur.source){dirty=false;clearTimeout(st)}if(document.activeElement!==ta&&!dirty&&ta.value!==cur.script)ta.value=cur.script;ta.disabled=busy;ta.readOnly=Boolean(cur.source);$$('#pickScript,[data-a=pickScript]').forEach(b=>{const lk=Boolean(cur.source);b.disabled=lk;b.setAttribute('aria-disabled',String(lk));b.title=lk?'Dự án nạp từ JSON: chữ lấy từ tệp JSON, không chọn file .txt':''});const sc=nd('script');$('#serr').innerHTML=errBox(sc.error);$('#smeta').textContent=sc.error?'Chạy lỗi — sửa kịch bản rồi bấm Start':cur.source?`Chữ lấy từ JSON (chỉ đọc) · ${sc.detail?sc.detail.sentences+' câu':'nạp JSON mới để đổi'}`:sc.detail?`${sc.detail.sentences} câu · ${sc.detail.paragraphs} đoạn · ${sc.detail.chars} ký tự`:(saved||'Chưa chạy')}
   $('#hint').hidden=!!cur;
@@ -164,7 +164,10 @@ let drag=null,moved=false;
 $('#view').addEventListener('pointerdown',e=>{if(e.button!==0||e.target.closest('.node,.fl'))return;drag={x:e.clientX,y:e.clientY,ox,oy};moved=false;$('#view').classList.add('dragging');$('#view').setPointerCapture(e.pointerId)});
 $('#view').addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>4)moved=true;if(moved){ox=drag.ox+dx;oy=drag.oy+dy;layout()}});
 const endDrag=()=>{drag=null;$('#view').classList.remove('dragging');setTimeout(()=>moved=false,0)};$('#view').addEventListener('pointerup',endDrag);$('#view').addEventListener('pointercancel',endDrag);
-addEventListener('resize',layout);
+/* Nhãn "Dự án: <tên>" không bao giờ chồng lên thanh #ctl: bề rộng tối đa = mép trái #ctl − mép trái nhãn − 16px; tên dài thì cắt bằng "…" (title giữ tên đầy đủ). */
+function fitBc(){const bc=$('#bc'),ctl=$('#ctl');if(!bc||!ctl)return;bc.style.maxWidth='';const room=Math.floor(ctl.getBoundingClientRect().left-bc.getBoundingClientRect().left-16);bc.style.maxWidth=Math.max(0,room)+'px'}
+addEventListener('resize',()=>{layout();fitBc()});
+new ResizeObserver(fitBc).observe($('#ctl'));fitBc();
 
 /* ---------- menu dự án ---------- */
 async function renderMenu(){const m=$('#pmenu');let list=[];try{list=(await api('GET','/projects')).projects}catch(e){fail(e)}

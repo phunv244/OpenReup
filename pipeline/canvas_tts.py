@@ -13,8 +13,7 @@ if OFFLINE:
 
 # onnxruntime (bản Linux) mặc định gửi telemetry tới mobile.events.data.microsoft.com:443 khi tạo phiên suy luận;
 # disable_telemetry_events() gọi sau import KHÔNG chặn được. Biến môi trường này đọc lúc nạp thư viện nên phải đặt trước mọi import onnxruntime/vieneu.
-if OFFLINE:
-    os.environ["ORT_DISABLE_TELEMETRY"] = "1"
+os.environ["ORT_DISABLE_TELEMETRY"] = "1"
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))

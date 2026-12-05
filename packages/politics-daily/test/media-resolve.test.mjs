@@ -151,3 +151,22 @@ test("thumbUrl + resolveAssets: ảnh lớn tải bản thu nhỏ trước, lỗ
     assert.ok(!urls.some((u) => u.includes("/thumb/") && u.includes("small")), "ảnh nhỏ tải gốc");
   } finally { await e.done(); }
 });
+
+test("ảnh Wikimedia chỉ tải một lần: dựng lại với mạng bị chặn vẫn ra đủ tệp và credit (cache theo URL)", async () => {
+  const e = await env();
+  try {
+    let calls = 0;
+    const online = async () => { calls += 1; return fakeRes("ảnh-1"); };
+    const first = await resolveAssets([asset("a"), asset("b")], { ...e, config: { ...cfg, delayMs: 0 }, fetchImpl: online, resizeImpl: fakeResize });
+    assert.ok(calls >= 2, "lần đầu có tải");
+    const before = calls;
+    const offline = async () => { throw new Error("mạng bị chặn"); };
+    const second = await resolveAssets([asset("a"), asset("b")], { ...e, config: { ...cfg, delayMs: 0 }, fetchImpl: offline, resizeImpl: async () => { throw new Error("không được resize lại"); } });
+    assert.equal(calls, before, "lần hai không gọi mạng");
+    assert.deepEqual([...second.files.keys()].sort(), ["a", "b"]);
+    for (const f of second.files.values()) assert.equal(await readFile(f, "utf8"), "ảnh-1");
+    assert.deepEqual(second.credits.map((c) => c.credit_text), first.credits.map((c) => c.credit_text));
+    // đổi URL thì là ảnh khác → phải tải lại, và khi mạng chặn thì báo lỗi rõ (E_MEDIA), không dùng nhầm cache
+    await assert.rejects(resolveAssets([asset("c")], { ...e, config: { ...cfg, delayMs: 0, retries: 1 }, fetchImpl: offline, resizeImpl: fakeResize }), (x) => x.code === "E_MEDIA");
+  } finally { await e.done(); }
+});

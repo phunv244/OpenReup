@@ -3,6 +3,7 @@
  *  - image/video có URL Wikimedia → resolveAssets (kiểm nguồn + giấy phép, cache, cắt khung ngang); clip .webm/.ogv… → mp4 H.264 qua prepareBroll;
  *  - image/video là tệp cục bộ (trong allowedDirs) → dùng thẳng, clip không phải .mp4 cũng được chuyển;
  *  - map → renderMapSvg(map.spec) → PNG → map.file, credit Natural Earth.
+ * Ảnh URL chỉ tải MỘT lần: tệp đã resize nằm ở cacheDir (mặc định <outRoot>/_s2v/cache, trong thư mục dự án canvas) theo khoá URL; dựng lại không gọi mạng.
  * Không ghi đè doc gốc.
  */
 import { copyFile, mkdir, stat, writeFile } from "node:fs/promises";
@@ -27,7 +28,7 @@ export async function normalizeClip(src, { mediaDir, ref, allowedDirs = [], conv
 
 /**
  * @param {object} doc
- * @param {{ workDir: string, cacheDir?: string, allowedDirs?: string[], geoVnmDir?: string, deps?: { resolve?: Function, rasterize?: Function, convert?: Function, geo?: object, geoVnm?: object } }} o
+ * @param {{ workDir: string, cacheDir?: string, allowedDirs?: string[], geoVnmDir?: string, deps?: { resolve?: Function, fetchImpl?: Function, resizeImpl?: Function, rasterize?: Function, convert?: Function, geo?: object, geoVnm?: object } }} o
  * @returns {Promise<{ doc: object, credits: object[], warnings: object[], allowedDirs: string[], timings: { media: number, map: number } }>}
  */
 export async function prepareMedia(doc, { workDir, cacheDir = path.join(workDir, "cache"), allowedDirs = [], geoVnmDir, deps = {} }) {
@@ -44,7 +45,7 @@ export async function prepareMedia(doc, { workDir, cacheDir = path.join(workDir,
     assets.push({ id: `${String(i).padStart(3, "0")}-${slug(s.id)}`, kind: s.type, file_url: s.image, license: c.license, license_url: c.license_url, author: c.author, source_page: c.source_page, _scene: s.id });
   });
   if (assets.length) {
-    const r = await resolve(assets.map(({ _scene, ...a }) => a), { cacheDir, mediaDir, strict: true });
+    const r = await resolve(assets.map(({ _scene, ...a }) => a), { cacheDir, mediaDir, strict: true, ...(deps.fetchImpl ? { fetchImpl: deps.fetchImpl } : {}), ...(deps.resizeImpl ? { resizeImpl: deps.resizeImpl } : {}) });
     for (const a of assets) files.set(a._scene, r.files.get(a.id));
     credits.push(...r.credits.map((c) => ({ ...c, scene_id: assets.find((a) => a.id === c.id)?._scene })));
     warnings.push(...r.report.warnings.map((w) => ({ code: "media_warning", scene_id: assets.find((a) => a.id === w.id)?._scene, message: w.warning })));

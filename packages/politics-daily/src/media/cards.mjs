@@ -293,9 +293,9 @@ function captionChip(captionText, dy = 0) {
 
 /** Dòng credit + nhãn (không có giờ cập nhật): một dòng ở y 952; quá dài thì hai dòng (đỉnh 882), không giảm cỡ. */
 function creditLine({ creditText, label }) {
-  const errors = [], cw = textWidth(creditText, 48, 400), pw = textWidth(label, 48, 800) + 40, maxW = W - 2 * MARGIN_X, x = MARGIN_X;
-  const pill = (px, py) => [rectSvg(px, py, pw, 48, COLOR.accent, 24), text(px + pw / 2, mid(py, 48, 48), 48, 800, COLOR.onAccent, label, { anchor: "middle" })];
-  const one = 18 + cw + 16 + pw + 8;
+  const errors = [], cw = textWidth(creditText, 48, 400), pw = label ? textWidth(label, 48, 800) + 40 : 0, maxW = W - 2 * MARGIN_X, x = MARGIN_X;
+  const pill = (px, py) => (label ? [rectSvg(px, py, pw, 48, COLOR.accent, 24), text(px + pw / 2, mid(py, 48, 48), 48, 800, COLOR.onAccent, label, { anchor: "middle" })] : []);
+  const one = label ? 18 + cw + 16 + pw + 8 : 18 + cw + 18; // không nhãn: chỉ dòng ghi công
   if (one <= maxW) {
     const y = 952, p = panel(x, y, one, 64);
     return { svg: [p.svg, text(x + 18, mid(y, 64, 48), 48, 400, COLOR.white, creditText), ...pill(x + 18 + cw + 16, y + 8)], boxes: [p.box], errors, lift: 0 };
@@ -307,7 +307,7 @@ function creditLine({ creditText, label }) {
 
 /**
  * Lớp phủ cho cảnh dựng từ kịch bản: chú thích (tuỳ chọn) + phụ đề (tuỳ chọn) + dòng credit/nhãn.
- * `inset` = cảnh bản đồ: credit/nhãn đã nướng trong PNG nên chỉ còn phụ đề (lift −156) và chú thích dời xuống dưới thanh trên.
+ * `label` rỗng/null = không gắn nhãn loại tư liệu (chỉ còn dòng ghi công). `inset` = cảnh bản đồ: credit/nhãn đã nướng trong PNG nên chỉ còn phụ đề (lift −156) và chú thích dời xuống dưới thanh trên.
  */
 export function genericLayer({ subtitle: sub, creditText, label, caption, inset }) {
   const parts = [], boxes = [], errors = [];

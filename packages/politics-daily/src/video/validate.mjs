@@ -84,6 +84,7 @@ export function validateScenes(doc, opts = {}) {
     else if (s.type === "card" && !CARD_KINDS.includes(s.card.kind)) err(ERR.FIELD, id, `${at}.card.kind`, `phải thuộc ${CARD_KINDS.join("|")}`);
 
     if (s.caption != null && NFC(s.caption).length > CAPTION_MAX) err(ERR.CAPTION_LONG, id, `${at}.caption`, `caption ${NFC(s.caption).length} ký tự > ${CAPTION_MAX}`);
+    if (s.archival !== undefined && typeof s.archival !== "boolean") err(ERR.FIELD, id, `${at}.archival`, "archival phải là true/false");
     if (s.motion !== undefined && !MOTIONS.includes(s.motion)) err(ERR.FIELD, id, `${at}.motion`, `phải thuộc ${MOTIONS.join("|")}`);
     if (s.focus !== undefined && !(Array.isArray(s.focus) && s.focus.length === 2 && s.focus.every((x) => typeof x === "number" && x >= 0 && x <= 1))) err(ERR.FIELD, id, `${at}.focus`, "focus phải là [x,y] trong 0..1");
     if (s.overlay !== undefined && !(isObj(s.overlay) && OVERLAY_TYPES.includes(s.overlay.type))) err(ERR.FIELD, id, `${at}.overlay.type`, `phải thuộc ${OVERLAY_TYPES.join("|")}`);

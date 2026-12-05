@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import { genericLayer, mapCovering } from "../src/media/cards.mjs";
-import { planSceneOverlays } from "../src/video/overlay-generic.mjs";
+import { labelOf, planSceneOverlays } from "../src/video/overlay-generic.mjs";
 import { renderScenesVideo, sampleTreeMem } from "../src/video/render.mjs";
 import { SAMPLE_RATE } from "../src/video/audio.mjs";
 import { ScriptVideoError, errorPayload, normalizeInput } from "../src/script-video/input.mjs";
@@ -56,9 +56,9 @@ test("splitSentences: tách theo dấu kết câu, giữ số thập phân", () 
 const seg = (text, duration) => ({ id: "x", text, duration });
 const sc = (id, type, start, dur, extra = {}) => ({ id, type, narration: "Lời.", duration_sec: dur, tts_sec: dur, meta: { audio_start: start, segments: [seg("Câu một của cảnh.", dur / 2), seg("Câu hai dài hơn một chút.", dur / 2)] }, ...extra });
 const plan = () => planSceneOverlays({ scenes: [
-  sc("a", "image", 0, 6, { image: "https://upload.wikimedia.org/x.jpg", file: "/t/a.jpg", credit: { author: "Nguyễn A", license: "CC BY-SA 4.0", source_page: "https://commons.wikimedia.org/wiki/File:A.jpg" }, caption: "1936" }),
+  sc("a", "image", 0, 6, { archival: true, image: "https://upload.wikimedia.org/x.jpg", file: "/t/a.jpg", credit: { author: "Nguyễn A", license: "CC BY-SA 4.0", source_page: "https://commons.wikimedia.org/wiki/File:A.jpg" }, caption: "1936" }),
   sc("b", "map", 6, 6, { map: { file: "/t/b.png" }, credit: { license: "Natural Earth (public domain)" } }),
-  sc("c", "video", 12, 6, { file: "/t/c.mp4", credit: { license: "Public domain", credit_text: "Video: NASA (PD)" } }),
+  sc("c", "video", 12, 6, { archival: true, file: "/t/c.mp4", credit: { license: "Public domain", credit_text: "Video: NASA (PD)" } }),
   sc("d", "card", 18, 4, { card: { kind: "title", title: "Kết" } }),
 ] });
 
@@ -75,6 +75,16 @@ test("planSceneOverlays: mọi cảnh ảnh/clip có dòng ghi công ở MỌI l
   assert.equal(p.totalFrames, 22 * 30);
   // lớp phủ phủ kín cảnh, không chồng nhau
   for (const s of p.scenes) { assert.equal(s.layers[0].from, 0); assert.equal(s.layers.at(-1).to, s.frames); }
+});
+
+test("planSceneOverlays: nhãn TƯ LIỆU chỉ hiện khi cảnh có archival:true; không đánh dấu thì chỉ còn dòng ghi công", () => {
+  const credit = { author: "Nguyễn A", license: "CC BY-SA 4.0", source_page: "https://commons.wikimedia.org/wiki/File:A.jpg" };
+  const svgs = (extra) => planSceneOverlays({ scenes: [sc("a", "image", 0, 6, { file: "/t/a.jpg", credit, ...extra })] }).scenes[0].layers.map((l) => l.svg);
+  for (const svg of svgs({})) { assert.match(svg, /Ảnh: Nguyễn A/); assert.doesNotMatch(svg, /TƯ LIỆU/); }
+  for (const svg of svgs({ archival: false })) assert.doesNotMatch(svg, /TƯ LIỆU/);
+  for (const svg of svgs({ archival: true })) assert.match(svg, /ẢNH TƯ LIỆU/);
+  assert.equal(labelOf({ type: "map" }), "BẢN ĐỒ MINH HỌA");
+  assert.equal(labelOf({ type: "card" }), "ĐỒ HỌA MINH HỌA");
 });
 
 test("planSceneOverlays: cảnh map không lớp nào che MAP_SAFE và không có credit/nhãn trùng; cảnh thiếu credit báo E_CREDIT_MISSING", () => {
@@ -451,4 +461,19 @@ test("errorPayload: mã hệ thống → E_RUN kèm mã gốc; mã có tài li�
   assert.equal(errorPayload(new Error("không mã")).code, "E_RUN");
   for (const code of ["E_GEO_VNM", "E_GEO_PATH", "E_GEO_SHA", "E_MAP", "E_FILE"]) assert.equal(errorPayload(Object.assign(new Error("x"), { code })).code, code);
   assert.deepEqual(errorPayload(new ScriptVideoError("E_DOC", "m", [{ a: 1 }])).details, [{ a: 1 }]);
+});
+
+test("prepareMedia: dựng lại cùng dự án không cần mạng (ảnh URL lấy từ cache dự án)", async () => {
+  const dir = await tmp(), workDir = path.join(dir, "work"), cacheDir = path.join(dir, "cache");
+  const doc = { scenes: [{ id: "a", type: "image", narration: "x", image: "https://upload.wikimedia.org/wikipedia/commons/0/08/a.jpg", credit: { author: "Tác giả", license: "CC BY 4.0", license_url: "https://creativecommons.org/licenses/by/4.0", source_page: "https://commons.wikimedia.org/wiki/File:a.jpg" } }] };
+  let calls = 0;
+  const resizeImpl = async (buf, out) => { await writeFile(out, buf); return { width: 2496, height: 1404 }; };
+  const ok = { ok: true, status: 200, headers: { get: () => null }, arrayBuffer: async () => Buffer.from("jpg") };
+  const first = await prepareMedia(doc, { workDir, cacheDir, deps: { fetchImpl: async () => { calls += 1; return ok; }, resizeImpl } });
+  assert.ok(calls >= 1);
+  const n = calls;
+  const second = await prepareMedia(doc, { workDir: path.join(dir, "work2"), cacheDir, deps: { fetchImpl: async () => { throw new Error("offline"); }, resizeImpl: async () => { throw new Error("không resize lại"); } } });
+  assert.equal(calls, n);
+  assert.equal(await readFile(second.doc.scenes[0].file, "utf8"), "jpg");
+  assert.equal(first.credits[0].author, second.credits[0].author);
 });

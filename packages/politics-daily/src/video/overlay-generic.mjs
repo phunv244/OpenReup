@@ -1,6 +1,6 @@
 /**
  * script_to_video: kế hoạch lớp phủ theo cảnh cho kind history|video (thuần, không I/O). Không cần `topics` như planOverlays của bản tin.
- * Mỗi cảnh: phụ đề theo câu (chunkSubtitlePhrases/sceneCues), chú thích `caption`, dòng ghi công + nhãn loại tư liệu luôn hiện trên cảnh ảnh/clip.
+ * Mỗi cảnh: phụ đề theo câu (chunkSubtitlePhrases/sceneCues), chú thích `caption`, dòng ghi công luôn hiện trên cảnh ảnh/clip; nhãn "ẢNH/VIDEO TƯ LIỆU" chỉ khi cảnh có `archival: true`.
  * Cảnh bản đồ: credit/nhãn đã nướng trong PNG; chỉ còn phụ đề + chú thích, không lớp nào che MAP_SAFE.
  * Hiện chỉ 1920×1080 (M1); khung dọc là M2.
  */
@@ -21,6 +21,16 @@ export function creditTextOf(scene) {
 }
 
 /**
+ * Nhãn loại tư liệu trên dòng ghi công: chỉ khi cảnh đánh dấu `archival: true` (ảnh/clip tư liệu thật). Không đánh dấu → chỉ có dòng ghi công, không nhãn.
+ * Thẻ chữ luôn là "ĐỒ HỌA MINH HỌA"; bản đồ giữ nhãn đã nướng trong PNG.
+ */
+export function labelOf(scene) {
+  if (scene.type === "card") return MEDIA_LABEL.graphic;
+  if (scene.type === "map") return MEDIA_LABEL.map;
+  return scene.archival === true ? MEDIA_LABEL[scene.type] : null;
+}
+
+/**
  * @param {object} doc  openreup.scenes/1 có tts_sec, meta.audio_start, meta.segments
  * @param {{ width?: number, height?: number }} [o]
  * @returns {{ fps: number, totalFrames: number, scenes: object[], errors: object[] }}
@@ -36,7 +46,7 @@ export function planSceneOverlays(doc, { width = 1920, height = 1080 } = {}) {
     const isMap = s.type === "map", isCard = s.type === "card";
     const creditText = creditTextOf(s);
     if (!isMap && !isCard && !creditText) errors.push({ scene_id: s.id, code: "E_CREDIT_MISSING", at: "credit", message: "cảnh ảnh/clip thiếu credit để hiện dòng ghi công" });
-    const base = { creditText: creditText ?? "", label: isCard ? MEDIA_LABEL.graphic : MEDIA_LABEL[s.type], caption: s.caption || null, inset: isMap ? MAP_INSET : undefined };
+    const base = { creditText: creditText ?? "", label: labelOf(s), caption: s.caption || null, inset: isMap ? MAP_INSET : undefined };
     const build = (sub) => {
       const r = isCard ? textCardLayer({ title: s.card?.title ?? s.caption ?? "", subtitle: sub }) : genericLayer({ ...base, subtitle: sub });
       r.errors.forEach((e) => errors.push({ scene_id: s.id, ...e }));

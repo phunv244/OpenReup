@@ -7,8 +7,8 @@ import { setupApp } from "./helpers.mjs";
 
 const { app, cleanup, dir: tmp } = await setupApp();
 after(cleanup);
-const { fromJunoScript, shortAuthor, JUNO_PACING } = await import("../modules/canvas/juno-import.mjs");
-const { CanvasError } = await import("../modules/canvas/doc-builder.mjs");
+const { fromJunoScript, shortAuthor, JUNO_PACING, SCRIPT_TOTAL_MAX } = await import("../modules/canvas/juno-import.mjs");
+const { CanvasError, scriptTextOf } = await import("../modules/canvas/doc-builder.mjs");
 const { projectDir, readSource } = await import("../modules/canvas/repo.mjs");
 const { validateScenes } = await import("../../packages/politics-daily/src/video/validate.mjs");
 const { normalizeInput } = await import("../../packages/politics-daily/src/script-video/input.mjs");
@@ -235,4 +235,30 @@ test("POST /projects/import: body > 1 MB → 413 E_JUNO_BIG tiếng Việt (J2);
   assert.equal(src.scenes[0].image.rac, undefined);
   assert.equal(src.title, d.title.trim());
   assert.equal(fromJunoScript(src).doc.scenes.length, d.scenes.length);
+});
+
+// ───── Vòng 3 ─────
+
+test("N3: sát trần 200 000 ký tự — kiểm lúc nạp khớp độ dài script.txt thật; vượt 1 ký tự thì 400 ngay, không phải 413 ở bước ghi", async () => {
+  const mk = (total) => {
+    const d = clone(), base = d.scenes[0];
+    d.title = "T";
+    d.scenes = Array.from({ length: 40 }, (_, i) => ({ ...structuredClone(base), on_screen_text: `Tiêu đề ${i}` }));
+    const fixed = scriptTextOf("T", Array(40).fill("")).length; // phần cố định: "# T\n\n" + 39 × "\n\n" + "\n"
+    let rest = total - fixed; // tổng độ dài các đoạn lời cần có; mỗi đoạn 2…5000 ký tự
+    d.scenes.forEach((s, i) => { const n = Math.min(5000, rest - 2 * (39 - i)); s.narration = `${"a".repeat(n - 1)}.`; rest -= n; });
+    return d;
+  };
+  const ok = mk(SCRIPT_TOTAL_MAX);
+  assert.equal(scriptTextOf(ok.title, ok.scenes.map((s) => s.narration)).length, SCRIPT_TOTAL_MAX);
+  const r = await j("POST", "/api/canvas/projects/import", { json: ok });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(readFileSync(path.join(projectDir(r.body.project.id), "input", "script.txt"), "utf8").length, SCRIPT_TOTAL_MAX);
+  ok.scenes[39].narration += "b"; // +1 ký tự
+  const over = await j("POST", "/api/canvas/projects/import", { json: ok });
+  assert.equal(over.status, 400, JSON.stringify(over.body));
+  assert.equal(over.body.code, "E_SCRIPT_LONG");
+  // khoảng trắng đầu/cuối được trim ở cả hai bước: không làm lệch phép đếm
+  const pad = mk(SCRIPT_TOTAL_MAX); pad.scenes[39].narration = `   ${pad.scenes[39].narration}   `; pad.title = "  T  ";
+  assert.equal((await j("POST", "/api/canvas/projects/import", { json: pad })).status, 200);
 });

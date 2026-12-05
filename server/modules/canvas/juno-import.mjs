@@ -3,7 +3,8 @@
  * Trường `image.is_archival: true` đánh dấu ảnh tư liệu → nhãn "ẢNH TƯ LIỆU" trên hình; không có thì không gắn nhãn.
  * Hàm thuần: không đọc/ghi đĩa, không gọi mạng. Bảng chuyển đổi: doi-chieu-json-juno-m1-canvas.md.
  */
-import { CanvasError, MAX_SCENES, sentencesOf } from "./doc-builder.mjs";
+import { CanvasError, MAX_SCENES, SCRIPT_TOTAL_MAX, scriptTextOf, sentencesOf } from "./doc-builder.mjs";
+export { SCRIPT_TOTAL_MAX };
 // Quy tắc của bước dựng (M1) dùng lại nguyên hàm/hằng của politics-daily — chỉ các module thuần (không Remotion), không viết quy tắc thứ hai.
 import { genericLayer, MARGIN_X, MEDIA_LABEL, W } from "../../../packages/politics-daily/src/media/cards.mjs";
 import { textWidth } from "../../../packages/politics-daily/src/media/text-metrics.mjs";
@@ -18,8 +19,6 @@ const isText = (v) => typeof v === "string" && v.trim() !== "";
 
 /** Giới hạn rẻ, kiểm TRƯỚC mọi bước tốn thời gian (đo độ rộng chữ, regex): chặn đầu vào phình to trong tệp < 1 MB. */
 export const JUNO_LIMITS = Object.freeze({ title: 200, field: 500, text: 5000, author: 200 });
-/** Trần tổng ký tự kịch bản (khớp writeScript ở repo.mjs): kiểm sớm để không tốn ~3 s đo chữ rồi mới bị 413. */
-export const SCRIPT_TOTAL_MAX = 200_000;
 /** Host ảnh được M1 cho phép (khớp packages/politics-daily/config/media.json allowedHosts): kiểm lúc nạp để khỏi chờ TTS rồi mới E_SOURCE_BLOCKED. */
 const IMAGE_HOSTS = Object.freeze(["commons.wikimedia.org", "upload.wikimedia.org", "thumb.wikimedia.org"]);
 function imageUrlProblem(u) {
@@ -153,7 +152,8 @@ export function fromJunoScript(input) {
   // Giới hạn rẻ trước mọi kiểm tốn thời gian.
   if (Array.isArray(json?.scenes) && json.scenes.length > MAX_SCENES) throw new CanvasError("E_SCRIPT_LONG", `Kịch bản quá dài cho bản chạy thử (${json.scenes.length} cảnh, tối đa ${MAX_SCENES}).`, 400);
   if (Array.isArray(json?.scenes)) {
-    const total = (typeof json.title === "string" ? json.title.length : 0) + json.scenes.reduce((n, s) => n + (typeof s?.narration === "string" ? s.narration.length + 2 : 0), 0);
+    // Đúng độ dài input/script.txt mà importJuno sẽ ghi (cùng scriptTextOf, đã trim): sát trần thì không lọt bước nạp rồi 413 ở bước ghi.
+    const total = scriptTextOf(typeof json.title === "string" ? json.title.trim() : "", json.scenes.filter((s) => typeof s?.narration === "string").map((s) => s.narration.trim())).length;
     if (total > SCRIPT_TOTAL_MAX) throw new CanvasError("E_SCRIPT_LONG", `Kịch bản quá dài (${total} ký tự, tối đa ${SCRIPT_TOTAL_MAX}).`, 400);
   }
   const problems = collectProblems(json);

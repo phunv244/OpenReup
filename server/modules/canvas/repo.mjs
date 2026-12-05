@@ -2,7 +2,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { STORY_PROJECTS_DIR } from "../../config.mjs";
-import { CanvasError } from "./doc-builder.mjs";
+import { CanvasError, SCRIPT_TOTAL_MAX } from "./doc-builder.mjs";
 
 export const SCHEMA = "openreup.canvas/1";
 export const ID_RE = /^[a-z0-9][a-z0-9-]{0,80}$/;
@@ -61,7 +61,7 @@ export function listProjects() {
 export const readScript = (id) => { const f = path.join(projectDir(id), "input", "script.txt"); return existsSync(f) ? readFileSync(f, "utf8") : ""; };
 export function writeScript(id, text) {
   if (typeof text !== "string") throw new CanvasError("E_ARG", "text phải là chuỗi.", 400);
-  if (text.length > 200_000) throw new CanvasError("E_SCRIPT_LONG", "Kịch bản quá dài (tối đa 200 000 ký tự).", 413);
+  if (text.length > SCRIPT_TOTAL_MAX) throw new CanvasError("E_SCRIPT_LONG", "Kịch bản quá dài (tối đa 200 000 ký tự).", 413);
   writeFileSync(path.join(projectDir(id), "input", "script.txt"), text);
 }
 

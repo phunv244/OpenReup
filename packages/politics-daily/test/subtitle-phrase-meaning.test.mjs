@@ -69,7 +69,19 @@ test("chunkSubtitlePhrases: 'giao hàng' liền nhau; không ngắt ngay sau gi�
   const a = chunkSubtitlePhrases("Mỹ cấm giao hàng của Nvidia sang Trung Quốc từ tháng sau theo lệnh mới của Bộ Thương mại Mỹ.");
   assert.ok(a.some((p) => p.includes("giao hàng")));
   const b = chunkSubtitlePhrases("Ukrenergo của Ukraine báo mất điện ở một số khu vực; Bộ Quốc phòng Nga nói đã đánh các mục tiêu.");
-  for (const p of b) assert.doesNotMatch(p, /\b(ở|của|với|để)$/);
+  for (const p of b) assert.doesNotMatch(p, /(?<![\p{L}\p{N}])(ở|của|với|để)$/u);
   const c = chunkSubtitlePhrases("Ông nói với phóng viên rằng Moskva sẽ không đàm phán khi quân đội Ukraine còn tấn công vào lãnh thổ Nga.");
   for (const p of c) assert.doesNotMatch(p, /nói$/);
+});
+
+test("N6: 'cho biết' không đứng cuối mảnh khi sau nó là 'với/rằng/về' (SAY_VERBS khớp từ cuối của cụm hai từ)", () => {
+  const p = chunkSubtitlePhrases("Bộ trưởng Quốc phòng Mỹ cho biết với phóng viên rằng quân đội sẽ rút khỏi khu vực trong vòng một tháng tới");
+  for (const x of p) assert.doesNotMatch(x, /cho biết$/, JSON.stringify(p));
+  assert.ok(p.some((x) => x.includes("cho biết với")), JSON.stringify(p));
+});
+
+test("N5: regex kiểm 'ở/để' cuối mảnh phải dùng ranh giới Unicode — \\b không bao giờ khớp chữ có dấu", () => {
+  assert.equal(/\b(ở|để)$/.test("khu vực ở"), false); // bằng chứng \b hỏng
+  assert.equal(/(?<![\p{L}\p{N}])(ở|để)$/u.test("khu vực ở"), true);
+  assert.equal(/(?<![\p{L}\p{N}])(ở|để)$/u.test("khu vực mở"), false);
 });

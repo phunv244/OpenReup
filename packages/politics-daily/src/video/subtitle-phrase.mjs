@@ -76,7 +76,8 @@ function gapCost(words, i) {
   if (OPENERS.has(pb)) cost -= 1.5;
   if (NEEDS_NEXT.has(pa)) cost += 4;
   if (PREP_END.has(pa) && !endsPunct(a)) cost += 4; // không ngắt ngay sau giới từ
-  if (SAY_VERBS.has(pa) && (pb === "với" || pb === "rằng" || pb === "về") && !endsPunct(a)) cost += 4;
+  const sayVerb = SAY_VERBS.has(pa) || (pa === "biết" && i > 0 && bare(words[i - 1]) === "cho"); // "cho biết" là hai từ: nhận ở từ cuối
+  if (sayVerb && (pb === "với" || pb === "rằng" || pb === "về") && !endsPunct(a)) cost += 4;
   if (isCap(b)) cost += 3; // trước tên riêng: chấp nhận nhưng kém hơn trước liên từ/dấu phẩy
   return cost;
 }

@@ -97,6 +97,9 @@ Thư mục `data/` đã nằm trong `.gitignore`.
   | `timing.subtitle_min_sec` | số 0–5 | 1 | `0` (tắt gộp) |
   | `timing.duration_mode` | `"script"` \| `"natural"` | `"script"` | `"natural"` = cảnh dài đúng lời đọc, bỏ qua `duration_sec` |
   | `timing.speech_rate` | `"±N%"` (±50, ngoài → `E_JUNO_FIELD`) | `"-10%"` | `"-15%"` |
+  | `timing.fit_speech` | boolean | `true` (Juno) / `false` (kịch bản thường) | `false` = không chỉnh tốc độ đọc từng cảnh |
+  | `timing.fit_min_tempo` / `fit_max_tempo` | số 0.5–2 | 0.75 / 1.15 (atempo áp lần 2 trên giọng đã chỉnh `rate`, nên sàn −25%; không bao giờ đảo chiều `speech_rate` hợp lệ) | `0.8` |
+  | `timing.max_tail_sec` | số 0–10 | 1.2 | `1.5` (đuôi im lặng tối đa sau câu cuối mỗi cảnh, trừ cảnh cuối) |
   | `scenes[].image.kind` (alias) | `"event"` \| `"archive"` | không | `"event"` → nhãn `ẢNH SỰ KIỆN`, `"archive"` → `ẢNH TƯ LIỆU` |
   | `scenes[].image.caption` (alias) | chuỗi ≤ 500 | không | `"Nguồn: Reuters"` |
   | `scenes[].narration_tts` (alias) | chuỗi | không | = `tts_text` |
@@ -113,7 +116,7 @@ Thư mục `data/` đã nằm trong `.gitignore`.
   | `narration_tts` | `tts_text` | TTS đọc `tts_text`/`narration_tts`; phụ đề lấy từ `narration`; cảnh không có thì đọc `narration` có áp từ điển |
   | `pronunciation_guide` | `pronunciations` | gộp; trùng khoá thì `pronunciations` thắng; giới hạn 100 khoá / khoá ≤ 60 / cách đọc ≤ 120 tính trên kết quả đã gộp |
 
-  Trường lạ bị bỏ qua (không lỗi). Phụ đề mỗi khối ≥ `subtitle_min_sec` (kể cả sau làm tròn khung 30fps), chỉ ngắn hơn khi không còn chỗ — khi đó ghi cảnh báo `subtitle_short` kèm lý do.
+  Trường lạ bị bỏ qua (không lỗi). Tự chỉnh tốc độ đọc (`fit_speech`): mỗi cảnh ở `script` được co/giãn tốc độ đọc trong ±50% quanh tốc độ nền và atempo 0.5–2 để đuôi im lặng ≤ `max_tail_sec`; phần dư còn lại chia vào nghỉ giữa câu có trần. Không đạt → cảnh báo `tail_silence` (không báo lỗi cứng). Phụ đề mỗi khối ≥ `subtitle_min_sec` (kể cả sau làm tròn khung 30fps), chỉ ngắn hơn khi không còn chỗ — khi đó ghi cảnh báo `subtitle_short` kèm lý do.
   `credits.json` mỗi ảnh có `label` đúng nhãn hiện trên màn hình.
 - `E_INTERRUPTED`: server khởi động lại giữa lúc chạy → bấm **Start** lại (bước đã xong vẫn giữ trạng thái nếu chạy lại từ node đó).
 - `E_TTS_ENGINE`: thiếu gói `vieneu` trong `.venv` hoặc tên giọng sai. `E_TTS_OFFLINE`: model VieNeu chưa có trong cache; chạy một lần với `REUP_HF_ONLINE=1` để tải.

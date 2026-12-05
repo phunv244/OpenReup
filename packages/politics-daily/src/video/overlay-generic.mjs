@@ -12,6 +12,9 @@ import { sceneSeconds } from "./scene-schema.mjs";
 const frames = (sec) => Math.round(sec * FPS);
 const PREFIX = { image: "Ảnh", video: "Video" };
 
+/** Chữ phụ đề hiện trên hình: dấu ";" cuối khối (chỉ để giọng đọc nghỉ) đổi thành "," cho khỏi giống lỗi gõ. Lời đọc và `narration` không đổi. */
+export const shownSubtitle = (text) => String(text).replace(/\s*;$/, ",");
+
 /** Dòng ghi công: `credit_text` nếu có, không thì "Ảnh: Tác giả · Giấy phép" (bỏ phần thiếu). */
 export function creditTextOf(scene) {
   const c = scene.credit ?? {};
@@ -45,11 +48,11 @@ export function planSceneOverlays(doc, { width = 1920, height = 1080 } = {}) {
     };
     const idle = build(null);
     let cursor = 0;
-    for (const c of sceneCues(s, chunkSubtitlePhrases)) {
+    for (const c of sceneCues(s, chunkSubtitlePhrases, { minCueSec: doc.timing?.subtitle_min_sec })) {
       const a = Math.max(c.from, 0), b = Math.min(c.to, dur);
       if (b <= a) continue;
       if (a > cursor) push(idle, cursor, a, cursor === 0 ? { fadeIn: 8 } : {});
-      push(build(c.text), a, b, a === 0 ? { fadeIn: 8 } : {});
+      push(build(shownSubtitle(c.text)), a, b, a === 0 ? { fadeIn: 8 } : {});
       cursor = b;
     }
     if (cursor < dur) push(idle, cursor, dur, cursor === 0 ? { fadeIn: 8 } : {});

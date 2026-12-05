@@ -93,12 +93,14 @@ function combinedLine({ time, creditText, label }, up = 0) {
 }
 
 /** Phụ đề một dòng ≤ 1556 px, đáy y 831 (dời lên `lift` px khi dòng gộp hai dòng). */
-function subtitle(textIn, lift = 0) {
+function subtitle(textIn, lift = 0, { strong = false } = {}) {
   const s = String(textIn).trim(), errors = [];
   const w = textWidth(s, 64, 600) + 56;
   if (w > 1556) errors.push(err("E_SUBTITLE_LONG", "subtitle", `phụ đề rộng ${Math.round(w)} px, quá 1556 px`));
-  const x = (W - w) / 2, y = 831 - lift - 107, p = panel(x, y, w, 107);
-  return { svg: [p.svg, text(W / 2, mid(y, 107, 64), 64, 600, COLOR.white, s, { anchor: "middle" })], boxes: [p.box], errors };
+  const x = (W - w) / 2, y = 831 - lift - 107, p = panel(x, y, w, 107, strong ? { alpha: SCRIM_STRONG } : undefined);
+  // strong (cảnh dựng từ kịch bản): nền đậm hơn + viền chữ đen mảnh, đọc được cả trên ảnh sáng (trời trắng).
+  const t = text(W / 2, mid(y, 107, 64), 64, 600, COLOR.white, s, { anchor: "middle" });
+  return { svg: [p.svg, strong ? t.replace("<text ", '<text stroke="#000000" stroke-opacity="0.9" stroke-width="5" stroke-linejoin="round" paint-order="stroke fill" ') : t], boxes: [p.box], errors };
 }
 
 /** Thẻ tiêu đề (4 s đầu mỗi tin): ô số + KHU VỰC + tiêu đề ≤ 3 dòng, 72 → 64 px. Không cắt "…". */
@@ -314,7 +316,7 @@ export function genericLayer({ subtitle: sub, creditText, label, caption, inset 
   let lift = 0;
   if (!inset) { const c = creditLine({ creditText, label }); parts.push(c.svg); boxes.push(...c.boxes); errors.push(...c.errors); lift = c.lift; } else lift = -156;
   if (caption) { const c = captionChip(caption, inset ? MAP_INSET.top : 0); parts.push(c.svg); boxes.push(...c.boxes); errors.push(...c.errors); }
-  if (sub) { const s = subtitle(sub, lift); parts.push(s.svg); boxes.push(...s.boxes); errors.push(...s.errors); }
+  if (sub) { const s = subtitle(sub, lift, { strong: true }); parts.push(s.svg); boxes.push(...s.boxes); errors.push(...s.errors); }
   return result(parts, boxes, errors);
 }
 

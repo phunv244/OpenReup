@@ -34,17 +34,42 @@ export function chunkSubtitle(text, maxW = SUBTITLE_MAX_W) {
   return words;
 }
 
-/** Cue phụ đề trong cảnh: [{from, to}] tính bằng giây từ đầu cảnh, thời gian chia theo số ký tự; bỏ đoạn im lặng pad cuối. */
-export function sceneCues(scene, chunk = chunkSubtitle) {
+/**
+ * Gộp khối phụ đề ngắn hơn `minSec` vào khối kề cùng câu (trước ưu tiên khối ngắn hơn) nếu chữ gộp vẫn vừa một dòng (`maxW`); không gộp được thì giữ nguyên.
+ * Thuần: nhận và trả cue { from, to, text, seg } (seg = chỉ số câu), thứ tự theo thời gian.
+ */
+export function mergeShortCues(cues, minSec, maxW = SUBTITLE_MAX_W) {
+  if (!(minSec > 0)) return cues;
+  const out = cues.map((c) => ({ ...c }));
+  const same = (j, k) => j >= 0 && k < out.length && out[j].seg === out[k].seg;
+  for (;;) {
+    const i = out.findIndex((c, k) => !c.locked && c.to - c.from < minSec - 1e-9 && (same(k - 1, k) || same(k, k + 1)));
+    if (i < 0) break;
+    const prev = same(i - 1, i) ? i - 1 : -1, next = same(i, i + 1) ? i + 1 : -1;
+    const fits = (j) => j >= 0 && subW(j < i ? `${out[j].text} ${out[i].text}` : `${out[i].text} ${out[j].text}`) <= maxW;
+    const pick = [prev, next].filter(fits).sort((x, y) => (out[x].to - out[x].from) - (out[y].to - out[y].from))[0];
+    if (pick === undefined) { out[i].locked = true; continue; }
+    const [x, y] = pick < i ? [pick, i] : [i, pick];
+    out.splice(x, 2, { from: out[x].from, to: out[y].to, text: `${out[x].text} ${out[y].text}`, seg: out[x].seg });
+  }
+  return out.map(({ locked, ...c }) => c);
+}
+
+/**
+ * Cue phụ đề trong cảnh: [{from, to, text}] tính bằng giây từ đầu cảnh, thời gian chia theo số ký tự; bỏ đoạn im lặng pad cuối.
+ * `seg.gap` (nghỉ sau câu, giây) được cộng vào mốc câu kế tiếp; cue của câu kéo dài đến hết lời đọc, không phủ khoảng nghỉ.
+ * `opts.minCueSec` > 0: gộp khối quá ngắn (mergeShortCues).
+ */
+export function sceneCues(scene, chunk = chunkSubtitle, opts = {}) {
   const segs = scene.meta?.segments ?? [], cues = [];
   let t = 0;
-  for (const seg of segs) {
+  segs.forEach((seg, si) => {
     const pieces = chunk(seg.text), total = pieces.reduce((a, p) => a + [...p].length, 0) || 1;
     let at = t;
-    pieces.forEach((p, i) => { const end = i === pieces.length - 1 ? t + seg.duration : at + (seg.duration * [...p].length) / total; cues.push({ from: at, to: end, text: p }); at = end; });
-    t += seg.duration;
-  }
-  return cues;
+    pieces.forEach((p, i) => { const end = i === pieces.length - 1 ? t + seg.duration : at + (seg.duration * [...p].length) / total; cues.push({ from: at, to: end, text: p, seg: si }); at = end; });
+    t += seg.duration + (seg.gap ?? 0);
+  });
+  return mergeShortCues(cues, opts.minCueSec).map(({ seg, ...c }) => c);
 }
 
 const label = (scene) => (scene.type === "card" ? MEDIA_LABEL.graphic : MEDIA_LABEL[scene.type]);

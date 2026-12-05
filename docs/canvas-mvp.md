@@ -66,15 +66,15 @@ Thư mục `data/` đã nằm trong `.gitignore`.
   | `scenes[].image.label` | chuỗi ≤ 30 ký tự | suy từ `visual_note` ("Ảnh sự kiện…"), không có → `ẢNH TƯ LIỆU` | `"Ảnh vệ tinh"` |
   | `scenes[].image.credit_text` | chuỗi ≤ 500 | "Ghi trên màn hình: Nguồn: X." trong `visual_note` + giấy phép, không có → "Ảnh: Tác giả · Giấy phép" | `"Nguồn: Reuters · CC BY 4.0"` |
   | `scenes[].tts_text` | chuỗi, cùng số câu với `narration` | = `narration` | `"Bốn tin…"` |
-  | `pronunciations` | `{từ: cách đọc}` | không | `{"Ukrenergo":"U-cren-ner-gô"}` |
+  | `pronunciations` | `{từ: cách đọc}` (≤ 100 khoá, khoá ≤ 60, cách đọc ≤ 120 ký tự) | không | `{"Ukrenergo":"U-cren-ner-gô"}` |
   | `timing.scene_gap_sec` | số 0–5 | 0.8 | `1.0` |
   | `timing.sentence_gap_sec` / `max_sentence_gap_sec` | số 0–3 / 0–5 | 0.2 / 0.8 | `0.3` |
   | `timing.fade_in_sec` / `fade_out_sec` | số 0–3 / 0–5 | 0.4 / 1 | `1.5` |
   | `timing.subtitle_min_sec` | số 0–5 | 1 | `0` (tắt gộp) |
   | `timing.duration_mode` | `"script"` \| `"natural"` | `"script"` | `"natural"` = cảnh dài đúng lời đọc, bỏ qua `duration_sec` |
-  | `timing.speech_rate` | `"±N%"` (±50) | `"-10%"` | `"-15%"` |
+  | `timing.speech_rate` | `"±N%"` (±50, ngoài → `E_JUNO_FIELD`) | `"-10%"` | `"-15%"` |
 
-  Độ dài: ở `script`, `scenes[].duration_sec` là độ dài tối thiểu của cảnh (không bao giờ cắt lời đọc); phần dư chia vào nghỉ giữa câu (≤ `max_sentence_gap_sec`) rồi thành đuôi im lặng. Tiếng đọc đổi tốc độ bằng `timing.speech_rate` (hoặc `PUT /projects/:id/settings {"rate":"-15%"}` rồi chạy lại node **Đọc lời**); đổi `rate` hoặc `pronunciations`/`tts_text` làm đọc lại TTS (khoá cache đổi). Chạy lại trên canvas: **Nạp JSON** (dự án mới) → chạy Kịch bản → Đọc lời → Ảnh/nguồn → Dựng video.
+  `scenes[].duration_sec` (có sẵn từ trước) nay phải từ 0 đến 45 giây. `timing` phải là đối tượng. Độ dài: ở `script`, `scenes[].duration_sec` là độ dài tối thiểu của cảnh (không bao giờ cắt lời đọc); phần dư chia vào nghỉ giữa câu (≤ `max_sentence_gap_sec`) rồi thành đuôi im lặng. Tiếng đọc đổi tốc độ bằng `timing.speech_rate` (hoặc `PUT /projects/:id/settings {"rate":"-15%"}` rồi chạy lại node **Đọc lời**); đổi `rate` hoặc `pronunciations`/`tts_text` làm đọc lại TTS (khoá cache đổi). Chạy lại trên canvas: **Nạp JSON** (dự án mới) → chạy Kịch bản → Đọc lời → Ảnh/nguồn → Dựng video.
 - `E_INTERRUPTED`: server khởi động lại giữa lúc chạy → bấm **Start** lại (bước đã xong vẫn giữ trạng thái nếu chạy lại từ node đó).
 - `E_TTS_ENGINE`: thiếu gói `vieneu` trong `.venv` hoặc tên giọng sai.
 - `E_PLAN`/`E_MEDIA` từ M1: chữ phủ không vừa khung / tư liệu lỗi; xem `details` trong panel.

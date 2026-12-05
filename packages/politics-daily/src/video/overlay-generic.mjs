@@ -41,7 +41,7 @@ export function labelOf(scene) {
  */
 export function planSceneOverlays(doc, { width = 1920, height = 1080 } = {}) {
   if (width !== 1920 || height !== 1080) return { fps: FPS, totalFrames: 0, scenes: [], errors: [{ scene_id: null, code: "E_PLAN", field: "size", message: `chỉ hỗ trợ 1920×1080, nhận ${width}×${height}` }] };
-  const errors = [], plan = [];
+  const errors = [], warnings = [], plan = [];
   const startOf = (s) => frames(s.meta?.audio_start ?? 0);
   doc.scenes.forEach((s, i) => {
     const from = startOf(s), to = i + 1 < doc.scenes.length ? startOf(doc.scenes[i + 1]) : frames((s.meta?.audio_start ?? 0) + sceneSeconds(s));
@@ -59,7 +59,10 @@ export function planSceneOverlays(doc, { width = 1920, height = 1080 } = {}) {
     };
     const idle = build(null);
     let cursor = 0;
-    for (const c of sceneCues(s, chunkSubtitlePhrases, { minCueSec: doc.timing?.subtitle_min_sec })) {
+    const shortLog = [];
+    const cues = sceneCues(s, chunkSubtitlePhrases, { minCueSec: doc.timing?.subtitle_min_sec, log: shortLog });
+    shortLog.forEach((l) => warnings.push({ code: "subtitle_short", scene_id: s.id, message: `khối phụ đề "${l.text}" chỉ ${l.sec} s (< ${doc.timing.subtitle_min_sec} s): cảnh không đủ chỗ để kéo dài` }));
+    for (const c of cues) {
       const a = Math.max(c.from, 0), b = Math.min(c.to, dur);
       if (b <= a) continue;
       if (a > cursor) push(idle, cursor, a, cursor === 0 ? { fadeIn: 8 } : {});
@@ -73,5 +76,5 @@ export function planSceneOverlays(doc, { width = 1920, height = 1080 } = {}) {
       layers: layers.map((l) => ({ ...l, to: Math.min(l.to, to - from) })).filter((l) => l.to > l.from),
     });
   });
-  return { fps: FPS, totalFrames: plan.reduce((a, p) => a + p.frames, 0), scenes: plan, errors };
+  return { fps: FPS, totalFrames: plan.reduce((a, p) => a + p.frames, 0), scenes: plan, errors, warnings };
 }

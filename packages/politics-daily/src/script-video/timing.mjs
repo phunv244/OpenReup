@@ -11,7 +11,7 @@ export const TIMING_DEFAULTS = Object.freeze({
   max_sentence_gap_sec: 0, // trần nghỉ giữa câu khi chia phần thời lượng còn dư (duration_mode "script"); phần dư còn lại thành đuôi im lặng
   fade_in_sec: 0, // mờ từ đen ở đầu video (cả hình)
   fade_out_sec: 0, // mờ về đen ở cuối video (hình + tiếng); cảnh cuối luôn có đuôi im lặng ≥ giá trị này
-  subtitle_min_sec: 0, // khối phụ đề ngắn hơn bị gộp vào khối kề (nếu vừa một dòng); 0 = tắt
+  subtitle_min_sec: 0, // mọi khối phụ đề phải ≥ giá trị này (gộp vào khối kề, rồi kéo vào khoảng nghỉ kề; kể cả làm tròn khung hình); 0 = tắt
 });
 
 /** Giá trị bản tin Juno dùng khi JSON không ghi `timing` (đo từ lỗi bản chạy thử 04/12/2026: nghỉ cảnh 0,23–0,30 s, cắt cuối 0,13 s, đọc 4,3 tiếng/giây). */

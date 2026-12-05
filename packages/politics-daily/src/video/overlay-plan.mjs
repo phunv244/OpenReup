@@ -56,9 +56,29 @@ export function mergeShortCues(cues, minSec, maxW = SUBTITLE_MAX_W) {
 }
 
 /**
+ * Kéo dài khối phụ đề ngắn hơn `minSec` (đã tính cả làm tròn khung hình: gọi với minSec + 1/FPS) vào khoảng nghỉ kề nó, không chồng khối khác:
+ * trước hết kéo đuôi (to) đến khối sau hoặc `end` (hết cảnh), còn thiếu thì kéo đầu (from) về sau khối trước. Thuần; không đổi thứ tự.
+ * Khối vẫn ngắn hơn minSec vì cảnh không đủ chỗ → ghi vào `log` { index, text, sec, reason: "no_room" }.
+ */
+export function stretchShortCues(cues, minSec, end = Infinity, log = []) {
+  if (!(minSec > 0)) return cues;
+  const out = cues.map((c) => ({ ...c }));
+  out.forEach((c, i) => {
+    let need = minSec - (c.to - c.from);
+    if (need <= 1e-9) return;
+    const after = Math.max(0, Math.min(i + 1 < out.length ? out[i + 1].from : end, end) - c.to);
+    const add = Math.min(need, after); c.to += add; need -= add;
+    if (need > 1e-9) { const before = Math.max(0, c.from - (i > 0 ? out[i - 1].to : 0)); const sub = Math.min(need, before); c.from -= sub; need -= sub; }
+    if (need > 1e-9) log.push({ index: i, text: c.text, sec: +(c.to - c.from).toFixed(3), reason: "no_room" });
+  });
+  return out;
+}
+
+/**
  * Cue phụ đề trong cảnh: [{from, to, text}] tính bằng giây từ đầu cảnh, thời gian chia theo số ký tự; bỏ đoạn im lặng pad cuối.
  * `seg.gap` (nghỉ sau câu, giây) được cộng vào mốc câu kế tiếp; cue của câu kéo dài đến hết lời đọc, không phủ khoảng nghỉ.
- * `opts.minCueSec` > 0: gộp khối quá ngắn (mergeShortCues).
+ * `opts.minCueSec` > 0: mọi khối phải dài ≥ minCueSec sau khi làm tròn khung hình (ngưỡng thật = minCueSec + 1/FPS): gộp khối ngắn vào khối kề cùng câu
+ * (mergeShortCues), còn ngắn thì kéo vào khoảng nghỉ kề (stretchShortCues; không quá `scene.tts_sec`). Không đủ chỗ → `opts.log.push({...})`.
  */
 export function sceneCues(scene, chunk = chunkSubtitle, opts = {}) {
   const segs = scene.meta?.segments ?? [], cues = [];
@@ -69,7 +89,9 @@ export function sceneCues(scene, chunk = chunkSubtitle, opts = {}) {
     pieces.forEach((p, i) => { const end = i === pieces.length - 1 ? t + seg.duration : at + (seg.duration * [...p].length) / total; cues.push({ from: at, to: end, text: p, seg: si }); at = end; });
     t += seg.duration + (seg.gap ?? 0);
   });
-  return mergeShortCues(cues, opts.minCueSec).map(({ seg, ...c }) => c);
+  const min = opts.minCueSec > 0 ? opts.minCueSec + 1 / FPS : 0;
+  const merged = mergeShortCues(cues, min).map(({ seg, ...c }) => c);
+  return stretchShortCues(merged, min, Number.isFinite(scene.tts_sec) ? scene.tts_sec : Infinity, opts.log);
 }
 
 const label = (scene) => (scene.type === "card" ? MEDIA_LABEL.graphic : MEDIA_LABEL[scene.type]);

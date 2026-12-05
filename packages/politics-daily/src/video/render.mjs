@@ -195,6 +195,7 @@ export async function renderScenesVideo(doc, ctx, { audio, outRoot, jobId, range
   let t = performance.now();
   const warnings = [];
   warnings.push(...browserInfo.warnings);
+  warnings.push(...(full.warnings ?? []).filter((w) => w.scene_id === null || ids.has(w.scene_id)));
   const staged = await stagePublic(plan, publicDir, warnings);
   await writeFile(path.join(outDir, "plan.json"), JSON.stringify(plan));
   mark("stage", t);

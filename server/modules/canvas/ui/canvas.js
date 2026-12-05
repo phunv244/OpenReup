@@ -10,9 +10,9 @@ const DISABLED=['login','muse','gemini','paid','publish'];
 // [id,x,y,w,tiêu đề,icon,kind]
 const N=[
  ['script',72,64,268,'Kịch bản','doc','media'],
- ['tts',364,64,176,'Đọc lời · VieNeu','music','chip'],
- ['assets',564,64,264,'Ảnh / nguồn','img','media'],
- ['render',852,64,340,'Dựng video M1 · 16:9','film','media'],
+ ['tts',364,64,224,'Đọc lời · VieNeu','music','chip'],
+ ['assets',612,64,240,'Ảnh / nguồn','img','media'],
+ ['render',876,64,316,'Dựng video M1 · 16:9','film','media'],
  ['export',1216,64,200,'Xuất MP4','down','chip'],
  ['login',72,520,208,'Đăng nhập','lock','chip'],
  ['muse',304,520,208,'Muse / Flow','lock','chip'],

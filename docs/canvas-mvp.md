@@ -59,6 +59,22 @@ Thư mục `data/` đã nằm trong `.gitignore`.
 - `E_SAMPLE` (500): tạo ảnh mẫu lỗi; dự án dở được xoá. Ảnh mẫu dùng ffmpeg (vẽ chữ); thiếu ffmpeg thì dùng ảnh gradient thuần Node.
 - Lỗi 500 lạ chỉ trả `E_INTERNAL` "Lỗi nội bộ."; chi tiết nằm trong log server. Ảnh sắp theo tên tệp (chuỗi), nên `10.png` đứng trước `2.png`.
 - `E_JUNO_FIELD` (400): JSON Juno thiếu/sai trường; `details` ghi vị trí (vd. `scenes[2].image.file_url`). `E_JUNO_JSON`: tệp không phải JSON. `E_SOURCE_LOCKED` (409): dự án đã nạp JSON, chữ lấy từ JSON nên không sửa bằng `PUT /script` — nạp lại JSON hoặc tạo dự án mới. Nút **Nạp JSON** ở thanh trên cùng luôn tạo dự án mới (`POST /api/canvas/projects/import`), dự án đang mở và output cũ giữ nguyên. Lúc nạp kiểm sẵn quy tắc bước dựng: tiêu đề cảnh ≤ 40 ký tự, dòng ghi công ≤ 1728 px; mọi cảnh lỗi báo một lần trong `details`; ghi công quá rộng được tự rút gọn tác giả và trả `warnings`. Giới hạn độ dài: `title` 200, trường ảnh và `on_screen_text` 500, `narration` 5000 ký tự (vượt → `E_JUNO_FIELD`). Quá 40 cảnh → `E_SCRIPT_LONG` ngay, trước mọi lỗi trường.
+- **Trường JSON Juno tuỳ chọn (v2.2; JSON v2.1 không có chúng vẫn chạy, nhận mặc định bản tin)**:
+
+  | Trường | Kiểu | Mặc định | Ví dụ |
+  |---|---|---|---|
+  | `scenes[].image.label` | chuỗi ≤ 30 ký tự | suy từ `visual_note` ("Ảnh sự kiện…"), không có → `ẢNH TƯ LIỆU` | `"Ảnh vệ tinh"` |
+  | `scenes[].image.credit_text` | chuỗi ≤ 500 | "Ghi trên màn hình: Nguồn: X." trong `visual_note` + giấy phép, không có → "Ảnh: Tác giả · Giấy phép" | `"Nguồn: Reuters · CC BY 4.0"` |
+  | `scenes[].tts_text` | chuỗi, cùng số câu với `narration` | = `narration` | `"Bốn tin…"` |
+  | `pronunciations` | `{từ: cách đọc}` | không | `{"Ukrenergo":"U-cren-ner-gô"}` |
+  | `timing.scene_gap_sec` | số 0–5 | 0.8 | `1.0` |
+  | `timing.sentence_gap_sec` / `max_sentence_gap_sec` | số 0–3 / 0–5 | 0.2 / 0.8 | `0.3` |
+  | `timing.fade_in_sec` / `fade_out_sec` | số 0–3 / 0–5 | 0.4 / 1 | `1.5` |
+  | `timing.subtitle_min_sec` | số 0–5 | 1 | `0` (tắt gộp) |
+  | `timing.duration_mode` | `"script"` \| `"natural"` | `"script"` | `"natural"` = cảnh dài đúng lời đọc, bỏ qua `duration_sec` |
+  | `timing.speech_rate` | `"±N%"` (±50) | `"-10%"` | `"-15%"` |
+
+  Độ dài: ở `script`, `scenes[].duration_sec` là độ dài tối thiểu của cảnh (không bao giờ cắt lời đọc); phần dư chia vào nghỉ giữa câu (≤ `max_sentence_gap_sec`) rồi thành đuôi im lặng. Tiếng đọc đổi tốc độ bằng `timing.speech_rate` (hoặc `PUT /projects/:id/settings {"rate":"-15%"}` rồi chạy lại node **Đọc lời**); đổi `rate` hoặc `pronunciations`/`tts_text` làm đọc lại TTS (khoá cache đổi). Chạy lại trên canvas: **Nạp JSON** (dự án mới) → chạy Kịch bản → Đọc lời → Ảnh/nguồn → Dựng video.
 - `E_INTERRUPTED`: server khởi động lại giữa lúc chạy → bấm **Start** lại (bước đã xong vẫn giữ trạng thái nếu chạy lại từ node đó).
 - `E_TTS_ENGINE`: thiếu gói `vieneu` trong `.venv` hoặc tên giọng sai.
 - `E_PLAN`/`E_MEDIA` từ M1: chữ phủ không vừa khung / tư liệu lỗi; xem `details` trong panel.

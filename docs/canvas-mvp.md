@@ -97,8 +97,24 @@ Thư mục `data/` đã nằm trong `.gitignore`.
   | `timing.subtitle_min_sec` | số 0–5 | 1 | `0` (tắt gộp) |
   | `timing.duration_mode` | `"script"` \| `"natural"` | `"script"` | `"natural"` = cảnh dài đúng lời đọc, bỏ qua `duration_sec` |
   | `timing.speech_rate` | `"±N%"` (±50, ngoài → `E_JUNO_FIELD`) | `"-10%"` | `"-15%"` |
+  | `scenes[].image.kind` (alias) | `"event"` \| `"archive"` | không | `"event"` → nhãn `ẢNH SỰ KIỆN`, `"archive"` → `ẢNH TƯ LIỆU` |
+  | `scenes[].image.caption` (alias) | chuỗi ≤ 500 | không | `"Nguồn: Reuters"` |
+  | `scenes[].narration_tts` (alias) | chuỗi | không | = `tts_text` |
+  | `pronunciation_guide` (alias) | `[{text, say_as}]` | không | `[{"text":"Ukrenergo","say_as":"…"}]` |
 
   `scenes[].duration_sec` (có sẵn từ trước) nay phải từ 0 đến 45 giây. `timing` phải là đối tượng. Độ dài: ở `script`, `scenes[].duration_sec` là độ dài tối thiểu của cảnh (không bao giờ cắt lời đọc); phần dư chia vào nghỉ giữa câu (≤ `max_sentence_gap_sec`) rồi thành đuôi im lặng. Tiếng đọc đổi tốc độ bằng `timing.speech_rate` (hoặc `PUT /projects/:id/settings {"rate":"-15%"}` rồi chạy lại node **Đọc lời**); đổi `rate` hoặc `pronunciations`/`tts_text` làm đọc lại TTS (khoá cache đổi). Chạy lại trên canvas: **Nạp JSON** (dự án mới) → chạy Kịch bản → Đọc lời → Ảnh/nguồn → Dựng video.
+
+  **Tên Juno v2.2 và tên PR #18 đều được nhận** (tên Juno là hợp đồng dữ liệu, tên PR #18 là bí danh; có cả hai thì tên PR #18 thắng):
+
+  | Juno v2.2 | PR #18 | Quy tắc |
+  |---|---|---|
+  | `image.kind` | `image.label` | `label` thắng `kind`; kind `event` → `ẢNH SỰ KIỆN`, `archive` → `ẢNH TƯ LIỆU`; áp lên màn hình **và** `credits.json` (`label`) |
+  | `image.caption` | `image.credit_text` | thứ tự ưu tiên dòng ghi công: `credit_text` > `caption` > "Ghi trên màn hình" trong `visual_note` > "Tác giả · Giấy phép" |
+  | `narration_tts` | `tts_text` | TTS đọc `tts_text`/`narration_tts`; phụ đề lấy từ `narration`; cảnh không có thì đọc `narration` có áp từ điển |
+  | `pronunciation_guide` | `pronunciations` | gộp; trùng khoá thì `pronunciations` thắng; giới hạn 100 khoá / khoá ≤ 60 / cách đọc ≤ 120 tính trên kết quả đã gộp |
+
+  Trường lạ bị bỏ qua (không lỗi). Phụ đề mỗi khối ≥ `subtitle_min_sec` (kể cả sau làm tròn khung 30fps), chỉ ngắn hơn khi không còn chỗ — khi đó ghi cảnh báo `subtitle_short` kèm lý do.
+  `credits.json` mỗi ảnh có `label` đúng nhãn hiện trên màn hình.
 - `E_INTERRUPTED`: server khởi động lại giữa lúc chạy → bấm **Start** lại (bước đã xong vẫn giữ trạng thái nếu chạy lại từ node đó).
 - `E_TTS_ENGINE`: thiếu gói `vieneu` trong `.venv` hoặc tên giọng sai. `E_TTS_OFFLINE`: model VieNeu chưa có trong cache; chạy một lần với `REUP_HF_ONLINE=1` để tải.
 - `E_PLAN`/`E_MEDIA` từ M1: chữ phủ không vừa khung / tư liệu lỗi; xem `details` trong panel.

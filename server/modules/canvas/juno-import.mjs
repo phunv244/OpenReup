@@ -88,12 +88,15 @@ const nfcLen = (t) => t.normalize("NFC").length;
 const capAuthor = (a) => ([...a].length > JUNO_LIMITS.author ? `${[...a].slice(0, JUNO_LIMITS.author).join("").trimEnd()}…` : a);
 /** Lỗi lớp phủ của bước dựng cho một cảnh ảnh (dòng ghi công + tiêu đề cảnh) — chính hàm genericLayer sẽ chạy lúc render. */
 const layerErrors = (credit, caption, archival) => genericLayer({ creditText: creditTextOf({ type: "image", credit }), label: archival ? MEDIA_LABEL.image : null, caption }).errors;
-const creditPx = (credit) => Math.round(18 + textWidth(creditTextOf({ type: "image", credit }) ?? "", 48, 400) + 18);
+const creditRawPx = (credit) => 18 + textWidth(creditTextOf({ type: "image", credit }) ?? "", 48, 400) + 18;
+const creditPx = (credit) => Math.round(creditRawPx(credit));
 const CREDIT_MAX_PX = W - 2 * MARGIN_X; // 1728: đúng maxW của creditLine
+/** Đúng điều kiện E_CREDIT_LONG của creditLine (18 + cw + 18 > maxW), nhưng chỉ đo chữ: không dựng cả lớp phủ (clearRatio ~vài chục ms mỗi lần). */
+const creditTooLong = (credit) => creditRawPx(credit) > CREDIT_MAX_PX;
 
 /** Rút gọn tên tác giả (cắt + "…") đến khi dòng ghi công vừa; null nếu cắt hết vẫn không vừa (giấy phép quá dài). */
-function fitAuthor(credit, archival) {
-  const tooLong = (a) => layerErrors({ ...credit, author: a }, null, archival).some((e) => e.code === "E_CREDIT_LONG");
+function fitAuthor(credit) {
+  const tooLong = (a) => creditTooLong({ ...credit, author: a });
   const full = credit.author;
   let lo = 0, hi = [...full].length - 1, best = null;
   while (lo <= hi) {
@@ -121,7 +124,7 @@ function checkBuildRules(json) {
     const credit = { license: im.license.trim(), ...(isText(im.license_url) ? { license_url: im.license_url.trim() } : {}), author: capAuthor(shortAuthor(im.author)), source_page: im.page_url.trim() };
     const archival = im.is_archival === true, errs = layerErrors(credit, caption, archival);
     if (errs.some((e) => e.code === "E_CREDIT_LONG")) {
-      const before = creditPx(credit), fitted = fitAuthor(credit, archival);
+      const before = creditPx(credit), fitted = fitAuthor(credit);
       if (fitted) { credit.author = fitted; warnings.push(`${at}.image.author: ghi công rộng ${before} px > ${CREDIT_MAX_PX} px, đã rút gọn thành "${fitted}"`); }
       else problems.push(`${at}.image.license: ghi công rộng ${before} px > ${CREDIT_MAX_PX} px dù đã bỏ tên tác giả`);
     }

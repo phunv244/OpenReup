@@ -257,6 +257,30 @@ test("N2: JSON bị cụt hoặc có ký tự lạ luôn báo dòng/cột, khôn
   assert.equal(describeJsonError("{", new SyntaxError("Unexpected end of JSON input")), "Tệp JSON bị cụt: hết tệp ở dòng 1, cột 2 mà còn thiếu dấu đóng ngoặc hoặc dấu nháy kép.");
 });
 
+test("m1: 40 cảnh × tác giả 500 ký tự nạp dưới 300 ms (đo tốt nhất trong 3 lần)", () => {
+  const d = clone(), base = d.scenes[0];
+  base.image.author = "Nguyễn Văn Ấn Đặng Thị Hương ".repeat(40).slice(0, 500);
+  base.image.is_archival = true;
+  d.scenes = Array.from({ length: 40 }, (_, i) => ({ ...structuredClone(base), on_screen_text: `Tiêu đề ${i}` }));
+  const times = [];
+  for (let k = 0; k < 3; k++) { const t0 = performance.now(); const r = fromJunoScript(d); times.push(performance.now() - t0); assert.equal(r.warnings.length, 40); }
+  assert.ok(Math.min(...times) < 300, `chậm: ${times.map(Math.round)} ms`);
+});
+
+test("m1: rút gọn tác giả cho kết quả như đo cả lớp phủ (không đổi hành vi, chỉ nhanh hơn)", async () => {
+  const d = clone();
+  d.scenes[0].image.author = "Nguyễn Văn Ấn ".repeat(30).trim();
+  const { doc, warnings } = fromJunoScript(d);
+  const a = doc.scenes[0].credit.author;
+  assert.ok(a.endsWith("…") && warnings.some((w) => w.includes("scenes[0].image.author")));
+  const { genericLayer } = await import("../../packages/politics-daily/src/media/cards.mjs");
+  const { creditTextOf } = await import("../../packages/politics-daily/src/video/overlay-generic.mjs");
+  const longErr = (author) => genericLayer({ creditText: creditTextOf({ type: "image", credit: { ...doc.scenes[0].credit, author } }), label: null, caption: null }).errors.some((e) => e.code === "E_CREDIT_LONG");
+  const n = [...a].length - 1, cut = (k) => `${[...d.scenes[0].image.author].slice(0, k).join("").trimEnd()}…`;
+  assert.equal(longErr(a), false, "bản rút gọn phải vừa theo chính bước dựng");
+  assert.equal(longErr(cut(n + 1)), true, "dài thêm 1 ký tự thì tràn: đã là bản dài nhất còn vừa");
+});
+
 test("N3: sát trần 200 000 ký tự — kiểm lúc nạp khớp độ dài script.txt thật; vượt 1 ký tự thì 400 ngay, không phải 413 ở bước ghi", async () => {
   const mk = (total) => {
     const d = clone(), base = d.scenes[0];

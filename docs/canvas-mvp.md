@@ -28,10 +28,10 @@ Có hai đường, chọn một:
 
 | Đường | Dùng khi | Cách làm | Giới hạn |
 |---|---|---|---|
-| **Nạp JSON** (nút ở thanh trên) | Kịch bản Juno có ảnh + ghi công thật | Chọn tệp `.json` → tạo **dự án mới** (không ghi đè dự án đang mở). Chữ lấy từ JSON, node Kịch bản bị khoá | Tệp ≤ 900 KB trên giao diện (server nhận tối đa 1 MB, vượt → `413 E_JUNO_BIG` "Tệp JSON quá lớn"); ≤ 40 cảnh và **tổng ≤ 200 000 ký tự** (`title` + mọi `narration`) → `400 E_SCRIPT_LONG` ngay; `image.file_url` phải là https của `commons|upload|thumb.wikimedia.org` (sai → `E_JUNO_FIELD` kèm vị trí, không chờ tới lúc dựng); `title` ≤ 200, trường ảnh và `on_screen_text` ≤ 500, `narration` ≤ 5000 ký tự; tiêu đề cảnh ≤ 40 ký tự |
+| **Nạp JSON** (nút ở thanh trên) | Kịch bản Juno có ảnh + ghi công thật | Chọn tệp `.json` → tạo **dự án mới** (không ghi đè dự án đang mở). Chữ lấy từ JSON, node Kịch bản bị khoá | Tệp ≤ 900 KB trên giao diện (server nhận tối đa 1 MB, vượt → `413 E_JUNO_BIG` "Tệp JSON quá lớn"); ≤ 40 cảnh và **tổng ≤ 200 000 ký tự đếm trên nội dung `input/script.txt` sẽ ghi** (`# <title>`, dòng trống, các `narration` đã trim nối bằng dòng trống, xuống dòng cuối; nên lớn hơn tổng chữ thuần vài ký tự. Ví dụ Tester đo: bộ 40 cảnh có `script.txt` dài 199 917 ký tự vẫn nạp được) → `400 E_SCRIPT_LONG` ngay; `image.file_url` phải là https của `commons|upload|thumb.wikimedia.org` (sai → `E_JUNO_FIELD` kèm vị trí, không chờ tới lúc dựng); `title` ≤ 200, trường ảnh và `on_screen_text` ≤ 500, `narration` ≤ 5000 ký tự; tiêu đề cảnh ≤ 40 ký tự |
 | **Dán chữ / Chọn file .txt** (node Kịch bản) | Kịch bản thuần chữ + ảnh tự thêm | Dòng `# Tiêu đề`, mỗi đoạn cách nhau một dòng trống | Chỉ nhận `.txt` UTF-8 (≤ 500 KB); ảnh PNG/JPG/WebP thêm ở node Ảnh / nguồn |
 
-JSON hỏng: giao diện hiện thông báo tiếng Việt, kèm dòng/cột lỗi khi xác định được (ví dụ "Lỗi ở dòng 3, cột 12"); tệp trống cũng có thông báo riêng.
+JSON hỏng: giao diện và API (`E_JUNO_JSON`) cùng hiện thông báo tiếng Việt, kèm dòng/cột lỗi khi xác định được (ví dụ "Lỗi ở dòng 3, cột 12"). Tệp trống (hoặc chỉ có khoảng trắng) có câu riêng giống nhau ở cả hai nơi: "Tệp JSON trống. Hãy chọn tệp kịch bản Juno."
 
 ### Nhãn "ẢNH TƯ LIỆU", ngày và job
 
@@ -39,7 +39,7 @@ JSON hỏng: giao diện hiện thông báo tiếng Việt, kèm dòng/cột l�
 - Thư mục đầu ra là `output/video/<ngày>-<job>/` với **ngày = trường `date` của kịch bản JSON** (không có `date` thì lấy ngày chạy giờ VN). Job id mới mỗi lần chạy nên hai lần chạy cùng ngày không trùng thư mục.
 - **Mỗi lần bấm Start/Chạy lại sinh job id mới** (`r<thời gian><mã ngẫu nhiên>`), nên chạy lại không đụng thư mục cũ. Chỉ khi gọi thẳng CLI `script-video` với `job_id` cố định mà thư mục đã tồn tại thì mới bị từ chối (`E_ARG`, đổi `job_id`).
 - Ảnh Wikimedia/URL **tải một lần** vào `output/_s2v/cache/` của dự án (khoá theo URL); dựng lại không cần mạng khi cache còn.
-- **Dòng ghi công** trên ảnh Juno do hệ thống tự dựng: `Ảnh: <tác giả> · <giấy phép>`; JSON Juno **không** có trường `credit_text` (chỉ doc `openreup.scenes/1` gọi thẳng `script_to_video` mới đặt được). Tối đa **1728 px**; ảnh có nhãn TƯ LIỆU chiếm thêm chỗ nên tác giả bị rút gọn nhiều hơn. Tên tác giả dài quá 200 ký tự bị cắt sơ bộ trước khi đo.
+- **Dòng ghi công** trên ảnh Juno do hệ thống tự dựng: `Ảnh: <tác giả> · <giấy phép>`; JSON Juno **không** có trường `credit_text` (chỉ doc `openreup.scenes/1` gọi thẳng `script_to_video` mới đặt được). Dòng này tối đa **1728 px**; vượt thì phần tác giả bị rút gọn (thêm `…`) cho vừa một dòng. Nhãn TƯ LIỆU nằm **riêng một dòng**, không chia chỗ với dòng ghi công, nên ảnh có hay không có nhãn đều cắt tác giả ở cùng độ dài. Tên tác giả dài quá 200 ký tự bị cắt sơ bộ trước khi đo.
 - Phụ đề được ngắt theo cụm nghĩa (không dừng giữa ngày tháng, số liệu, cụm danh từ ghép).
 
 Dùng kịch bản/ảnh của riêng bạn: **Tạo trống** → dán chữ vào node **Kịch bản** (dòng `# Tiêu đề`, mỗi đoạn cách nhau một dòng trống; hoặc **Chọn file .txt**) → bấm node **Ảnh / nguồn** → **Thêm ảnh** (.png .jpg .webp, ≤ 6 MB) hoặc **Dùng ảnh mẫu**. Mỗi đoạn là một cảnh, ảnh gán theo thứ tự tên tệp.
@@ -66,6 +66,8 @@ data/projects/<slug>-<YYYYMMDD-HHMMSS>/
   output/   <slug>.mp4 (không ghi đè: thêm -2, -3…), video/<date kịch bản>-<job>/ (đầu ra M1), _s2v/ (cache TTS + ảnh tải về)
   project.json   trạng thái từng node, lần chạy, lỗi
 ```
+
+`input/sentences.json` do node **Kịch bản** tạo mỗi lần chạy: chữ được chuẩn hoá khoảng trắng, mỗi đoạn tách thành câu tại `.`, `!`, `?`, `…` theo sau là khoảng trắng; mỗi câu là `{id: "sNN#k", text}` (NN = số đoạn, k = số câu trong đoạn). Dự án nạp từ JSON Juno lấy câu từ `narration` từng cảnh; dự án dán chữ lấy từ đoạn của `script.txt`. Node Đọc lời chỉ đọc tệp này; khoá cache âm thanh là văn bản câu.
 
 Thư mục `data/` đã nằm trong `.gitignore`.
 

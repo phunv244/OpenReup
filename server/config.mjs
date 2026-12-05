@@ -49,7 +49,7 @@ export function resolveBin(name, envKey = "") {
 
 export const FFMPEG_BIN = resolveBin("ffmpeg", "REUP_FFMPEG");
 export const FFPROBE_BIN = resolveBin("ffprobe", "REUP_FFPROBE");
-// REUP_DATA_DIR: chỉ dùng cho test (DB + JSON tạm), mặc định là data/ trong repo.
+// REUP_DATA_DIR: thư mục dữ liệu (DB + JSON). Test dùng thư mục tạm; unit systemd đặt qua ~/.config/openreup/openreup.env. Mặc định data/ trong repo.
 export const DATA_DIR = process.env.REUP_DATA_DIR ? path.resolve(process.env.REUP_DATA_DIR) : path.join(ROOT, "data");
 export const DATA_JSON = path.join(DATA_DIR, "videos.json");
 export const BILIBILI_JSON = path.join(DATA_DIR, "bilibili.json");
@@ -68,7 +68,7 @@ export const MEDIA_CACHE_JSON = path.join(DATA_DIR, "media_cache.json");
 // Bố cục mới: mỗi video một thư mục data/videos/<video_key>/ (docs/video-folder-layout.md). Cố ý không có biến môi trường riêng (8.1).
 export const VIDEOS_DIR = path.join(DATA_DIR, "videos");
 export const TASK_LOG = path.join(DATA_DIR, "last_task.log");
-// REUP_MEDIA_ROOT: chỉ dùng cho test — thư mục chứa downloads/ (video tải về + bản xuất downloads/dubbed), mặc định là repo.
+// REUP_MEDIA_ROOT: thư mục chứa downloads/ (video tải về + bản xuất downloads/dubbed); đặt qua env như REUP_DATA_DIR, mặc định là repo.
 // Đường dẫn tương đối "downloads/..." (khóa trong video_projects.json, rel_path của API) luôn tính từ MEDIA_ROOT.
 export const MEDIA_ROOT = process.env.REUP_MEDIA_ROOT ? path.resolve(process.env.REUP_MEDIA_ROOT) : ROOT;
 export const DOWNLOADS_DIR = path.join(MEDIA_ROOT, "downloads");

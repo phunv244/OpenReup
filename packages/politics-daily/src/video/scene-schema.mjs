@@ -5,7 +5,7 @@
  * @typedef {{ author?: string, license?: string, source_page?: string, credit_text?: string }} SceneCredit
  * @typedef {{ type: string, lines?: string[] }} SceneOverlay
  * @typedef {{ id: string, type: "image"|"video"|"map"|"card", narration: string, image?: string, file?: string, map?: object, card?: object,
- *   duration_sec: number|null, tts_sec?: number|null, caption?: string|null, credit?: SceneCredit, motion?: string, focus?: [number, number],
+ *   duration_sec: number|null, tts_sec?: number|null, caption?: string|null, archival?: boolean, credit?: SceneCredit, motion?: string, focus?: [number, number],
  *   overlay?: SceneOverlay, meta?: object }} Scene
  * @typedef {{ schema: string, aspect: "16:9"|"9:16", voice: string, sample_label?: string|null, kind: "news"|"history"|"video", scenes: Scene[] }} SceneDoc
  */

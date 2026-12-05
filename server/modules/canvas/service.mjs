@@ -8,10 +8,10 @@ import fs, { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { isTaskActive, removeQueued, queue as taskQueue, spawnTask, stopTask, task as liveTask } from "../../lib/tasks.mjs";
-import { CanvasError } from "./doc-builder.mjs";
+import { CanvasError, scriptTextOf } from "./doc-builder.mjs";
 import { DISABLED_NODES, NODE_BY_ID, PIPELINE, nodeDefs } from "./nodes/index.mjs";
 import { VOICE_RE } from "./nodes/tts.mjs";
-import { fromJunoScript } from "./juno-import.mjs";
+import { fromJunoScript, normalizeJuno } from "./juno-import.mjs";
 import { checkRate, JUNO_RATE } from "../../../packages/politics-daily/src/script-video/timing.mjs";
 import { DEFAULT_SETTINGS, createProject, hasSource, isImageName, listAssets, listProjects, projectDir, readProject, readScript, readSource, removeProject, saveProject, sniffImage, writeScript, writeSource } from "./repo.mjs";
 import { SAMPLE_SCRIPT, makeSampleImages } from "./samples.mjs";
@@ -159,12 +159,12 @@ export function createCanvasService({ onTaskEnd, makeImages = makeSampleImages }
     importJuno(body = {}) {
       const raw = body.json ?? body;
       const { doc, warnings, speechRate } = fromJunoScript(raw); // lỗi → ném trước khi tạo thư mục nào
-      const json = typeof raw === "string" ? JSON.parse(raw) : raw;
+      const json = normalizeJuno(typeof raw === "string" ? JSON.parse(raw) : raw);
       const p = createProject(String(typeof body.name === "string" && body.name.trim() ? body.name : doc.title).slice(0, 80));
       try {
         writeSource(p.id, json);
         p.settings = { ...DEFAULT_SETTINGS, ...p.settings, rate: speechRate ?? JUNO_RATE }; saveProject(p); // VieNeu đọc nhanh: bản tin Juno mặc định chậm 10 %
-        writeScript(p.id, `# ${doc.title}\n\n${doc.scenes.map((s) => s.narration).join("\n\n")}\n`);
+        writeScript(p.id, scriptTextOf(doc.title, doc.scenes.map((s) => s.narration)));
       } catch (e) { removeProject(p.id); throw e; }
       return { ...view(p.id), warnings };
     },

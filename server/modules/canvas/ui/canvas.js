@@ -10,9 +10,9 @@ const DISABLED=['login','muse','gemini','paid','publish'];
 // [id,x,y,w,tiêu đề,icon,kind]
 const N=[
  ['script',72,64,268,'Kịch bản','doc','media'],
- ['tts',364,64,176,'Đọc lời · VieNeu','music','chip'],
- ['assets',564,64,264,'Ảnh / nguồn','img','media'],
- ['render',852,64,340,'Dựng video M1 · 16:9','film','media'],
+ ['tts',364,64,224,'Đọc lời · VieNeu','music','chip'],
+ ['assets',612,64,240,'Ảnh / nguồn','img','media'],
+ ['render',876,64,316,'Dựng video M1 · 16:9','film','media'],
  ['export',1216,64,200,'Xuất MP4','down','chip'],
  ['login',72,520,208,'Đăng nhập','lock','chip'],
  ['muse',304,520,208,'Muse / Flow','lock','chip'],
@@ -29,7 +29,7 @@ async function api(method,url,body){
   let r;try{r=await fetch(API+url,{method,headers:body?{'content-type':'application/json'}:{},body:body?JSON.stringify(body):undefined})}catch(e){throw {code:'E_NET',message:'Không nối được server.'}}
   const d=await r.json().catch(()=>({}));if(!r.ok||d.ok===false)throw {code:d.code||('HTTP_'+r.status),message:d.error||d.message||'Lỗi không rõ',details:d.details};return d}
 let tt=0;function toast(msg,err){const t=$('#toast');t.textContent=msg;t.className='fl'+(err?' err':'');t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,err?7000:2500)}
-const fail=e=>toast((e.code?e.code+': ':'')+e.message,true);
+const fail=e=>{if(e?.code)console.warn(e.code,e.details||'');toast(e?.message||'Lỗi không rõ',true)}; /* mã lỗi chỉ ở console, người dùng chỉ thấy tiếng Việt */
 const fileUrl=(rel)=>`${API}/projects/${encodeURIComponent(cur.project.id)}/file/${rel.split('/').map(encodeURIComponent).join('/')}`;
 
 /* ---------- dựng node ---------- */
@@ -59,14 +59,14 @@ const nd=id=>cur?.project.nodes[id]||{status:'wait'};
 const VNF=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Ho_Chi_Minh',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});
 const vnTime=t=>{const d=new Date(t);return t&&!isNaN(d)?VNF.format(d)+' (VN)':String(t||'')};
 const errLines=e=>{const m=new Map();for(const t of [e.message,...(Array.isArray(e.details)?e.details:[])]){const k=typeof t==='string'?t.trim():JSON.stringify(t);if(k)m.set(k,(m.get(k)||0)+1)}return [...m].map(([k,n])=>n>1?`${k} (×${n})`:k)};
-const errBox=e=>e?`<div class="errbox" title="${esc(e.code)}"><b>${esc(e.code)}</b><div class="eb" tabindex="0">${errLines(e).map(l=>`<div>${esc(l)}</div>`).join('')}</div></div>`:'';
+const errBox=e=>e?`<div class="errbox"><div class="eb" tabindex="0">${errLines(e).map(l=>`<div>${esc(l)}</div>`).join('')}</div></div>`:'';
 const mmss=s=>s==null?'':`${Math.floor(s/60)}:${String(Math.round(s%60)).padStart(2,'0')}`;
 function bodyOf(id){
   if(!cur)return '<div class="empty">Chưa mở dự án.</div>';
   const n=nd(id),live=cur.live&&cur.live.node===id?cur.live:null;
   const prog=live?`<div class="status">${esc(live.label||'Đang chạy…')}</div><div class="bar"><i style="width:${Math.max(2,live.pct||0)}%"></i></div>`:(n.status==='run'?`<div class="status">${cur.queue_position?`Đang chờ hàng đợi (vị trí ${cur.queue_position})`:'Đang chạy…'}</div>`:'');
   if(id==='tts')return `<div class="fld">${esc(cur.project.settings.voice)}</div>${prog}${n.status==='done'?`<div class="status">Đã đọc ${n.detail?.sentences??'?'} câu</div>`:''}${errBox(n.error)}`;
-  if(id==='assets'){const a=cur.assets,lk=cur.source_images||0;return `${a.length?`<div class="thumbs">${a.slice(0,6).map(x=>`<img src="${fileUrl('assets/'+x.name)}" alt="${esc(x.name)}" loading="lazy">`).join('')}</div>`:lk?'':'<div class="empty">Chưa có ảnh. Mở panel để thêm hoặc dùng ảnh mẫu.</div>'}<div class="status">${a.length+lk} ảnh${lk?` (${a.length} cục bộ + ${lk} theo link JSON)`:' · thư mục assets/ của dự án'}</div>${errBox(n.error)}`}
+  if(id==='assets'){const a=cur.assets,lk=cur.source_images||0;return `${a.length?`<div class="thumbs">${a.slice(0,6).map(x=>`<img src="${fileUrl('assets/'+x.name)}" alt="${esc(x.name)}" loading="lazy">`).join('')}</div>`:lk?'':'<div class="empty">Chưa có ảnh. Mở panel để thêm hoặc dùng ảnh mẫu.</div>'}<div class="status">${a.length+lk} ảnh${lk?(a.length?` (${a.length} cục bộ + ${lk} theo link JSON)`:' theo link trong JSON'):' · thư mục assets/ của dự án'}</div>${errBox(n.error)}`}
   if(id==='render'){const o=cur.project.output;const d=n.detail;
     return `${o?`<video controls preload="metadata" src="${fileUrl('output/'+o.file)}"></video>`:'<div class="fld" style="aspect-ratio:16/9;justify-content:center;color:var(--mu)">Xem trước MP4 sẽ hiện ở đây</div>'}${prog}${d?.duration_sec?`<div class="status">${d.width}×${d.height} · ${mmss(d.duration_sec)}${d.warnings?` · ${d.warnings} cảnh báo`:''}</div>`:''}${errBox(n.error)}`}
   if(id==='export'){const o=cur.project.output;return o?`<div class="fld" style="word-break:break-all">${esc(o.path)}</div><a class="lnk" href="${fileUrl('output/'+o.file)}" target="_blank" rel="noopener">Mở / tải MP4</a>${errBox(n.error)}`:`<div class="empty">Chưa xuất MP4.</div>${errBox(n.error)}`}
@@ -87,9 +87,9 @@ function paint(){
   $('#prog').style.transform=`scaleX(${frac})`;
   $('#runcount').textContent=!cur?'Chưa mở dự án':errId?`Lỗi · ${TITLE[errId]}`:busy?`Đang chạy · ${doneN}/${ORDER.length}`:doneN===ORDER.length?`Xong · ${doneN}/${ORDER.length}`:`Sẵn sàng · ${doneN}/${ORDER.length}`;
   const s=$('#start');s.disabled=busy||!cur;s.setAttribute('aria-busy',busy);s.querySelector('.sl').textContent=busy?'Đang chạy…':'Start';$('#stopb').disabled=!busy;
-  $('#pname').textContent=p?p.name:'Chưa mở dự án';$('#bcn').innerHTML='&nbsp;'+esc(p?.name||'—')+'&nbsp;';
+  $('#pname').textContent=p?p.name:'Chưa mở dự án';$('#bcn').innerHTML='&nbsp;'+esc(p?.name||'—')+'&nbsp;';$('#bcn').title=p?.name||'';fitBc();
   // kịch bản
-  const ta=$('#stxt');if(ta&&cur){if(cur.source){dirty=false;clearTimeout(st)}if(document.activeElement!==ta&&!dirty&&ta.value!==cur.script)ta.value=cur.script;ta.disabled=busy;ta.readOnly=Boolean(cur.source);$$('#pickScript,[data-a=pickScript]').forEach(b=>b.disabled=Boolean(cur.source));const sc=nd('script');$('#serr').innerHTML=errBox(sc.error);$('#smeta').textContent=sc.error?'Chạy lỗi — sửa kịch bản rồi bấm Start':cur.source?`Chữ lấy từ JSON (chỉ đọc) · ${sc.detail?sc.detail.sentences+' câu':'nạp JSON mới để đổi'}`:sc.detail?`${sc.detail.sentences} câu · ${sc.detail.paragraphs} đoạn · ${sc.detail.chars} ký tự`:(saved||'Chưa chạy')}
+  const ta=$('#stxt');if(ta&&cur){if(cur.source){dirty=false;clearTimeout(st)}if(document.activeElement!==ta&&!dirty&&ta.value!==cur.script)ta.value=cur.script;ta.disabled=busy;ta.readOnly=Boolean(cur.source);$$('#pickScript,[data-a=pickScript]').forEach(b=>{const lk=Boolean(cur.source);b.disabled=lk;b.setAttribute('aria-disabled',String(lk));b.title=lk?'Dự án nạp từ JSON: chữ lấy từ tệp JSON, không chọn file .txt':''});const sc=nd('script');$('#serr').innerHTML=errBox(sc.error);$('#smeta').textContent=sc.error?'Chạy lỗi — sửa kịch bản rồi bấm Start':cur.source?`Chữ lấy từ JSON (chỉ đọc) · ${sc.detail?sc.detail.sentences+' câu':'nạp JSON mới để đổi'}`:sc.detail?`${sc.detail.sentences} câu · ${sc.detail.paragraphs} đoạn · ${sc.detail.chars} ký tự`:(saved||'Chưa chạy')}
   $('#hint').hidden=!!cur;
   $('#qpill').textContent=cur?.busy?(cur.queue_position?`Hàng đợi · vị trí ${cur.queue_position}`:'Đang chạy 1'):'Hàng đợi 0';
   if(sel)fillInsp(sel,true);
@@ -109,8 +109,8 @@ let dirty=false,saved='',st=0;
 async function flushScript(){if(cur?.source)dirty=false;if(!dirty||!cur)return;clearTimeout(st);const t=$('#stxt').value;dirty=false;try{await api('PUT',`/projects/${encodeURIComponent(cur.project.id)}/script`,{text:t});cur.script=t;saved='Đã lưu'}catch(e){dirty=true;throw e}}
 document.addEventListener('input',e=>{if(e.target.id!=='stxt'||!cur||cur.source)return;dirty=true;saved='Đang lưu…';$('#smeta').textContent=saved;clearTimeout(st);st=setTimeout(()=>flushScript().then(()=>refresh(),fail),700)});
 document.addEventListener('click',e=>{if(e.target.id==='pickScript'&&!cur?.source)$('#fscript').click()});
-$('#fscript').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f||!cur||cur.source)return;if(f.size>500000)return toast('E_SCRIPT_BIG: file quá lớn (tối đa 500 KB).',true);
-  const r=new FileReader();r.onload=()=>{$('#stxt').value=String(r.result);dirty=true;flushScript().then(()=>refresh(),fail)};r.readAsText(f,'utf-8')};
+$('#fscript').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f||!cur||cur.source)return;if(!/\.txt$/i.test(f.name)||(f.type&&f.type!=='text/plain'))return toast('Chỉ nhận tệp .txt (văn bản thuần).',true);if(f.size>500000)return (console.warn('E_SCRIPT_BIG'),toast('Tệp quá lớn (tối đa 500 KB).',true));
+  const r=new FileReader();r.onload=()=>{const t=String(r.result);const t2=t.replace(/^\ufeff/,'');if(t2.includes('\u0000'))return toast('Tệp không phải văn bản thuần (có dữ liệu nhị phân).',true);$('#stxt').value=t2;dirty=true;flushScript().then(()=>refresh(),fail)};r.readAsText(f,'utf-8')};
 /* ---------- ảnh ---------- */
 $('#fimg').onchange=e=>{const fs=[...e.target.files];e.target.value='';if(!cur||!fs.length)return;
   act(async()=>{let last=null;for(const f of fs){const b64=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]||'');r.onerror=no;r.readAsDataURL(f)});last=await api('POST',`/projects/${encodeURIComponent(cur.project.id)}/assets`,{name:f.name,data_base64:b64})}return last})};
@@ -164,7 +164,10 @@ let drag=null,moved=false;
 $('#view').addEventListener('pointerdown',e=>{if(e.button!==0||e.target.closest('.node,.fl'))return;drag={x:e.clientX,y:e.clientY,ox,oy};moved=false;$('#view').classList.add('dragging');$('#view').setPointerCapture(e.pointerId)});
 $('#view').addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>4)moved=true;if(moved){ox=drag.ox+dx;oy=drag.oy+dy;layout()}});
 const endDrag=()=>{drag=null;$('#view').classList.remove('dragging');setTimeout(()=>moved=false,0)};$('#view').addEventListener('pointerup',endDrag);$('#view').addEventListener('pointercancel',endDrag);
-addEventListener('resize',layout);
+/* Nhãn "Dự án: <tên>" không bao giờ chồng lên thanh #ctl: bề rộng tối đa = mép trái #ctl − mép trái nhãn − 16px; tên dài thì cắt bằng "…" (title giữ tên đầy đủ). */
+function fitBc(){const bc=$('#bc'),ctl=$('#ctl');if(!bc||!ctl)return;bc.style.maxWidth='';const room=Math.floor(ctl.getBoundingClientRect().left-bc.getBoundingClientRect().left-16);bc.style.maxWidth=Math.max(0,room)+'px'}
+addEventListener('resize',()=>{layout();fitBc()});
+new ResizeObserver(fitBc).observe($('#ctl'));fitBc();
 
 /* ---------- menu dự án ---------- */
 async function renderMenu(){const m=$('#pmenu');let list=[];try{list=(await api('GET','/projects')).projects}catch(e){fail(e)}

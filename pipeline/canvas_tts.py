@@ -1,8 +1,19 @@
 """Node "Đọc lời" của canvas: VieNeu TTS cục bộ → wav 48 kHz mono vào cache của script_to_video (khoá sha1(voice|rate|text)[:16]).
 Dùng: python pipeline/canvas_tts.py <sentences.json> <cache_dir> <voice> [rate]  (rate "-10%" → atempo 0,9)
 sentences.json: [{"id": "...", "text": "..."}]. Lỗi: in @@ERROR {code,message} ra stderr, thoát 1."""
-import hashlib, json, subprocess, sys, tempfile
+import hashlib, json, os, subprocess, sys, tempfile
 from pathlib import Path
+
+# Model VieNeu đã nằm trong cache HuggingFace của máy: đọc offline, KHÔNG gọi huggingface.co (nhanh hơn, chạy được khi mất mạng).
+# Chưa có model (lần đầu) thì tải một lần bằng REUP_HF_ONLINE=1; bước này báo lỗi E_TTS_OFFLINE nếu cần.
+OFFLINE = os.environ.get("REUP_HF_ONLINE") != "1"
+if OFFLINE:
+    os.environ["HF_HUB_OFFLINE"] = "1"
+    os.environ["TRANSFORMERS_OFFLINE"] = "1"
+
+# onnxruntime (bản Linux) mặc định gửi telemetry tới mobile.events.data.microsoft.com:443 khi tạo phiên suy luận;
+# disable_telemetry_events() gọi sau import KHÔNG chặn được. Biến môi trường này đọc lúc nạp thư viện nên phải đặt trước mọi import onnxruntime/vieneu.
+os.environ["ORT_DISABLE_TELEMETRY"] = "1"
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -35,6 +46,15 @@ def main(argv):
         eng = VieNeuEngine(voice)
     except Exception as e:  # thiếu gói vieneu, giọng sai
         fail("E_TTS_ENGINE", str(e))
+    if OFFLINE:  # nạp model sớm: thiếu cache thì báo rõ cách tải một lần thay vì lỗi mạng khó hiểu ở câu đầu
+        try:
+            VieNeuEngine.model()
+        except Exception as e:
+            # Chỉ lỗi thiếu cache/offline mới là E_TTS_OFFLINE; lỗi khác (thiếu RAM, onnx hỏng…) giữ nguyên nội dung để dễ chẩn đoán.
+            name = type(e).__name__
+            if isinstance(e, (OSError, FileNotFoundError)) or name in ("LocalEntryNotFoundError", "OfflineModeIsEnabled", "EntryNotFoundError", "RepositoryNotFoundError"):
+                fail("E_TTS_OFFLINE", f"Chưa có model VieNeu trong cache máy (chạy offline): {name}. Lần đầu hãy chạy server với REUP_HF_ONLINE=1 để tải model một lần.")
+            fail("E_TTS_ENGINE", f"Không nạp được model VieNeu: {name}: {str(e)[:300]}")
     todo = []
     for it in items:
         key = hashlib.sha1(f"{key_voice}|{rate}|{it['text']}".encode()).hexdigest()[:16]

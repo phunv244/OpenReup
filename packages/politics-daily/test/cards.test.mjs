@@ -207,3 +207,13 @@ test("thẻ mở đầu: ngắt dòng cân bằng (không dòng cuối một t�
   const w = C.introCards({ titles: ["Siêu" + "a".repeat(80)], date: "03/12/2026" }).errors[0];
   assert.equal(w.code, "E_INTRO_LINE_LONG");
 });
+
+test("clearRatio: bản quét theo hộp cho đúng kết quả của bản quét từng điểm (hộp lẻ, chồng nhau, ngoài khung, alpha < 0,2)", () => {
+  const ref = (boxes) => { const solid = boxes.filter((b) => b.a >= 0.2); let clear = 0, total = 0; for (let y = 2; y < C.H; y += 4) for (let x = 2; x < C.W; x += 4) { total++; if (!solid.some((b) => x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h)) clear++; } return clear / total; };
+  let s = 12345; const rnd = () => (s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+  for (let k = 0; k < 300; k++) {
+    const boxes = Array.from({ length: Math.floor(rnd() * 6) }, () => ({ x: rnd() * 2200 - 150, y: rnd() * 1300 - 100, w: rnd() * 900, h: rnd() * 400, a: rnd() < 0.3 ? 0.1 : 0.2 + rnd() * 0.8 }));
+    if (k % 7 === 0) boxes.push({ x: 96, y: 952, w: 532.9, h: 64, a: 1 }, { x: 0, y: 0, w: C.W, h: C.H, a: 0.2 }, { x: 4, y: 6, w: 8, h: 4, a: 1 }); // đúng biên lưới mẫu
+    assert.equal(C.clearRatio(boxes), ref(boxes), JSON.stringify(boxes));
+  }
+});

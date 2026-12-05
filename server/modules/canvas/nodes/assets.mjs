@@ -11,6 +11,7 @@ export default {
     const source = readSource(project.id);
     if (source) { // ảnh URL (host được M1 cho phép) + credit thật (license/author), không cần ảnh cục bộ
       const { doc } = fromJunoScript(source);
+      // `date` của kịch bản giữ trong doc: thư mục ra là output/video/<date>-<job> (job id mới mỗi lần chạy nên không trùng).
       const full = { schema: "openreup.scenes/1", aspect: "16:9", voice: project.settings.voice, ...doc };
       writeFileSync(path.join(dir, "input", "doc.json"), JSON.stringify(full, null, 2));
       return { detail: { source: "juno", images: doc.scenes.length, scenes: doc.scenes.length } };

@@ -7,8 +7,8 @@ import { setupApp } from "./helpers.mjs";
 
 const { app, cleanup, dir: tmp } = await setupApp();
 after(cleanup);
-const { fromJunoScript, shortAuthor, JUNO_PACING } = await import("../modules/canvas/juno-import.mjs");
-const { CanvasError } = await import("../modules/canvas/doc-builder.mjs");
+const { fromJunoScript, shortAuthor, JUNO_PACING, describeJsonError, SCRIPT_TOTAL_MAX } = await import("../modules/canvas/juno-import.mjs");
+const { CanvasError, scriptTextOf } = await import("../modules/canvas/doc-builder.mjs");
 const { projectDir, readSource } = await import("../modules/canvas/repo.mjs");
 const { validateScenes } = await import("../../packages/politics-daily/src/video/validate.mjs");
 const { normalizeInput } = await import("../../packages/politics-daily/src/script-video/input.mjs");
@@ -238,3 +238,135 @@ test("fromJunoScript: giới hạn speech_rate ±50, duration_sec 0–45, timing
   assert.ok(bad({ pronunciations: [1] }).details.some((d) => d.startsWith("pronunciations:")));
   const raw = clone(); raw.scenes[0].visual_note = "Ảnh minh hoạ, nền mờ"; assert.equal(fromJunoScript(raw).doc.scenes[0].credit.label, "ẢNH MINH HOẠ");
 });
+
+test("fromJunoScript: JSON hỏng báo dòng/cột bằng tiếng Việt; is_archival → scene.archival", () => {
+  const e = codeOf(() => fromJunoScript('{\n  "scenes": [\n    {"a": 1,}\n  ]\n}'));
+  assert.equal(e?.code, "E_JUNO_JSON");
+  assert.match(e.message, /dòng 3/);
+  assert.doesNotMatch(e.message, /Unexpected/);
+  const d = clone();
+  const s = d.scenes.find((x) => x.image);
+  if (s) {
+    s.image.is_archival = true;
+    const { doc } = fromJunoScript(d);
+    assert.ok(doc.scenes.some((x) => x.archival === true));
+  }
+});
+
+test("fromJunoScript: file_url ngoài host Wikimedia → E_JUNO_FIELD ngay lúc nạp (J1)", () => {
+  const d = clone();
+  d.scenes[0].image.file_url = "https://example.com/a.jpg";
+  const e = codeOf(() => fromJunoScript(d));
+  assert.equal(e?.code, "E_JUNO_FIELD");
+  assert.match(e.details.join("\n"), /scenes\[0\]\.image\.file_url/);
+  d.scenes[0].image.file_url = "http://upload.wikimedia.org/a.jpg";
+  assert.equal(codeOf(() => fromJunoScript(d))?.code, "E_JUNO_FIELD");
+});
+
+test("fromJunoScript: tổng ký tự quá trần → 400 E_SCRIPT_LONG sớm (m2); tác giả dài được cắt sơ bộ (m1)", () => {
+  const big = clone();
+  big.scenes.forEach((s) => { s.narration = "a ".repeat(2500); });
+  while (big.scenes.length < 40) big.scenes.push(structuredClone(big.scenes[0]));
+  const e = codeOf(() => fromJunoScript(big));
+  assert.equal(e?.code, "E_SCRIPT_LONG");
+  assert.equal(e.status ?? e.statusCode, 400);
+  const d = clone();
+  d.scenes[0].image.author = "Nguyen ".repeat(70).trim();
+  const t0 = Date.now();
+  const { doc } = fromJunoScript(d);
+  assert.ok(Date.now() - t0 < 1500);
+  assert.ok([...doc.scenes[0].credit.author].length <= 201);
+});
+
+test("POST /projects/import: body > 1 MB → 413 E_JUNO_BIG tiếng Việt (J2); source.json là bản chuẩn hoá (J5); mỗi lần chạy job id mới", async () => {
+  const huge = await j("POST", "/api/canvas/projects/import", { json: "x".repeat(1_100_000) });
+  assert.equal(huge.status, 413);
+  assert.equal(huge.body.code, "E_JUNO_BIG");
+  assert.match(huge.body.error, /quá lớn/);
+  const d = clone();
+  d.truong_la = "xoá tôi"; d.scenes[0].rac = 1; d.scenes[0].image.rac = 2; d.title = `  ${d.title}  `;
+  const r = await j("POST", "/api/canvas/projects/import", { json: d });
+  assert.equal(r.status, 200);
+  const src = readSource(r.body.project.id);
+  assert.equal(src.truong_la, undefined);
+  assert.equal(src.scenes[0].rac, undefined);
+  assert.equal(src.scenes[0].image.rac, undefined);
+  assert.equal(src.title, d.title.trim());
+  assert.equal(fromJunoScript(src).doc.scenes.length, d.scenes.length);
+});
+
+// ───── Vòng 3 ─────
+
+test("N2: JSON bị cụt hoặc có ký tự lạ luôn báo dòng/cột, không lộ chữ tiếng Anh của V8", () => {
+  const cases = [
+    ['{\n  "title": "x",\n  "scenes": [\n    {"narration": "a"', /bị cụt.*dòng 4/],            // cụt giữa chừng: "Unexpected end of JSON input"
+    ['{\n  "title": "abc', /bị cụt.*dòng 2/],                                                    // chuỗi chưa đóng
+    ['{\n  "title": "x",\n  "scenes": tru\n}', /Lỗi ở dòng 3, cột \d+/],                       // token lạ: V8 không nêu vị trí
+    ['{\n  "a": 1\n}\n}', /Lỗi ở dòng 4, cột 1/],                                              // thừa ký tự sau JSON
+    ['{"a": 1,\n', /bị cụt.*dòng 2/],                                                           // dấu phẩy cuối rồi hết tệp
+  ];
+  for (const [src, re] of cases) {
+    const e = codeOf(() => fromJunoScript(src));
+    assert.equal(e?.code, "E_JUNO_JSON", src);
+    assert.match(e.message, re, src);
+    assert.match(e.message, /dòng \d+, cột \d+/, src);
+    assert.doesNotMatch(e.message, /Unexpected|Expected|JSON input|token/i, src);
+  }
+  assert.equal(describeJsonError("{", new SyntaxError("Unexpected end of JSON input")), "Tệp JSON bị cụt: hết tệp ở dòng 1, cột 2 mà còn thiếu dấu đóng ngoặc hoặc dấu nháy kép.");
+});
+
+test("m1: 40 cảnh × tác giả 500 ký tự nạp dưới 300 ms (đo tốt nhất trong 3 lần)", () => {
+  const d = clone(), base = d.scenes[0];
+  base.image.author = "Nguyễn Văn Ấn Đặng Thị Hương ".repeat(40).slice(0, 500);
+  base.image.is_archival = true;
+  d.scenes = Array.from({ length: 40 }, (_, i) => ({ ...structuredClone(base), on_screen_text: `Tiêu đề ${i}` }));
+  const times = [];
+  for (let k = 0; k < 3; k++) { const t0 = performance.now(); const r = fromJunoScript(d); times.push(performance.now() - t0); assert.equal(r.warnings.length, 40); }
+  assert.ok(Math.min(...times) < 300, `chậm: ${times.map(Math.round)} ms`);
+});
+
+test("m1: rút gọn tác giả cho kết quả như đo cả lớp phủ (không đổi hành vi, chỉ nhanh hơn)", async () => {
+  const d = clone();
+  d.scenes[0].image.author = "Nguyễn Văn Ấn ".repeat(30).trim();
+  const { doc, warnings } = fromJunoScript(d);
+  const a = doc.scenes[0].credit.author;
+  assert.ok(a.endsWith("…") && warnings.some((w) => w.includes("scenes[0].image.author")));
+  const { genericLayer } = await import("../../packages/politics-daily/src/media/cards.mjs");
+  const { creditTextOf } = await import("../../packages/politics-daily/src/video/overlay-generic.mjs");
+  const longErr = (author) => genericLayer({ creditText: creditTextOf({ type: "image", credit: { ...doc.scenes[0].credit, author } }), label: null, caption: null }).errors.some((e) => e.code === "E_CREDIT_LONG");
+  const n = [...a].length - 1, cut = (k) => `${[...d.scenes[0].image.author].slice(0, k).join("").trimEnd()}…`;
+  assert.equal(longErr(a), false, "bản rút gọn phải vừa theo chính bước dựng");
+  assert.equal(longErr(cut(n + 1)), true, "dài thêm 1 ký tự thì tràn: đã là bản dài nhất còn vừa");
+});
+
+test("N3: sát trần 200 000 ký tự — kiểm lúc nạp khớp độ dài script.txt thật; vượt 1 ký tự thì 400 ngay, không phải 413 ở bước ghi", async () => {
+  const mk = (total) => {
+    const d = clone(), base = d.scenes[0];
+    d.title = "T";
+    d.scenes = Array.from({ length: 40 }, (_, i) => ({ ...structuredClone(base), on_screen_text: `Tiêu đề ${i}` }));
+    const fixed = scriptTextOf("T", Array(40).fill("")).length; // phần cố định: "# T\n\n" + 39 × "\n\n" + "\n"
+    let rest = total - fixed; // tổng độ dài các đoạn lời cần có; mỗi đoạn 2…5000 ký tự
+    d.scenes.forEach((s, i) => { const n = Math.min(5000, rest - 2 * (39 - i)); s.narration = `${"a".repeat(n - 1)}.`; rest -= n; });
+    return d;
+  };
+  const ok = mk(SCRIPT_TOTAL_MAX);
+  assert.equal(scriptTextOf(ok.title, ok.scenes.map((s) => s.narration)).length, SCRIPT_TOTAL_MAX);
+  const r = await j("POST", "/api/canvas/projects/import", { json: ok });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(readFileSync(path.join(projectDir(r.body.project.id), "input", "script.txt"), "utf8").length, SCRIPT_TOTAL_MAX);
+  ok.scenes[39].narration += "b"; // +1 ký tự
+  const over = await j("POST", "/api/canvas/projects/import", { json: ok });
+  assert.equal(over.status, 400, JSON.stringify(over.body));
+  assert.equal(over.body.code, "E_SCRIPT_LONG");
+  // khoảng trắng đầu/cuối được trim ở cả hai bước: không làm lệch phép đếm
+  const pad = mk(SCRIPT_TOTAL_MAX); pad.scenes[39].narration = `   ${pad.scenes[39].narration}   `; pad.title = "  T  ";
+  assert.equal((await j("POST", "/api/canvas/projects/import", { json: pad })).status, 200);
+});
+
+test("R4: JSON rỗng/chỉ khoảng trắng dùng cùng câu 'Tệp JSON trống' với giao diện, không báo 'bị cụt'", () => {
+  for (const raw of ["", "  \n\t "]) {
+    assert.equal(describeJsonError(raw, new SyntaxError("Unexpected end of JSON input")), "Tệp JSON trống. Hãy chọn tệp kịch bản Juno.");
+    assert.throws(() => fromJunoScript(raw), (e) => e.code === "E_JUNO_JSON" && /Tệp JSON trống/.test(e.message));
+  }
+});
+

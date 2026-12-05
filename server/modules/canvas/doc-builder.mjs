@@ -25,6 +25,11 @@ export class CanvasError extends Error {
   constructor(code, message, statusCode = 400, details = []) { super(message); this.name = "CanvasError"; this.code = code; this.statusCode = statusCode; this.details = details; }
 }
 
+/** Trần tổng ký tự của input/script.txt (UTF-16): MỘT nguồn cho bước nạp JSON (kiểm sớm) và writeScript (413). */
+export const SCRIPT_TOTAL_MAX = 200_000;
+/** Nội dung input/script.txt dựng từ tiêu đề + các đoạn lời đã trim: cùng hàm cho đo độ dài ở bước nạp và cho ghi tệp, nên hai bước không lệch nhau. */
+export const scriptTextOf = (title, narrations) => `# ${title}\n\n${narrations.join("\n\n")}\n`;
+
 /** Danh sách câu cần đọc (cho node Đọc lời). */
 export function sentencesOf(paragraphs) {
   return paragraphs.flatMap((p, i) => splitSentences(p).map((text, k) => ({ id: `s${String(i + 1).padStart(2, "0")}#${k}`, text })));

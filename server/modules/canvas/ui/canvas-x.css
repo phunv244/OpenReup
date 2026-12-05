@@ -27,3 +27,11 @@
 #hint{left:auto;right:16px;top:200px;transform:none;transform:translateX(-50%);width:320px;background:var(--panel);border:1px solid var(--edge);border-radius:var(--r3);padding:16px;display:flex;flex-direction:column;gap:8px;box-shadow:var(--sh);font-size:12px;color:var(--mu)}#hint[hidden]{display:none}#hint b{color:var(--tx);font-size:13px}#hint .row{display:flex;gap:8px}#hint .btn{flex:1}
 
 .errbox .eb{max-height:96px;overflow-y:auto;overscroll-behavior:contain;padding-right:4px}.errbox .eb>div+div{margin-top:3px;padding-top:3px;border-top:1px dashed #ff6b6b33}.node .errbox{max-width:100%}
+
+/* Hoàn thiện: tiêu đề media không bị cắt khi chọn; bỏ thanh thừa ở thẻ ghi chú */
+.sticky:before{content:none!important;display:none}
+.jerr{white-space:pre-line;max-width:min(560px,90vw);border-radius:var(--r1);text-align:left;line-height:1.5}
+#toast.err{border-radius:var(--r2);max-width:min(560px,90vw);line-height:1.5;text-align:left}
+.node.chip .nh{gap:6px;padding:0 10px}.node.chip .nm{font-size:12px;text-overflow:clip}.node.gy .chev{display:none}
+#bc{display:flex;align-items:center;white-space:nowrap;overflow:hidden;min-width:0;max-width:calc(50% - 400px)}#bc #bcn{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}/* max-width của #bc được fitBc() (canvas.js) đặt lại = mép trái #ctl − mép trái nhãn − 16px; giá trị trên chỉ là dự phòng khi JS chưa chạy */
+.btn[disabled],.btn[aria-disabled=true]{opacity:.4;cursor:not-allowed;background:transparent;border:1px dashed var(--edge)}

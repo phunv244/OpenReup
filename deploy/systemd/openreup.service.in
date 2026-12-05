@@ -1,0 +1,30 @@
+# Mẫu unit systemd --user cho OpenReup Studio. Không sửa trực tiếp bản đã cài:
+# chạy deploy/install-user-service.sh để điền thư mục repo, đường dẫn node, PATH rồi cài vào ~/.config/systemd/user/.
+[Unit]
+Description=OpenReup Studio (Fastify, 127.0.0.1:3456)
+Documentation=file://@APP_DIR@/deploy/README.md
+# Server thoát lỗi liên tục (vd cổng 3456 đã có tiến trình khác giữ) thì dừng sau 5 lần/5 phút, không lặp vô hạn.
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+Type=simple
+WorkingDirectory=@APP_DIR@
+# Giữ đúng cấu hình đang chạy: chỉ nghe máy cục bộ. Đổi HOST ra ngoài máy thì server bắt buộc có REUP_API_TOKEN.
+Environment=PORT=3456
+Environment=HOST=127.0.0.1
+Environment=PATH=@PATH_ENV@
+# App không dùng .env. Biến riêng (REUP_API_TOKEN, REUP_MEDIA_ROOT, ...) nếu cần thì đặt ở tệp này, ngoài repo, quyền 600.
+# Dấu "-" = tệp không có thì bỏ qua.
+EnvironmentFile=-%h/.config/openreup/openreup.env
+ExecStart=@NODE_BIN@ server.mjs
+# server/index.mjs bắt SIGTERM -> shutdownTasks() gửi SIGINT cho tác vụ con rồi thoát 0.
+# mixed: SIGTERM chỉ tới tiến trình chính; tiến trình con còn sót sau đó mới bị SIGKILL.
+KillSignal=SIGTERM
+KillMode=mixed
+TimeoutStopSec=20
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

@@ -176,6 +176,23 @@ test("nghe thử: voice_tool.py ghi file vào data/voices/_preview tạm, lần 
   assert.deepEqual(fs.readdirSync(path.join(dir, "voices", "_preview")), files);
 });
 
+test("nghe thử giọng clone đã bị gỡ file (co-tien): rơi về co-gai-cute, không lỗi", async () => {
+  const q = (voice) => `/api/voices/preview?voice=${encodeURIComponent(voice)}&text=${encodeURIComponent("xin chào bạn")}`;
+  assert.equal((await get(q("vieneu-clone:co-tien"))).statusCode, 404, "chưa có co-gai-cute thì không có gì để thay");
+  fs.mkdirSync(path.join(dir, "voices"), { recursive: true });
+  fs.writeFileSync(path.join(dir, "voices", "co-gai-cute.wav"), "wav");
+  assert.ok(!fs.existsSync(path.join(dir, "voices", "co-tien.wav")));
+  const before = fs.existsSync(path.join(dir, "voices", "_preview")) ? fs.readdirSync(path.join(dir, "voices", "_preview")).length : 0;
+  const r = await get(q("vieneu-clone:co-tien"));
+  assert.equal(r.statusCode, 200, r.body);
+  // Cùng khóa cache với nghe thử co-gai-cute thật: không sinh thêm file thứ hai.
+  const files = fs.readdirSync(path.join(dir, "voices", "_preview"));
+  assert.equal(files.length, before + 1);
+  assert.equal((await get(q("vieneu-clone:co-gai-cute"))).statusCode, 200);
+  assert.equal(fs.readdirSync(path.join(dir, "voices", "_preview")).length, before + 1);
+  fs.rmSync(path.join(dir, "voices", "co-gai-cute.wav"));
+});
+
 test("đang lồng tiếng: xóa font / giọng -> 409, không xóa gì", async () => {
   const calls = [];
   const svc = createResourceService(resourceRepo, {

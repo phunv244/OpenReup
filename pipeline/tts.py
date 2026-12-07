@@ -32,6 +32,21 @@ def tts_will_use_gpu() -> bool:
 # Bước 4: Giọng đọc tiếng Việt (VieNeu-TTS chạy trên máy) — cache theo nội dung câu
 # ----------------------------------------------------------------------------
 VOICES_DIR = DATA_DIR / "voices"
+FALLBACK_CLONE_SLUG = "co-gai-cute"  # giọng thay thế khi file mẫu của 1 giọng clone đã bị xóa
+
+
+def resolve_clone_ref(slug: str, voices_dir: Optional[Path] = None) -> Path:
+    """File wav mẫu của giọng clone <slug>. File mất (giọng đã bị gỡ) -> cảnh báo và dùng co-gai-cute, không throw;
+    chỉ báo lỗi khi cả giọng thay thế cũng không có."""
+    vdir = voices_dir or VOICES_DIR
+    ref = vdir / f"{slug}.wav"
+    if ref.exists():
+        return ref
+    fb = vdir / f"{FALLBACK_CLONE_SLUG}.wav"
+    if not fb.exists():
+        raise FileNotFoundError(f"Không thấy file giọng mẫu {ref} (và cũng không có giọng thay thế {fb})")
+    log(f"[Giọng đọc] CẢNH BÁO: giọng clone '{slug}' không còn file mẫu ({ref}), dùng tạm '{FALLBACK_CLONE_SLUG}'.")
+    return fb
 
 
 class VieNeuEngine:
@@ -54,10 +69,7 @@ class VieNeuEngine:
         if kind == "vieneu-clone":
             if not re.fullmatch(r"[a-z0-9_-]+", name):
                 raise ValueError(f"Tên giọng clone không hợp lệ: {name!r}")
-            ref = VOICES_DIR / f"{name}.wav"
-            if not ref.exists():
-                raise FileNotFoundError(f"Không thấy file giọng mẫu {ref}")
-            self.ref_audio = str(ref)
+            self.ref_audio = str(resolve_clone_ref(name))
         elif kind == "vieneu" and name:
             self.preset = name
         else:

@@ -13,6 +13,7 @@ const VOICE_EXT = /^(mp3|wav|m4a|aac|flac|ogg|opus|mp4|mkv|webm|mov)$/;
 const validFontId = (v) => /^[a-z0-9][a-z0-9_-]{0,60}$/.test(String(v));
 const validSlug = (s) => /^[a-z0-9_-]{1,40}$/.test(String(s));
 const cloneId = (slug) => `vieneu-clone:${slug}`;
+const FALLBACK_VOICE = "vieneu-clone:co-gai-cute"; // thay thế khi giọng clone bị gỡ mất file
 // `asr.py list` khởi động Python (~300 ms) mỗi lần: giữ kết quả 30 s. Tải mô hình xong / đổi VAD thì bỏ ngay;
 // TTL chỉ để bắt thay đổi ngoài server (xóa tay thư mục mô hình, cài thêm gói Python).
 const ASR_LIST_TTL_MS = 30_000;
@@ -183,13 +184,19 @@ export function createResourceService(repo, { dub, project, sources, tasks }) {
 
     /** Máy đọc thử 1 câu; kết quả giữ lại theo (giọng, câu). Trả {ok:true, name} (file trong previewDir) hoặc lỗi của voice_tool.py. */
     async previewVoice(voice, rawText) {
-      const v = String(voice || "");
+      let v = String(voice || "");
       const text = String(rawText || "").trim().slice(0, 200);
       if (!validVoice(v) || !/\p{L}/u.test(text)) throw httpError(400, "Giọng hoặc câu nghe thử không hợp lệ.");
       let stamp = "";
       if (v.startsWith("vieneu-clone:")) {
-        const wav = repo.voiceWav(v.split(":")[1]);
-        if (!repo.exists(wav)) throw httpError(404, "Không tìm thấy giọng.");
+        let wav = repo.voiceWav(v.split(":")[1]);
+        if (!repo.exists(wav)) {
+          // Giọng clone đã bị gỡ (file mất): nghe thử bằng giọng thay thế, không báo lỗi.
+          console.warn(`[voices] giọng clone '${v}' không còn file mẫu, nghe thử bằng '${FALLBACK_VOICE}'.`);
+          v = FALLBACK_VOICE;
+          wav = repo.voiceWav(FALLBACK_VOICE.split(":")[1]);
+          if (!repo.exists(wav)) throw httpError(404, "Không tìm thấy giọng.");
+        }
         stamp = String(repo.mtimeMs(wav)); // clone lại cùng tên thì không phát bản nghe thử cũ
       }
       const key = crypto.createHash("sha1").update(`${v}|${stamp}|${text}`).digest("hex");

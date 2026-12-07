@@ -8,7 +8,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { pipeline } from "node:stream/promises";
-import { DATA_DIR, PY_SCRIPTS, ROOT, VENV_PYTHON, VOICES_DIR, VOICES_JSON, VOICE_PREVIEW_DIR, VOICE_TMP_DIR } from "../../config.mjs";
+import { DATA_DIR, PY_SCRIPTS, ROOT, VENV_PYTHON, VOICES_DIR, VOICES_JSON, VOICE_PREVIEW_DIR, VOICE_VISIBILITY_JSON, VOICE_TMP_DIR } from "../../config.mjs";
 import { validFontFamily } from "../../lib/fonts.mjs";
 import { execFileP, nowIso, readJson, writeJson } from "../../lib/util.mjs";
 
@@ -179,6 +179,7 @@ export const resourceRepo = {
     return voices;
   },
   readVoicesRaw: () => readJson(VOICES_JSON, []),
+  readVoiceVisibility: () => readJson(VOICE_VISIBILITY_JSON, null),
   writeVoices: (voices) => writeJson(VOICES_JSON, voices),
   voiceSlug: (name, taken) => slugify(name, taken, { max: 32, fallback: "giong" }),
 

@@ -13,3 +13,15 @@ export const PRESET_VOICES = [
     ["Mỹ Duyên", "female", "Nam · đọc truyện"], ["Kim Thanh", "female", "Nam · đọc truyện"],
   ].map(([name, gender, desc]) => P("vieneu", `vieneu:${name}`, name, gender, desc)),
 ];
+
+/**
+ * Lọc giọng có sẵn theo cờ ẩn (data/voice-visibility.json). Chỉ ẩn khỏi danh sách chọn, không xóa mô hình:
+ * id ẩn vẫn hợp lệ (validVoice) nên dự án cũ đang dùng giọng đó vẫn chạy.
+ * Bật lại tất cả: đặt "enabled": false trong file, hoặc biến môi trường REUP_SHOW_ALL_VOICES=1.
+ */
+export function visiblePresets(config, env = process.env) {
+  if (String(env.REUP_SHOW_ALL_VOICES || "") === "1") return PRESET_VOICES;
+  if (!config || config.enabled === false || !Array.isArray(config.hidden)) return PRESET_VOICES;
+  const hidden = new Set(config.hidden);
+  return PRESET_VOICES.filter((v) => !hidden.has(v.id));
+}

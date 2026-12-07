@@ -3,7 +3,7 @@ import crypto from "node:crypto";
 import path from "node:path";
 import { checkSubStyle } from "../../lib/fonts.mjs";
 import { httpError, nowIso, validModelId, validSubcover, validVoice } from "../../lib/util.mjs";
-import { PRESET_VOICES } from "./presets.mjs";
+import { visiblePresets } from "./presets.mjs";
 
 
 export const FONT_EXTS = ["ttf", "otf", "ttc", "otc"];
@@ -109,7 +109,7 @@ export function createResourceService(repo, { dub, project, sources, tasks }) {
     },
 
     /* ---------- Giọng đọc ---------- */
-    voices: () => ({ clones: listClones().map((v) => ({ ...v, id: cloneId(v.slug), kind: "clone" })), presets: PRESET_VOICES }),
+    voices: () => ({ clones: listClones().map((v) => ({ ...v, id: cloneId(v.slug), kind: "clone" })), presets: visiblePresets(repo.readVoiceVisibility()) }),
 
     /** Nhận file âm thanh/video tải lên vào thư mục tạm; trả mã để gọi createVoice({ upload }). */
     async uploadVoice(stream, ext, contentLength) {

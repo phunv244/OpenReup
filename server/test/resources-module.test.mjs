@@ -176,6 +176,26 @@ test("nghe thử: voice_tool.py ghi file vào data/voices/_preview tạm, lần 
   assert.deepEqual(fs.readdirSync(path.join(dir, "voices", "_preview")), files);
 });
 
+test("cờ ẩn giọng VieNeu: chỉ còn giọng giữ lại trong danh sách, bật lại được, giọng ẩn vẫn nghe thử/dùng được", async () => {
+  const visFile = path.join(dir, "voice-visibility.json");
+  const ids = async () => (await get("/api/voices")).json().presets.map((v) => v.id);
+  const all = await ids();
+  assert.equal(all.length, 25, "không có file cờ thì hiện đủ 25 giọng");
+
+  fs.writeFileSync(visFile, JSON.stringify({ enabled: true, hidden: all.filter((id) => !["vieneu:Thiện Minh", "vieneu:Ngọc Huyền", "vieneu:Hải Đăng"].includes(id)) }));
+  assert.deepEqual((await ids()).sort(), ["vieneu:Hải Đăng", "vieneu:Ngọc Huyền", "vieneu:Thiện Minh"].sort());
+
+  // Giọng ẩn chỉ biến khỏi danh sách: vẫn hợp lệ để dự án cũ chạy / nghe thử.
+  const r = await get(`/api/voices/preview?voice=${encodeURIComponent("vieneu:Adam bựa")}&text=${encodeURIComponent("xin chào")}`);
+  assert.equal(r.statusCode, 200, r.body);
+
+  fs.writeFileSync(visFile, JSON.stringify({ enabled: false, hidden: all }));
+  assert.equal((await ids()).length, 25, "enabled=false bật lại tất cả");
+  fs.writeFileSync(visFile, "không phải json");
+  assert.equal((await ids()).length, 25, "file hỏng thì không ẩn gì");
+  fs.rmSync(visFile);
+});
+
 test("đang lồng tiếng: xóa font / giọng -> 409, không xóa gì", async () => {
   const calls = [];
   const svc = createResourceService(resourceRepo, {

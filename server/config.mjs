@@ -57,6 +57,8 @@ export const DUBBED_JSON = path.join(DATA_DIR, "dubbed.json");
 export const DUB_PROJECTS_DIR = path.join(DATA_DIR, "dub_projects");
 export const VIDEO_PROJECTS_JSON = path.join(DATA_DIR, "video_projects.json"); // {rel_path: project_id}
 export const VOICES_JSON = path.join(DATA_DIR, "voices.json");
+/** Cờ ẩn giọng VieNeu có sẵn khỏi danh sách chọn: {"enabled": bool, "hidden": ["vieneu:<tên>"]}. Chỉ ẩn khỏi danh sách, mô hình/dự án cũ vẫn dùng được. */
+export const VOICE_VISIBILITY_JSON = path.join(DATA_DIR, "voice-visibility.json");
 export const VOICES_DIR = path.join(DATA_DIR, "voices");
 export const VOICE_TMP_DIR = path.join(VOICES_DIR, "_tmp");
 export const VOICE_PREVIEW_DIR = path.join(VOICES_DIR, "_preview");

@@ -1,4 +1,5 @@
 """Bước 3 (phụ): phân biệt người nói và gán giọng cho từng nhân vật (mỗi nhân vật 1 giọng)."""
+import os
 from pathlib import Path
 from typing import TYPE_CHECKING, Dict, List, Optional
 
@@ -17,6 +18,20 @@ AUTO_VOICES = {
     "female": ["vieneu:Ngọc Huyền", "vieneu:Trúc Ly", "vieneu:Quỳnh Anh", "vieneu:Ngọc Trân",
                "vieneu:Mai Anh", "vieneu:Mỹ Duyên", "vieneu:Thùy Dung", "vieneu:Đoan Trang"],
 }
+
+
+def selectable_voices(gender: str) -> List[str]:
+    """AUTO_VOICES[gender] trừ giọng đã ẩn trong data/voice-visibility.json (cùng quy ước với server:
+    "enabled": false hoặc REUP_SHOW_ALL_VOICES=1 thì không ẩn gì)."""
+    pool = AUTO_VOICES[gender]
+    if os.environ.get("REUP_SHOW_ALL_VOICES") == "1":
+        return pool
+    cfg = read_json(VOICES_DIR.parent / "voice-visibility.json", None)
+    if not isinstance(cfg, dict) or cfg.get("enabled") is False or not isinstance(cfg.get("hidden"), list):
+        return pool
+    hidden = set(cfg["hidden"])
+    return [v for v in pool if v not in hidden]
+
 
 DIAR_WINDOW_SEC = 600.0     # đọc audio gốc từng cửa sổ 10 phút: video 90 tiếng cũng không tràn RAM
 
@@ -171,7 +186,8 @@ def auto_voice_map(segments: List[Dict], main_voice: str, project_voices: Option
                    fixed: Optional[Dict[str, str]] = None) -> Dict[str, Dict]:
     """{"NV1": {"voice", "gender", "f0", "lines"}, ...}: NV1 (nói nhiều nhất) giữ giọng đã chọn. Nhân vật khác
     nhận giọng chưa dùng, cùng giới tính đoán từ cao độ (> FEMALE_F0 Hz: nữ/trẻ em): ưu tiên giọng của dự án
-    (để đồng bộ với kênh), hết mới lấy giọng VieNeu có sẵn."""
+    (để đồng bộ với kênh), hết mới lấy giọng VieNeu có sẵn chưa bị ẩn. Giọng ẩn không bao giờ được tự chọn;
+    giọng người dùng đã chọn (giọng chính, giọng dự án, giọng nhân vật) vẫn giữ nguyên."""
     import numpy as np
 
     mine = [v for v in project_voices or [] if v != main_voice]
@@ -198,8 +214,8 @@ def auto_voice_map(segments: List[Dict], main_voice: str, project_voices: Option
             other = "male" if gender == "female" else "female"
             pool = (
                 [v for v in mine if v not in used and voice_gender(v) in (gender, "")]
-                or [v for v in AUTO_VOICES[gender] if v not in used]
-                or [v for v in mine + AUTO_VOICES[other] if v not in used]
+                or [v for v in selectable_voices(gender) if v not in used]
+                or [v for v in mine + selectable_voices(other) if v not in used]
                 or [main_voice]
             )
             voice = pool[0]

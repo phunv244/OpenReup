@@ -195,6 +195,36 @@ def test_cluster_speakers_and_voice_map():
     assert speakers.match_characters([{"start": 0, "end": 2, "speaker": "NV1", "who": "江云"}], chars, set()) == {}
 
 
+def test_auto_voices_skip_hidden():
+    segs = [{"start": i * 5, "end": i * 5 + 5 - i * 0.5, "speaker": f"NV{i + 1}", "_f0": 280 if i % 2 else 120}
+            for i in range(6)]
+    # Dùng đúng file cấu hình đang ship trong repo
+    shipped = Path(__file__).resolve().parents[2] / "data" / "voice-visibility.json"
+    cfg = json.loads(shipped.read_text(encoding="utf-8"))
+    target = tts.VOICES_DIR.parent / "voice-visibility.json"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    old_env = os.environ.pop("REUP_SHOW_ALL_VOICES", None)
+    try:
+        target.write_text(json.dumps(cfg, ensure_ascii=False), encoding="utf-8")
+        assert speakers.selectable_voices("male") == ["vieneu:Thiện Minh", "vieneu:Hải Đăng"]
+        assert speakers.selectable_voices("female") == ["vieneu:Ngọc Huyền"]
+        vm = speakers.auto_voice_map(segs, "vieneu-clone:longtieng")
+        picked = {v["voice"] for v in vm.values()}
+        assert not picked & set(cfg["hidden"]), vm
+        # Giọng đã ẩn nhưng người dùng chọn sẵn cho nhân vật thì vẫn giữ
+        vm = speakers.auto_voice_map(segs, "vieneu-clone:longtieng", None, {"NV2": "vieneu:Mai Anh"})
+        assert vm["NV2"]["voice"] == "vieneu:Mai Anh", vm
+        os.environ["REUP_SHOW_ALL_VOICES"] = "1"
+        assert speakers.selectable_voices("female") == speakers.AUTO_VOICES["female"]
+        del os.environ["REUP_SHOW_ALL_VOICES"]
+        target.write_text(json.dumps({**cfg, "enabled": False}), encoding="utf-8")
+        assert speakers.selectable_voices("male") == speakers.AUTO_VOICES["male"]
+    finally:
+        target.unlink(missing_ok=True)
+        if old_env is not None:
+            os.environ["REUP_SHOW_ALL_VOICES"] = old_env
+
+
 def test_segments_db_roundtrip():
     old = store.DB_PATH
     with tempfile.TemporaryDirectory() as tmp:

@@ -1,0 +1,28 @@
+{
+  "enabled": true,
+  "note": "Ẩn giọng VieNeu có sẵn khỏi danh sách chọn (không xóa mô hình). Bật lại: enabled=false hoặc REUP_SHOW_ALL_VOICES=1.",
+  "hidden": [
+    "vieneu:Thiền Tâm Đức",
+    "vieneu:Adam bựa",
+    "vieneu:Quang Sơn",
+    "vieneu:Minh Đức",
+    "vieneu:Phạm Tuyên",
+    "vieneu:Thái Sơn",
+    "vieneu:Xuân Vĩnh",
+    "vieneu:Thanh Bình",
+    "vieneu:Minh Triết",
+    "vieneu:Đức Trí",
+    "vieneu:Adam",
+    "vieneu:Quốc Tuấn",
+    "vieneu:Trúc Ly",
+    "vieneu:Quỳnh Anh",
+    "vieneu:Mai Anh",
+    "vieneu:Thùy Dung",
+    "vieneu:Ngọc Trân",
+    "vieneu:Ngọc Linh",
+    "vieneu:Đoan Trang",
+    "vieneu:Thục Đoan",
+    "vieneu:Mỹ Duyên",
+    "vieneu:Kim Thanh"
+  ]
+}

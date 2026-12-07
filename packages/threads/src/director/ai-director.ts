@@ -274,7 +274,7 @@ export function buildCommentSegments(
     maxPages: 2,
   });
   const effectiveCommentPages = commentPages.length > 0 ? commentPages : [comment.text];
-  const spokenPages = toSpokenPages(comment.text, effectiveCommentPages);
+  const spokenPages = toSpokenPages(comment.text, effectiveCommentPages, comment.likes);
   const segments: DirectorSegment[] = [];
 
   for (let pIdx = 0; pIdx < effectiveCommentPages.length; pIdx += 1) {
@@ -395,7 +395,7 @@ export class AIDirectorService {
     const effectivePostPages =
       postPages.length > 0 ? postPages : [post.rawText.trim() || 'Bài viết trên Threads'];
 
-    const spokenPages = toSpokenPages(post.rawText, effectivePostPages);
+    const spokenPages = toSpokenPages(post.rawText, effectivePostPages, post.metrics.likes);
     for (let i = 0; i < effectivePostPages.length; i += 1) {
       const pageText = effectivePostPages[i]!;
       const normalized = normalizeVietnameseTtsText(spokenPages[i]!);

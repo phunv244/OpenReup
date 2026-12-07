@@ -3,9 +3,9 @@ import { buildCommentSegments } from '../../src/director/ai-director.js';
 import { normalizeVietnameseTtsText } from '../../src/director/tts-normalizer.js';
 import { makePostWithComments } from '../helpers-comments.js';
 
-const speak = (text: string) => {
+const speak = (text: string, likes = 1000) => {
   const post = makePostWithComments(1);
-  return buildCommentSegments(post, { ...post.topReplies[0]!, text }, 1);
+  return buildCommentSegments(post, { ...post.topReplies[0]!, text, likes }, 1);
 };
 
 describe('H-05: metadata và số trong bình luận', () => {
@@ -36,6 +36,37 @@ describe('H-05: metadata và số trong bình luận', () => {
 
   it('số nằm giữa nội dung vẫn đọc', () => {
     expect(speak('Năm\n2024\nvui quá')[0]!.ttsText).toBe('Năm 2024 vui quá');
+  });
+
+  it.each([
+    ['Đang trả lời @abc 500k', 'năm trăm nghìn'],
+    ['Đang trả lời @abc\n500k', 'năm trăm nghìn'],
+    ['Đang trả lời @abc\n3 giờ\n500k', 'năm trăm nghìn'],
+    ['Lương mình có\n500k', 'Lương mình có năm trăm nghìn'],
+    ['Mình sinh năm\n1998', 'Mình sinh năm 1998'],
+    ['Bao nhiêu tuổi?\n25', 'Bao nhiêu tuổi? 25'],
+    ['Đáp án là\n12', 'Đáp án là 12'],
+    ['3 giờ\nsáng rồi mà vẫn chưa ngủ', '3 giờ sáng rồi mà vẫn chưa ngủ'],
+    ['3 giờ\n500k', '3 giờ năm trăm nghìn'],
+  ])('không mất số trong lời đọc: %j', (text, spoken) => {
+    expect(speak(text).map((s) => s.ttsText).join(' ')).toBe(spoken);
+  });
+
+  it.each([
+    ['Đang trả lời @x\n3 giờ\nMình đồng ý nha.\n12', 1000],
+    ['3 giờ\nMình đồng ý nha.\n12\n3', 1000],
+    ['Mình đồng ý nha.\n12', 12],
+    ['Mình đồng ý nha.\n12\n3', 12],
+    ['Mình đồng ý nha.\n1,2K', 1234],
+    ['Mình đồng ý nha.\n1.234', 1234],
+    ['Đang trả lời @x\nMình đồng ý nha.\n12', 12],
+  ])('vẫn bỏ giờ/số like khi có bằng chứng: %j (%i like)', (text, likes) => {
+    expect(speak(text, likes)[0]!.ttsText).toBe('Mình đồng ý nha.');
+  });
+
+  it('số cuối không khớp lượt thích được đọc; chỉ bỏ từ dòng khớp trở đi', () => {
+    expect(speak('Mình đồng ý nha.\n1,2K', 5000)[0]!.ttsText).toBe('Mình đồng ý nha. một phẩy hai nghìn');
+    expect(speak('Giá là\n500k\n12', 12)[0]!.ttsText).toBe('Giá là năm trăm nghìn');
   });
 
   it.each([

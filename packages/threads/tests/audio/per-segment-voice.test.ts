@@ -44,3 +44,45 @@ describe('TtsEngineService: giọng riêng từng đoạn', () => {
     ]);
   });
 });
+
+describe('TtsEngineService: voiceParts (lời trích đọc bằng giọng khác)', () => {
+  it('đọc từng phần bằng giọng riêng, ghép thành 1 wav, cộng dồn mốc thời gian từng từ', async () => {
+    const { execFileSync } = await import('node:child_process');
+    const { resolveFfmpegBin } = await import('../../src/audio/ffmpeg-mastering.js');
+    const { readWavPcmStats } = await import('../../src/audio/tts-engine.js');
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'tts-parts-'));
+    try {
+      const seen: string[] = [];
+      const adapter: TtsBackendAdapter = {
+        backend: 'vieneu_gpu',
+        synthesize: (req: TtsBackendRequest) => {
+          seen.push(`${req.voiceId}|${req.segment.ttsText}`);
+          const sec = req.segment.ttsText.length > 5 ? 1 : 0.5;
+          execFileSync(resolveFfmpegBin(), ['-y', '-v', 'error', '-f', 'lavfi', '-i', `sine=frequency=440:duration=${sec}:sample_rate=48000`, '-ac', '1', req.outputPath]);
+          return Promise.resolve({ wavPath: req.outputPath, sampleRate: 48000 as const, channels: 1, numSamples: sec * 48000, durationMs: sec * 1000 });
+        },
+      };
+      const engine = new TtsEngineService({ adapters: [adapter] });
+      const res = await engine.synthesizeSegments(
+        [{
+          segmentId: 'c1', kind: 'COMMENT', ttsText: 'ông bảo đi ngủ nhé',
+          voiceId: 'Thiện Minh',
+          voiceParts: [
+            { text: 'ông bảo', voiceId: 'Thiện Minh' },
+            { text: 'đi ngủ đi con', voiceId: 'vieneu-clone:ong-lao' },
+          ],
+        }],
+        { outputDir: dir },
+      );
+      expect(seen).toEqual(['Thiện Minh|ông bảo', 'vieneu-clone:ong-lao|đi ngủ đi con']);
+      const seg = res.audioSegments[0]!;
+      const stats = await readWavPcmStats(seg.wavPath);
+      expect(Math.abs(stats.durationMs - 2000)).toBeLessThan(30);
+      const starts = seg.wordTimings.map((w) => w.startMs);
+      expect(starts).toEqual([...starts].sort((a, b) => a - b));
+      expect(seg.wordTimings.at(-1)!.endMs).toBeGreaterThan(1900);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+});

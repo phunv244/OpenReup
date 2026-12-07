@@ -134,6 +134,27 @@ export async function readWavPcmStats(wavPath: string): Promise<WavPcmStats> {
   };
 }
 
+/** Concatenates same-format TTS wavs (48 kHz) into one file; used for lines read by different voices. */
+export async function concatPartWavs(
+  inputs: readonly string[],
+  outputPath: string,
+): Promise<Omit<TtsBackendResponse, 'wordTimings'>> {
+  const args = ['-y', '-v', 'error'];
+  for (const f of inputs) args.push('-i', f);
+  const chain = inputs.map((_, i) => `[${i}:a]aresample=${AUDIO_SAMPLE_RATE},aformat=sample_fmts=s16:channel_layouts=mono[a${i}]`).join(';');
+  const join = inputs.map((_, i) => `[a${i}]`).join('');
+  args.push('-filter_complex', `${chain};${join}concat=n=${inputs.length}:v=0:a=1[out]`, '-map', '[out]', '-c:a', 'pcm_s16le', outputPath);
+  await execFileAsync(resolveFfmpegBin(), args);
+  const stats = await readWavPcmStats(outputPath);
+  return {
+    wavPath: outputPath,
+    sampleRate: AUDIO_SAMPLE_RATE,
+    channels: stats.channels,
+    numSamples: stats.numSamples,
+    durationMs: stats.durationMs,
+  };
+}
+
 export function estimateWordTimings(text: string, durationMs: number): WordTimingMs[] {
   const tokens = text
     .trim()
@@ -403,29 +424,77 @@ export class TtsEngineService {
         const safeName = segment.segmentId.replace(/[^A-Za-z0-9_-]/g, '_');
         const outputPath = path.join(options.outputDir, `${String(i).padStart(2, '0')}_${safeName}.wav`);
 
-        let synthesized: { res: TtsBackendResponse; backend: TtsBackend } | null = null;
         // Giọng riêng của đoạn không dùng chung mẫu clone mặc định (ref_audio sẽ đè preset)
         const segmentVoiceId: VoiceId = segment.voiceId ?? voiceId;
         const segmentRefAudioPath = segment.voiceId ? undefined : options.refAudioPath;
 
-        for (const adapter of this.adapters) {
-          try {
-            const res = await adapter.synthesize({
-              segment,
-              voiceId: segmentVoiceId,
-              refAudioPath: segmentRefAudioPath,
-              outputPath,
-              timeoutMs,
-            });
-            synthesized = { res, backend: adapter.backend };
-            lastBackendUsed = adapter.backend;
-            break;
-          } catch (error) {
-            fallbackHistory.push({
-              backend: adapter.backend,
-              reason: error instanceof Error ? error.message : String(error),
-            });
+        const runOne = async (
+          seg: TtsSegmentInput,
+          vid: VoiceId,
+          ref: string | undefined,
+          out: string,
+        ): Promise<{ res: TtsBackendResponse; backend: TtsBackend } | null> => {
+          for (const adapter of this.adapters) {
+            try {
+              const res = await adapter.synthesize({
+                segment: seg,
+                voiceId: vid,
+                refAudioPath: ref,
+                outputPath: out,
+                timeoutMs,
+              });
+              lastBackendUsed = adapter.backend;
+              return { res, backend: adapter.backend };
+            } catch (error) {
+              fallbackHistory.push({
+                backend: adapter.backend,
+                reason: error instanceof Error ? error.message : String(error),
+              });
+            }
           }
+          return null;
+        };
+
+        let synthesized: { res: TtsBackendResponse; backend: TtsBackend } | null;
+        const parts = segment.voiceParts ?? [];
+        if (parts.length > 1) {
+          const partResults: Array<{ res: TtsBackendResponse; text: string }> = [];
+          synthesized = null;
+          for (let p = 0; p < parts.length; p += 1) {
+            const part = parts[p]!;
+            const partOut = path.join(options.outputDir, `${String(i).padStart(2, '0')}_${safeName}_p${p}.wav`);
+            const r = await runOne({ ...segment, ttsText: part.text, voiceParts: undefined }, part.voiceId, undefined, partOut);
+            if (!r) {
+              partResults.length = 0;
+              break;
+            }
+            partResults.push({ res: r.res, text: part.text });
+            synthesized = r;
+          }
+          if (synthesized && partResults.length === parts.length) {
+            const merged = await concatPartWavs(
+              partResults.map((x) => x.res.wavPath),
+              outputPath,
+            );
+            let cursor = 0;
+            const timings: WordTimingMs[] = [];
+            for (const x of partResults) {
+              const wt =
+                x.res.wordTimings && x.res.wordTimings.length > 0
+                  ? x.res.wordTimings
+                  : estimateWordTimings(x.text, x.res.durationMs);
+              for (const w of wt) timings.push({ word: w.word, startMs: w.startMs + cursor, endMs: w.endMs + cursor });
+              cursor += x.res.durationMs;
+            }
+            synthesized = {
+              backend: synthesized.backend,
+              res: { ...merged, wordTimings: timings, trimmedLeadingMs: partResults[0]!.res.trimmedLeadingMs ?? 0 },
+            };
+          } else {
+            synthesized = null;
+          }
+        } else {
+          synthesized = await runOne(segment, segmentVoiceId, segmentRefAudioPath, outputPath);
         }
 
         if (!synthesized) {

@@ -177,9 +177,16 @@ export const EDGE_TTS_FALLBACK_VOICE_IDS = [
 
 export const DEFAULT_VOICE_ID = 'Adam bựa' as const;
 
-export const VoiceIdSchema = z.enum([
-  ...VIENEU_VOICE_IDS,
-  ...EDGE_TTS_FALLBACK_VOICE_IDS,
+/** `vieneu-clone:<slug>` -> `data/voices/<slug>.wav` (voices registered in Resources). */
+export type CloneVoiceId = `vieneu-clone:${string}`;
+export const CloneVoiceIdSchema = z
+  .string()
+  .regex(/^vieneu-clone:[a-z0-9_-]{1,40}$/, 'clone voice must look like vieneu-clone:<slug>')
+  .transform((v) => v as CloneVoiceId);
+
+export const VoiceIdSchema = z.union([
+  z.enum([...VIENEU_VOICE_IDS, ...EDGE_TTS_FALLBACK_VOICE_IDS]),
+  CloneVoiceIdSchema,
 ]);
 export type VoiceId = z.infer<typeof VoiceIdSchema>;
 

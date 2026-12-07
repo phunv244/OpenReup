@@ -10,6 +10,7 @@ import {
 } from '../contracts/common.js';
 import type { NormalizedThreadsPost } from '../contracts/threads-post.js';
 import type { AIDirectorOutput } from '../contracts/ai-director.js';
+import { applyAutoVoices } from '../director/voice-assignment.js';
 import { AIDirectorService } from '../director/index.js';
 import { TtsEngineService, type TtsBackendAdapter } from '../audio/tts-engine.js';
 import { mixMasterAudio } from '../audio/ffmpeg-mastering.js';
@@ -45,6 +46,8 @@ export interface RunThreadsVideoPipelineOptions {
   voiceId?: VoiceId;
   /** Giọng theo tác giả: `{ handle: voiceId }` (handle không phân biệt hoa thường, bỏ `@`). Tác giả không có trong map dùng `voiceId`. */
   voiceMap?: Readonly<Record<string, VoiceId>>;
+  /** Tự gán giọng theo analysis-voice.md §7c (giới tính, nam luân phiên, trích lời nhân vật). Mặc định bật; `false` = chỉ dùng giọng mặc định/`voiceMap`. */
+  autoVoices?: boolean;
   refAudioPath?: string;
   theme?: Theme;
   fps?: Fps;
@@ -92,6 +95,8 @@ export interface RunThreadsVideoPipelineResult {
     estimatedCostUsd: number;
   };
   comments: RunThreadsVideoCommentsReport;
+  /** Giọng đã dùng cho từng đoạn (kể cả các phần lời trích đọc bằng giọng khác). */
+  voices: Array<{ segmentId: string; authorHandle: string; voiceId: VoiceId; parts?: Array<{ text: string; voiceId: VoiceId }> }>;
 }
 
 /** Gán `voiceId` theo tác giả cho từng đoạn; đoạn không có trong map giữ nguyên (dùng giọng mặc định). */
@@ -109,6 +114,18 @@ export function applyVoiceMap<T extends { authorHandle: string }>(
     const voiceId = byHandle.get(seg.authorHandle.replace(/^@/, '').toLowerCase());
     return voiceId ? { ...seg, voiceId } : { ...seg };
   });
+}
+
+/** Giọng cho từng đoạn: tự gán (nếu bật) rồi `voiceMap` ghi đè theo tác giả. */
+export function prepareSegmentVoices<
+  T extends { segmentId: string; kind: 'MAIN_POST' | 'COMMENT' | 'CTA_OUTRO'; authorHandle: string; ttsText: string; voiceId?: VoiceId },
+>(
+  segments: readonly T[],
+  options: Pick<RunThreadsVideoPipelineOptions, 'voiceMap' | 'autoVoices'>,
+): Array<T & { voiceId?: VoiceId; voiceParts?: Array<{ text: string; voiceId: VoiceId }> }> {
+  const locked = new Set(Object.keys(options.voiceMap ?? {}).map((h) => h.replace(/^@/, '').toLowerCase()));
+  const auto = options.autoVoices === false ? segments.map((s) => ({ ...s })) : applyAutoVoices(segments, { lockedHandles: locked });
+  return applyVoiceMap(auto, options.voiceMap);
 }
 
 export async function runThreadsVideoPipeline(
@@ -187,7 +204,7 @@ export async function runThreadsVideoPipeline(
   const ttsOutputDir = path.join(workDir, 'tts');
   await mkdir(ttsOutputDir, { recursive: true });
 
-  const ttsResult = await ttsEngine.synthesizeSegments(applyVoiceMap(initialScript.segments, options.voiceMap), {
+  const ttsResult = await ttsEngine.synthesizeSegments(prepareSegmentVoices(initialScript.segments, options), {
     voiceId,
     refAudioPath,
     outputDir: ttsOutputDir,
@@ -205,7 +222,7 @@ export async function runThreadsVideoPipeline(
     maxComments: requestedComments,
     synthesize: (segments, round) =>
       ttsEngine
-        .synthesizeSegments(applyVoiceMap(segments, options.voiceMap), {
+        .synthesizeSegments(prepareSegmentVoices(segments, options), {
           voiceId,
           refAudioPath,
           outputDir: path.join(ttsOutputDir, `fit_${round}`),
@@ -333,5 +350,11 @@ export async function runThreadsVideoPipeline(
       estimatedCostUsd: directorScript.estimatedCostUsd,
     },
     comments,
+    voices: prepareSegmentVoices(directorScript.segments, options).map((seg) => ({
+      segmentId: seg.segmentId,
+      authorHandle: seg.authorHandle,
+      voiceId: seg.voiceId ?? voiceId,
+      ...(seg.voiceParts ? { parts: seg.voiceParts } : {}),
+    })),
   };
 }

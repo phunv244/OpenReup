@@ -5,6 +5,7 @@ import {
   StickerAnimationSchema,
   StickerCodeSchema,
   StickerPositionSchema,
+  VoiceIdSchema,
 } from './common.js';
 
 export const AudioCueDraftSchema = z.object({
@@ -37,6 +38,8 @@ export const DirectorSegmentSchema = z.object({
   displayText: z.string().min(1),
   ttsText: z.string().min(1),
   imageIndexes: z.array(z.number().int().nonnegative()).default([]),
+  /** Manual voice for this segment (wins over automatic assignment). */
+  voiceId: VoiceIdSchema.optional(),
   audioCues: z.array(AudioCueDraftSchema).default([]),
   visualCues: z.array(VisualCueDraftSchema).default([]),
 });

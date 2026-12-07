@@ -46,6 +46,8 @@ export interface TtsSegmentInput {
   sourceCommentId?: string;
   /** Giọng riêng của đoạn (vd. theo tác giả bình luận); bỏ trống = dùng `SynthesizeVoiceOptions.voiceId`. */
   voiceId?: VoiceId;
+  /** Lines of the segment read by different voices (quoted speech); concatenated into one audio. */
+  voiceParts?: ReadonlyArray<{ text: string; voiceId: VoiceId }>;
 }
 
 export interface SynthesizedSegmentAudio {

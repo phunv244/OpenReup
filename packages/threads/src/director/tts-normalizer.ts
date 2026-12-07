@@ -1,7 +1,7 @@
 export interface TtsReplacementRecord {
   from: string;
   to: string;
-  category: 'currency' | 'date' | 'time' | 'measure' | 'percent' | 'slang' | 'emoji_strip';
+  category: 'currency' | 'date' | 'time' | 'measure' | 'percent' | 'slang' | 'emoji_strip' | 'meta_strip';
 }
 
 export interface NormalizedTtsResult {
@@ -117,6 +117,9 @@ export const VN_SLANG_DICTIONARY: Readonly<Record<string, string>> = {
   t: 'tôi',
   m: 'mày',
   r: 'rồi',
+  vk: 'vợ',
+  ck: 'chồng',
+  ng: 'người',
   j: 'gì',
 };
 
@@ -146,6 +149,21 @@ export function normalizeVietnameseTtsText(rawText: string): NormalizedTtsResult
   const displayText = rawText;
   const replacements: TtsReplacementRecord[] = [];
   let text = rawText;
+
+  // 0. Never read UI metadata: "Đang trả lời @x", timestamps alone on a line ("3 giờ"), bare like counts.
+  text = text
+    .replace(/Đang trả lời\s+@?[\w.]+/giu, (m) => {
+      replacements.push({ from: m, to: '', category: 'meta_strip' });
+      return ' ';
+    })
+    .replace(/^\s*\d+\s*(?:giờ|phút|ngày|tuần|h|m)\s*$/gimu, (m) => {
+      replacements.push({ from: m.trim(), to: '', category: 'meta_strip' });
+      return ' ';
+    })
+    .replace(/^\s*\d+(?:[.,]\d+)?\s*[KkMm]?\s*$/gmu, (m) => {
+      replacements.push({ from: m.trim(), to: '', category: 'meta_strip' });
+      return ' ';
+    });
 
   // 1. Dates: dd/mm/yyyy or dd/mm (only valid calendar day 1..31, month 1..12)
   text = text.replace(

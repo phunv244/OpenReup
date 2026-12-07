@@ -8,7 +8,7 @@ import {
   runReupThreadsPipeline,
 } from './code-mode/reup.js';
 import { scrapeThreadsPost } from './code-mode/scraper.js';
-import { VoiceIdSchema } from './contracts/common.js';
+import { EDGE_TTS_FALLBACK_VOICE_IDS, VIENEU_VOICE_IDS, VoiceIdSchema } from './contracts/common.js';
 import type { Fps, Theme, VoiceId } from './contracts/common.js';
 import { resolveOpenReupMediaRoot, resolveThreadsDownloadsDir } from './paths.js';
 
@@ -66,7 +66,7 @@ function strFlag(flags: Record<string, string | boolean>, key: string): string |
 export function parseVoiceId(raw: string, flag = '--voice'): VoiceId {
   const parsed = VoiceIdSchema.safeParse(raw.trim());
   if (!parsed.success) {
-    throw new Error(`${flag}: giọng "${raw}" không tồn tại. Giọng hợp lệ: ${VoiceIdSchema.options.join(', ')}`);
+    throw new Error(`${flag}: giọng "${raw}" không tồn tại. Giọng hợp lệ: ${[...VIENEU_VOICE_IDS, ...EDGE_TTS_FALLBACK_VOICE_IDS].join(', ')}, vieneu-clone:<slug>`);
   }
   return parsed.data;
 }
@@ -183,6 +183,7 @@ export async function runCli(argv: readonly string[]): Promise<number> {
       jobId,
       voiceId,
       voiceMap,
+      autoVoices: boolFlag(flags, 'auto-voices', true),
       refAudioPath: strFlag(flags, 'ref-audio'),
       theme,
       fps,

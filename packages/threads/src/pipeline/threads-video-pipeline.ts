@@ -127,10 +127,11 @@ export function prepareSegmentVoices<
   T extends { segmentId: string; kind: 'MAIN_POST' | 'COMMENT' | 'CTA_OUTRO'; authorHandle: string; ttsText: string; voiceId?: VoiceId },
 >(
   segments: readonly T[],
-  options: Pick<RunThreadsVideoPipelineOptions, 'voiceId' | 'voiceMap' | 'autoVoices'>,
+  options: Pick<RunThreadsVideoPipelineOptions, 'voiceId' | 'voiceMap' | 'autoVoices' | 'refAudioPath'>,
 ): Array<T & { voiceId?: VoiceId; voiceParts?: Array<{ text: string; voiceId: VoiceId }> }> {
   const locked = new Set(Object.keys(options.voiceMap ?? {}).map((h) => h.replace(/^@/, '').toLowerCase()));
-  const useAuto = options.autoVoices !== false && !options.voiceId;
+  // Một mẫu giọng đưa vào tay cũng là chọn giọng: tự gán sẽ bỏ qua mẫu đó.
+  const useAuto = options.autoVoices !== false && !options.voiceId && !options.refAudioPath;
   const auto = useAuto ? applyAutoVoices(segments, { lockedHandles: locked }) : segments.map((s) => ({ ...s }));
   return applyVoiceMap(auto, options.voiceMap);
 }

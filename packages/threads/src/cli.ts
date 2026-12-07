@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runThreadsVideoPipeline } from './code-mode/pipeline.js';
@@ -11,7 +12,8 @@ import { scrapeThreadsPost } from './code-mode/scraper.js';
 import { MediaShowSchema, type MediaShow } from './contracts/ai-director.js';
 import { EDGE_TTS_FALLBACK_VOICE_IDS, VIENEU_VOICE_IDS, VoiceIdSchema } from './contracts/common.js';
 import type { Fps, Theme, VoiceId } from './contracts/common.js';
-import { resolveOpenReupMediaRoot, resolveThreadsDownloadsDir } from './paths.js';
+import { resolveVieneuVoice } from './audio/voice-resolver.js';
+import { resolveOpenReupDataDir, resolveOpenReupMediaRoot, resolveThreadsDownloadsDir } from './paths.js';
 
 export function emitProgress(pct: number, label: string, stage = 0): void {
   const payload = {
@@ -65,11 +67,36 @@ function strFlag(flags: Record<string, string | boolean>, key: string): string |
 
 /** Parses and validates a voice name; throws a clear error listing the valid voices. */
 export function parseVoiceId(raw: string, flag = '--voice'): VoiceId {
-  const parsed = VoiceIdSchema.safeParse(raw.trim());
+  // The web UI/server send presets as `vieneu:<name>`.
+  const parsed = VoiceIdSchema.safeParse(raw.normalize('NFC').trim().replace(/^vieneu:/, ''));
   if (!parsed.success) {
     throw new Error(`${flag}: giọng "${raw}" không tồn tại. Giọng hợp lệ: ${[...VIENEU_VOICE_IDS, ...EDGE_TTS_FALLBACK_VOICE_IDS].join(', ')}, vieneu-clone:<slug>`);
   }
   return parsed.data;
+}
+
+/**
+ * Validates `--voice` / `--ref-audio` before any scraping or TTS: unknown voice, unregistered clone,
+ * missing sample, or a clone voice together with a sample (the clone's own sample would silently win).
+ */
+export function parseVoiceFlags(
+  rawVoice: string | undefined,
+  refAudioPath: string | undefined,
+): { voiceId?: VoiceId; refAudioPath?: string } {
+  const voiceId = rawVoice === undefined ? undefined : parseVoiceId(rawVoice);
+  if (voiceId?.startsWith('vieneu-clone:')) {
+    const clone = resolveVieneuVoice(voiceId, path.join(resolveOpenReupDataDir(), 'voices'));
+    if (clone.kind === 'clone' && !existsSync(clone.refAudioPath)) {
+      throw new Error(`--voice: chưa có mẫu giọng clone "${clone.slug}" tại ${clone.refAudioPath}`);
+    }
+    if (refAudioPath) {
+      throw new Error('--ref-audio: không dùng chung với --voice vieneu-clone:<slug>, chọn một trong hai');
+    }
+  }
+  if (refAudioPath && !existsSync(refAudioPath)) {
+    throw new Error(`--ref-audio: không tìm thấy tệp ${refAudioPath}`);
+  }
+  return { voiceId, refAudioPath };
 }
 
 /**
@@ -193,11 +220,11 @@ export async function runCli(argv: readonly string[]): Promise<number> {
       DONE: 6,
     };
 
-    let voiceId: VoiceId | undefined;
+    let voice: ReturnType<typeof parseVoiceFlags>;
     let voiceMap: Record<string, VoiceId> | undefined;
     let mediaShows: Record<string, Partial<MediaShow>> | undefined;
     try {
-      voiceId = strFlag(flags, 'voice') as VoiceId | undefined; // may be a clone slug: resolved later
+      voice = parseVoiceFlags(strFlag(flags, 'voice'), strFlag(flags, 'ref-audio'));
       voiceMap = parseVoiceMap(strFlag(flags, 'voices'));
       mediaShows = parseMediaShows(strFlag(flags, 'media-show'));
     } catch (err) {
@@ -209,11 +236,10 @@ export async function runCli(argv: readonly string[]): Promise<number> {
     const res = await runThreadsVideoPipeline({
       url: strFlag(flags, 'url'),
       jobId,
-      voiceId,
+      ...voice,
       voiceMap,
       autoVoices: boolFlag(flags, 'auto-voices', true),
       mediaShows,
-      refAudioPath: strFlag(flags, 'ref-audio'),
       theme,
       fps,
       dimOpacity: numFlag(flags, 'dim-opacity'),
@@ -248,6 +274,14 @@ export async function runCli(argv: readonly string[]): Promise<number> {
     };
     const volPct = numFlag(flags, 'original-audio-volume-pct');
 
+    let voice: ReturnType<typeof parseVoiceFlags>;
+    try {
+      voice = parseVoiceFlags(strFlag(flags, 'voice'), strFlag(flags, 'ref-audio'));
+    } catch (err) {
+      process.stderr.write(`${err instanceof Error ? err.message : String(err)}\n`);
+      return 2;
+    }
+
     emitProgress(2, 'Khởi tạo ReupThreads pipeline...', 1);
     const res = await runReupThreadsPipeline({
       url: strFlag(flags, 'url'),
@@ -255,8 +289,7 @@ export async function runCli(argv: readonly string[]): Promise<number> {
       jobId,
       workDir: strFlag(flags, 'work-dir'),
       outputPath,
-      voiceId: strFlag(flags, 'voice') as VoiceId | undefined,
-      refAudioPath: strFlag(flags, 'ref-audio'),
+      ...voice,
       originalAudioVolumePct: volPct,
       maxDurationSec: numFlag(flags, 'max-duration-sec'),
       delogo: strFlag(flags, 'delogo'),

@@ -4,7 +4,19 @@ import { resolveOpenReupPythonBin } from '../paths.js';
 export const AUDIO_SAMPLE_RATE = 48_000 as const;
 export const AUDIO_CHANNELS = 2 as const;
 export const TTS_GPU_CONCURRENCY = 1 as const;
-export const DEFAULT_TTS_TIMEOUT_MS = 20_000;
+/** Mặc định 180s: VieNeu ONNX CPU nạp lại mô hình mỗi đoạn, máy tải cao có thể mất >2 phút/câu. */
+export const DEFAULT_TTS_TIMEOUT_MS = 180_000;
+export const TTS_TIMEOUT_ENV = 'THREADS_TTS_TIMEOUT_MS';
+
+/** Đọc THREADS_TTS_TIMEOUT_MS (ms, số nguyên dương); sai/không đặt => DEFAULT_TTS_TIMEOUT_MS. */
+export function resolveTtsTimeoutMs(env: NodeJS.ProcessEnv = process.env): number {
+  const raw = env[TTS_TIMEOUT_ENV]?.trim();
+  if (!raw) {
+    return DEFAULT_TTS_TIMEOUT_MS;
+  }
+  const value = Number(raw);
+  return Number.isInteger(value) && value > 0 ? value : DEFAULT_TTS_TIMEOUT_MS;
+}
 export const DEFAULT_VIENEU_DAEMON_URL = process.env['VIENEU_DAEMON_URL'] ?? '';
 export const DEFAULT_VIENEU_PYTHON_BIN = resolveOpenReupPythonBin();
 

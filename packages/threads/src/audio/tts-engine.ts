@@ -9,7 +9,8 @@ import { resolveFfmpegBin } from './ffmpeg-mastering.js';
 import {
   AUDIO_SAMPLE_RATE,
   AudioError,
-  DEFAULT_TTS_TIMEOUT_MS,
+  TTS_TIMEOUT_ENV,
+  resolveTtsTimeoutMs,
   DEFAULT_VIENEU_DAEMON_URL,
   DEFAULT_VIENEU_PYTHON_BIN,
   TTS_GPU_CONCURRENCY,
@@ -359,6 +360,27 @@ export interface TtsEngineConfig {
   pythonBin?: string;
 }
 
+function isTimeoutLike(error: unknown): boolean {
+  if (!(error instanceof Error)) {
+    return false;
+  }
+  const e = error as Error & { killed?: boolean; signal?: string };
+  return (
+    e.killed === true ||
+    e.name === 'TimeoutError' ||
+    e.name === 'AbortError' ||
+    /timed out|timeout/i.test(e.message)
+  );
+}
+
+/** Lỗi hết giờ nêu rõ giá trị timeout đang dùng và biến env để chỉnh. */
+function describeTtsFailure(error: unknown, timeoutMs: number): string {
+  const base = error instanceof Error ? error.message : String(error);
+  return isTimeoutLike(error)
+    ? `TTS hết thời gian chờ sau ${timeoutMs} ms (tăng bằng biến môi trường ${TTS_TIMEOUT_ENV}): ${base}`
+    : base;
+}
+
 export class TtsEngineService {
   private readonly adapters: readonly TtsBackendAdapter[];
   private readonly gpuSemaphore: AsyncSemaphore;
@@ -391,7 +413,7 @@ export class TtsEngineService {
 
     await mkdir(options.outputDir, { recursive: true });
     const voiceId: VoiceId = options.voiceId ?? DEFAULT_VOICE_ID;
-    const timeoutMs = options.timeoutMs ?? DEFAULT_TTS_TIMEOUT_MS;
+    const timeoutMs = options.timeoutMs ?? resolveTtsTimeoutMs();
     const fallbackHistory: Array<{ backend: TtsBackend; reason: string }> = [];
     const audioSegments: SynthesizedSegmentAudio[] = [];
     let lastBackendUsed: TtsBackend = this.adapters[0]!.backend;
@@ -420,7 +442,7 @@ export class TtsEngineService {
           } catch (error) {
             fallbackHistory.push({
               backend: adapter.backend,
-              reason: error instanceof Error ? error.message : String(error),
+              reason: describeTtsFailure(error, timeoutMs),
             });
           }
         }

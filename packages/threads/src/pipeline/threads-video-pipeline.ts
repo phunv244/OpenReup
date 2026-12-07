@@ -17,7 +17,7 @@ import {
   quantizeAudioTimeline,
   resolveTriggerTimeMs,
 } from '../audio/timeline-quantizer.js';
-import type { AudioMixCue } from '../audio/types.js';
+import { resolveTtsTimeoutMs, type AudioMixCue } from '../audio/types.js';
 import { buildVideoCompositionProps } from '../remotion/builder.js';
 import {
   renderPreviewStill,
@@ -56,6 +56,8 @@ export interface RunThreadsVideoPipelineOptions {
   maxDurationSec?: number;
   onProgress?: (stage: string, percent: number) => void;
   ttsAdapters?: readonly TtsBackendAdapter[];
+  /** Timeout mỗi đoạn TTS (ms). Mặc định đọc THREADS_TTS_TIMEOUT_MS, rồi 180000. */
+  ttsTimeoutMs?: number;
 }
 
 export interface RunThreadsVideoCommentsReport {
@@ -165,6 +167,7 @@ export async function runThreadsVideoPipeline(
   // Stage 3: Voice Synthesis via VieNeu-TTS / Edge-TTS (35% - 65%)
   notify('TTS_SYNTHESIS', 40);
   const ttsEngine = new TtsEngineService({ adapters: options.ttsAdapters });
+  const ttsTimeoutMs = options.ttsTimeoutMs ?? resolveTtsTimeoutMs();
   const ttsOutputDir = path.join(workDir, 'tts');
   await mkdir(ttsOutputDir, { recursive: true });
 
@@ -172,6 +175,7 @@ export async function runThreadsVideoPipeline(
     voiceId,
     refAudioPath,
     outputDir: ttsOutputDir,
+    timeoutMs: ttsTimeoutMs,
   });
   notify('TTS_SYNTHESIS', 60);
 
@@ -190,6 +194,7 @@ export async function runThreadsVideoPipeline(
           voiceId,
           refAudioPath,
           outputDir: path.join(ttsOutputDir, `fit_${round}`),
+          timeoutMs: ttsTimeoutMs,
         })
         .then((res) => res.audioSegments),
   });

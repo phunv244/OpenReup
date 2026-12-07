@@ -6,6 +6,7 @@ import {
   isTimeoutError,
   mapHttpStatusToScraperError,
 } from './errors.js';
+import { isHomeRedirectUrl } from './post-identity.js';
 import {
   buildRawScrapePayload,
   detectBlockedUrlOrHtml,
@@ -169,6 +170,7 @@ export class Tier2PlaywrightScraper {
       page = await context.newPage();
       const collectedPosts: RawMetaPostNode[] = [];
       const responseTasks: Array<Promise<void>> = [];
+      const otherShortcodes = new Set<string>();
 
       page.on('response', (response) => {
         const url = response.url();
@@ -182,6 +184,12 @@ export class Tier2PlaywrightScraper {
               const extracted = extractThreadFromGraphql(json, shortcode);
               if (extracted) {
                 collectedPosts.push(extracted.rootPost, ...extracted.replies);
+              } else {
+                // Ghi nhận bài khác (feed) để báo lỗi rõ thay vì "không tìm thấy" chung chung.
+                const other = extractThreadFromGraphql(json);
+                if (other?.rootPost.code) {
+                  otherShortcodes.add(other.rootPost.code);
+                }
               }
             }
           } catch {
@@ -213,6 +221,13 @@ export class Tier2PlaywrightScraper {
       const finalUrl = page.url();
       const html = await page.content();
 
+      // Chưa đăng nhập: Threads chuyển về Home, feed chứa bài khác => không được lấy bài đầu tiên.
+      if (isHomeRedirectUrl(finalUrl) && !isHomeRedirectUrl(canonicalUrl)) {
+        throw new ScraperError('ERR_LOGIN_WALL', {
+          details: { finalUrl, tier: 'tier2_playwright' },
+        });
+      }
+
       const blockedCode = detectBlockedUrlOrHtml(finalUrl, html);
       if (blockedCode) {
         throw new ScraperError(blockedCode, {
@@ -227,6 +242,18 @@ export class Tier2PlaywrightScraper {
       }
 
       const merged = buildRawScrapePayload(collectedPosts, shortcode);
+      if (!merged && (collectedPosts.length > 0 || otherShortcodes.size > 0)) {
+        throw new ScraperError('ERR_POST_UNAVAILABLE', {
+          details: {
+            canonicalUrl,
+            expectedShortcode: shortcode,
+            foundShortcodes: [
+              ...new Set([...collectedPosts.map((p) => p.code ?? null), ...otherShortcodes]),
+            ].slice(0, 10),
+            tier: 'tier2_playwright',
+          },
+        });
+      }
       if (!merged) {
         throw new ScraperError('ERR_POST_NOT_FOUND', {
           message:

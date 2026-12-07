@@ -563,7 +563,7 @@ describe('ThreadsScraperService Integration Tests (Mock HTTP Server + Sharp + SQ
 
     await expect(
       service.scrapePost('https://www.threads.net/@u/post/LOGIN_REDIRECT'),
-    ).rejects.toMatchObject({ code: 'ERR_PRIVATE_ACCOUNT' });
+    ).rejects.toMatchObject({ code: 'ERR_LOGIN_WALL' });
 
     await expect(
       service.scrapePost('https://www.threads.net/@u/post/RATE_LIMIT_429'),

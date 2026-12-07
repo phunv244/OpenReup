@@ -4,6 +4,8 @@ export type ScraperErrorCode = Extract<
   ErrorCode,
   | 'ERR_INVALID_URL'
   | 'ERR_POST_NOT_FOUND'
+  | 'ERR_POST_UNAVAILABLE'
+  | 'ERR_LOGIN_WALL'
   | 'ERR_PRIVATE_ACCOUNT'
   | 'ERR_RATE_LIMITED'
   | 'ERR_SCRAPER_TIMEOUT'
@@ -15,6 +17,10 @@ export const DEFAULT_SCRAPER_ERROR_MESSAGES: Record<ScraperErrorCode, string> = 
     'Đường dẫn không hợp lệ. Vui lòng cung cấp link bài viết Threads chuẩn (dạng https://www.threads.net/@user/post/xyz).',
   ERR_POST_NOT_FOUND:
     'Bài viết không tồn tại hoặc đã bị tác giả gỡ bỏ trên Threads.',
+  ERR_POST_UNAVAILABLE:
+    'Không lấy được đúng bài viết được yêu cầu (Threads trả về bài khác hoặc bài không còn truy cập được). Không có dữ liệu nào được lưu.',
+  ERR_LOGIN_WALL:
+    'Threads yêu cầu đăng nhập để xem bài viết này (chuyển về trang đăng nhập/Home). Hệ thống chỉ cào được bài xem công khai không cần đăng nhập.',
   ERR_PRIVATE_ACCOUNT:
     'Bài viết thuộc tài khoản riêng tư (Private). Hệ thống chỉ hỗ trợ bài viết công khai.',
   ERR_RATE_LIMITED:

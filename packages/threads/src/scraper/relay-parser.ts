@@ -142,9 +142,9 @@ export function buildRawScrapePayload(
   let rootPost: RawMetaPostNode | undefined;
 
   if (targetShortcode) {
+    // Khi biết shortcode yêu cầu, chỉ chấp nhận đúng bài đó: KHÔNG lấy bài đầu tiên trên feed.
     rootPost = uniquePosts.find((post) => post.code === targetShortcode);
-  }
-  if (!rootPost) {
+  } else {
     rootPost = uniquePosts[0];
   }
   if (!rootPost) {
@@ -249,7 +249,7 @@ export function detectBlockedUrlOrHtml(
   html?: string,
 ): Extract<
   ScraperErrorCode,
-  'ERR_PRIVATE_ACCOUNT' | 'ERR_RATE_LIMITED' | 'ERR_POST_NOT_FOUND'
+  'ERR_PRIVATE_ACCOUNT' | 'ERR_RATE_LIMITED' | 'ERR_POST_NOT_FOUND' | 'ERR_LOGIN_WALL'
 > | null {
   const lowerUrl = url.toLowerCase();
 
@@ -265,7 +265,7 @@ export function detectBlockedUrlOrHtml(
     lowerUrl.includes('/login') ||
     lowerUrl.includes('/accounts/login')
   ) {
-    return 'ERR_PRIVATE_ACCOUNT';
+    return 'ERR_LOGIN_WALL';
   }
 
   if (!html) {
@@ -286,10 +286,13 @@ export function detectBlockedUrlOrHtml(
 
   if (
     lowerHtml.includes('this account is private') ||
-    lowerHtml.includes('tài khoản này ở chế độ riêng tư') ||
-    lowerHtml.includes('log in to see this post')
+    lowerHtml.includes('tài khoản này ở chế độ riêng tư')
   ) {
     return 'ERR_PRIVATE_ACCOUNT';
+  }
+
+  if (lowerHtml.includes('log in to see this post')) {
+    return 'ERR_LOGIN_WALL';
   }
 
   if (

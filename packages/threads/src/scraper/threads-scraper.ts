@@ -1,6 +1,7 @@
 import type { PostRepository } from '../db/index.js';
 import { resolveThreadsCacheDir } from '../paths.js';
 import { ScraperError, isScraperError } from './errors.js';
+import { assertPayloadMatchesRequest, cachedPostMatchesShortcode } from './post-identity.js';
 import { ImageProcessor } from './image-processor.js';
 import {
   DEFAULT_AVATAR_PLACEHOLDER,
@@ -97,7 +98,11 @@ export class ThreadsScraperService {
         parsedUrl.shortcode,
         nowEpochSec,
       );
-      if (cached) {
+      if (cached && !cachedPostMatchesShortcode(cached, parsedUrl.shortcode)) {
+        // Bản ghi sai (shortcode/sourceUrl không khớp): xóa và cào lại, không trả về.
+        this.postRepository.deleteById(cached.id);
+        warnings.push(`Đã xóa cache sai cho ${parsedUrl.shortcode} (nội dung không khớp URL)`);
+      } else if (cached) {
         return {
           post: cached,
           source: 'cache',
@@ -134,6 +139,8 @@ export class ThreadsScraperService {
           if (
             isScraperError(error) &&
             (error.code === 'ERR_PRIVATE_ACCOUNT' ||
+              error.code === 'ERR_LOGIN_WALL' ||
+              error.code === 'ERR_POST_UNAVAILABLE' ||
               error.code === 'ERR_RATE_LIMITED' ||
               error.code === 'ERR_SCRAPER_TIMEOUT' ||
               error.code === 'ERR_POST_NOT_FOUND')
@@ -155,6 +162,15 @@ export class ThreadsScraperService {
         details: { canonicalUrl: parsedUrl.canonicalUrl },
       });
     }
+
+    // 4b. Đối chiếu bài thu được với URL yêu cầu trước khi map/ghi cache (mọi tier)
+    warnings.push(
+      ...assertPayloadMatchesRequest(rawPayload, {
+        shortcode: parsedUrl.shortcode,
+        handle: parsedUrl.authorHandle,
+        canonicalUrl: parsedUrl.canonicalUrl,
+      }),
+    );
 
     // 5. Strict No-Video Policy + Sharp WebP Pre-fetch + Zod NormalizedThreadsPost Mapping
     const mapped = await mapRawThreadToNormalizedPost(rawPayload, {

@@ -1,5 +1,6 @@
 export * from './errors.js';
 export * from './image-processor.js';
+export * from './post-identity.js';
 export * from './post-mapper.js';
 export * from './relay-parser.js';
 export * from './ssrf-guard.js';

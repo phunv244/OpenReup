@@ -132,15 +132,14 @@ export function buildVideoCompositionProps(
       textLengthState,
       displayText: dirSeg.displayText,
       wordTimings: timing.wordTimingsFrames,
-      images:
-        isMain && scrapedPost?.images
-          ? scrapedPost.images.slice(0, 4).map((img) => ({
-              src: toPublicRelativePath(img.src, publicDir),
-              width: img.width ?? 800,
-              height: img.height ?? 800,
-              aspectRatio: img.width && img.height ? img.width / img.height : 1,
-            }))
-          : [],
+      images: (isMain ? (scrapedPost?.images ?? []).slice(0, 4) : matchingReply?.image ? [matchingReply.image] : []).map(
+        (img) => ({
+          src: toPublicRelativePath(img.src, publicDir),
+          width: img.width ?? 800,
+          height: img.height ?? 800,
+          aspectRatio: img.width && img.height ? img.width / img.height : 1,
+        }),
+      ),
       metrics: {
         likes: isMain
           ? (scrapedPost?.metrics.likes ?? 1280)

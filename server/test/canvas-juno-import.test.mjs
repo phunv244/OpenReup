@@ -312,7 +312,7 @@ test("N2: JSON bị cụt hoặc có ký tự lạ luôn báo dòng/cột, khôn
     assert.match(e.message, /dòng \d+, cột \d+/, src);
     assert.doesNotMatch(e.message, /Unexpected|Expected|JSON input|token/i, src);
   }
-  assert.equal(describeJsonError("{", new SyntaxError("Unexpected end of JSON input")), "Tệp JSON bị cụt: hết tệp ở dòng 1, cột 2 mà còn thiếu dấu đóng ngoặc hoặc dấu nháy kép.");
+  assert.equal(describeJsonError("{", new SyntaxError("Unexpected end of JSON input")), "Tệp JSON bị cụt ở dòng 1, cột 2.");
 });
 
 test("m1: 40 cảnh × tác giả 500 ký tự nạp dưới 300 ms (đo tốt nhất trong 3 lần)", () => {
@@ -448,4 +448,39 @@ test("image.kind lạ → cảnh báo nêu vị trí và giá trị, không lỗ
   assert.ok(!fromJunoScript(withImg({ kind: "event" })).warnings.some((x) => x.includes("image.kind")));
   assert.ok(!fromJunoScript(RAW).warnings.some((x) => x.includes("image.kind")));
   assert.ok(fromJunoScript(withImg({ kind: 5 })).warnings.some((x) => x.includes("image.kind"))); // sai kiểu cũng chỉ cảnh báo
+});
+
+// ───── T4 (N10): một nguồn json-locate.mjs, 6 literal cụt ─────
+test("N10: 6 literal cụt qua API báo đúng câu 'Tệp JSON bị cụt ở dòng X, cột Y' (X, Y = cuối tệp), 400 E_JUNO_JSON", async () => {
+  const cases = [["nul", 4], ["tru", 4], ["fals", 5], ["-", 2], ["1e", 3], ['"\\u00', 6]];
+  for (const [raw, col] of cases) {
+    const r = await j("POST", "/api/canvas/projects/import", { json: raw });
+    assert.equal(r.status, 400, raw); assert.equal(r.body.code, "E_JUNO_JSON", raw);
+    assert.equal(r.body.error, `Tệp JSON bị cụt ở dòng 1, cột ${col}.`, raw);
+    assert.equal(describeJsonError(raw, codeOf(() => JSON.parse(raw)) ?? new Error("x")), r.body.error, `${raw}: server = hàm dùng chung`);
+  }
+});
+
+test("N10: JSON hợp lệ (null, true, -1, 1e5) không bị báo 'cụt'; lỗi nếu có là lỗi cấu trúc", async () => {
+  for (const raw of ["null", "true", "-1", "1e5"]) {
+    const r = await j("POST", "/api/canvas/projects/import", { json: raw });
+    assert.doesNotMatch(String(r.body.error), /bị cụt|không phải JSON hợp lệ/, raw);
+  }
+});
+
+test("T6/TC-5.01b: tệp có \\n cuối báo lỗi ở dòng kế, cột 1; tệp rỗng báo 'trống'", () => {
+  for (const [raw, line] of [['{"a":1,\n', 2], ["nul\n", 2], ['{"a":1,\n\n', 3]]) {
+    const e = codeOf(() => fromJunoScript(raw));
+    assert.equal(e.message, `Tệp JSON bị cụt ở dòng ${line}, cột 1.`, JSON.stringify(raw));
+  }
+  assert.equal(describeJsonError("  \n", new SyntaxError("Unexpected end of JSON input")), "Tệp JSON trống. Hãy chọn tệp kịch bản Juno.");
+});
+
+test("N10: giao diện và server dùng CHUNG json-locate.mjs: route trả đúng tệp, ui/juno-import.js không còn bản chép thuật toán", async () => {
+  const src = readFileSync(new URL("../modules/canvas/json-locate.mjs", import.meta.url), "utf8");
+  const res = await app.inject({ method: "GET", url: "/canvas/json-locate.mjs" });
+  assert.equal(res.statusCode, 200); assert.match(res.headers["content-type"], /javascript/); assert.equal(res.body, src);
+  const ui = readFileSync(new URL("../modules/canvas/ui/juno-import.js", import.meta.url), "utf8"), srv = readFileSync(new URL("../modules/canvas/juno-import.mjs", import.meta.url), "utf8");
+  assert.match(ui, /import\('\.\/json-locate\.mjs'\)/); assert.match(srv, /from "\.\/json-locate\.mjs"/);
+  for (const [name, code] of [["ui", ui], ["server", srv]]) assert.doesNotMatch(code, /end of JSON input|Unterminated string|INCOMPLETE_RE|const lineCol|bad=n=>/, `${name} còn bản chép logic`);
 });

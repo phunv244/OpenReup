@@ -96,7 +96,10 @@ function gapCost(words, i) {
 export function chunkSubtitlePhrases(text, maxW = SUBTITLE_MAX_W) {
   const words = String(text).replace(/\s+/g, " ").trim().split(" ").filter(Boolean);
   if (!words.length) return [];
-  const n = words.length, width = (i, j) => subtitleWidth(words.slice(i, j).join(" "));
+  const n = words.length;
+  // Đo mỗi đoạn words[i..j) đúng một lần: bảng bộ nhớ đệm dùng chung giữa mọi k và mọi số mảnh.
+  const memo = new Float64Array((n + 1) * (n + 1)).fill(-1);
+  const width = (i, j) => memo[i * (n + 1) + j] >= 0 ? memo[i * (n + 1) + j] : (memo[i * (n + 1) + j] = subtitleWidth(words.slice(i, j).join(" ")));
   // Mảnh quá ngắn (≤ 1 từ hoặc < 30% khung) đọc vụn: phạt, trừ khi nó kết thúc bằng dấu câu mạnh.
   const fragment = (i, j, w) => (j - i === 1 ? 5 : w < 0.3 * maxW && !/[.;:!?…]$/.test(words[j - 1]) ? 2.5 : 0);
   if (width(0, n) <= maxW) return [words.join(" ")];
@@ -104,19 +107,21 @@ export function chunkSubtitlePhrases(text, maxW = SUBTITLE_MAX_W) {
     const cost = (i) => { const c = gapCost(words, i); return relax && c === Infinity ? 20 : c; };
     let found = null, minParts = 0;
     // Số mảnh tối thiểu hợp lệ, rồi thử thêm 1 mảnh (phạt 3): chấp nhận thêm khung để tránh ngắt sai cụm nghĩa.
-    for (let parts = 2; parts <= n && (!found || parts <= minParts + 1); parts++) {
+    // Cận dưới số mảnh: mỗi mảnh ≤ maxW nên tổng độ rộng cần ≥ width(0,n)/maxW (khe giữa mảnh hẹp hơn lề 56px mỗi mảnh).
+    for (let parts = Math.max(2, Math.ceil(width(0, n) / maxW)); parts <= n && (!found || parts <= minParts + 1); parts++) {
       const target = width(0, n) / parts;
       // best[k][j]: chi phí tốt nhất chia words[0..j) thành k mảnh
       const best = Array.from({ length: parts + 1 }, () => new Array(n + 1).fill(Infinity)), from = Array.from({ length: parts + 1 }, () => new Array(n + 1).fill(-1));
       best[0][0] = 0;
-      for (let k = 1; k <= parts; k++) for (let j = k; j <= n; j++) for (let i = k - 1; i < j; i++) {
-        if (best[k - 1][i] === Infinity) continue;
+      for (let k = 1; k <= parts; k++) for (let j = k; j <= n; j++) for (let i = j - 1; i >= k - 1; i--) {
         const w = width(i, j);
-        if (w > maxW) continue;
+        if (w > maxW) break; // độ rộng tăng theo số từ: các i nhỏ hơn cũng tràn
+        if (best[k - 1][i] === Infinity) continue;
         const brk = i > 0 ? cost(i - 1) : 0;
         if (brk === Infinity) continue;
         const c = best[k - 1][i] + brk + 3 * ((w - target) / maxW) ** 2 + fragment(i, j, w);
-        if (c < best[k][j]) { best[k][j] = c; from[k][j] = i; }
+        // i giảm dần: "<=" giữ i nhỏ nhất khi hòa, đúng như duyệt tăng dần với "<" ở bản cũ
+        if (c <= best[k][j]) { best[k][j] = c; from[k][j] = i; }
       }
       if (best[parts][n] === Infinity) continue;
       if (!found) minParts = parts;

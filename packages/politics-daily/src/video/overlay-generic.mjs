@@ -59,17 +59,19 @@ export function planSceneOverlays(doc, { width = 1920, height = 1080 } = {}) {
     };
     const idle = build(null);
     let cursor = 0;
-    const shortLog = [];
-    const cues = sceneCues(s, chunkSubtitlePhrases, { minCueSec: doc.timing?.subtitle_min_sec, log: shortLog });
-    shortLog.forEach((l) => { const message = subtitleShortMessage(l, doc.timing.subtitle_min_sec); if (message) warnings.push({ code: "subtitle_short", scene_id: s.id, message }); });
+    const cues = sceneCues(s, chunkSubtitlePhrases, { minCueSec: doc.timing?.subtitle_min_sec });
+    const subLayers = []; // lớp phụ đề của cảnh, để đếm số khung THẬT sau khi cắt theo cảnh
     for (const c of cues) {
       const a = Math.max(c.from, 0), b = Math.min(c.to, dur);
       if (b <= a) continue;
       if (a > cursor) push(idle, cursor, a, cursor === 0 ? { fadeIn: 8 } : {});
       push(build(shownSubtitle(c.text)), a, b, a === 0 ? { fadeIn: 8 } : {});
+      if (b > a) subLayers.push({ text: c.text, layer: layers.at(-1) });
       cursor = b;
     }
     if (cursor < dur) push(idle, cursor, dur, cursor === 0 ? { fadeIn: 8 } : {});
+    // cảnh báo lấy số khung từ chính lớp phụ đề sẽ dựng (sau cắt theo cảnh), nên khớp khung dựng
+    subLayers.forEach(({ text, layer }) => { const n = Math.min(layer.to, to - from) - layer.from, message = subtitleShortMessage({ text, sec: n / FPS }, doc.timing?.subtitle_min_sec); if (message) warnings.push({ code: "subtitle_short", scene_id: s.id, message }); });
     plan.push({
       id: s.id, type: s.type, from, frames: to - from,
       file: s.file ?? s.map?.file ?? null, motion: isMap ? "still" : (s.motion ?? "still"), focus: s.focus ?? [0.5, 0.5], cardKind: s.card?.kind ?? null,

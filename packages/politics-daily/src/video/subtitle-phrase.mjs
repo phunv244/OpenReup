@@ -13,7 +13,7 @@ const COMPOUNDS = [
   "kiểm soát", "tự do", "hạn chế", "cảnh báo", "tấn công", "phòng thủ", "tuyên bố", "tuyên chiến", "ngoại giao", "kinh tế", "an ninh", "hòa bình",
   "thời bình", "thời chiến", "hạm đội", "căn cứ", "eo biển", "hải cảng", "thủ đô", "thủ tướng", "tổng thống", "nhà nước", "cộng hòa", "vương quốc",
   "đại sứ", "thỏa thuận", "đàm phán", "bản đồ", "tư liệu", "thế giới", "thế kỷ", "chủ quyền", "độc lập", "xâm lược", "xung đột", "vũ khí", "tên lửa",
-  "viện dẫn", "thiệt mạng", "thiệt hại", "nổ ra", "lan ra", "đổ bộ", "liên quân", "tiếp tế", "chiến dịch", "thất bại", "tâm điểm", "chỗ hẹp", "bán đảo", "tư lệnh", "phòng tuyến", "kháng cự", "dự tính", "ký kết", "phê chuẩn", "góp phần", "thông qua", "áp dụng", "hiệu lực", "quyền lực", "lực lượng", "binh sĩ", "tàu ngầm", "tàu sân bay", "năm tuổi", "lý do", "giấu tên", "quan chức", "thủy thủ", "tàu thuyền", "hàng hải", "tổ chức", "thông tin", "bác bỏ", "triệu tập", "điều trần", "chất vấn", "buôn lậu", "khách hàng", "công ty", "phản hồi", "nhận định", "văn bản", "cuộc gọi", "bản ghi", "giám đốc", "ủy ban", "ngân hàng", "thượng viện", "mất điện", "khu vực", "bộ trưởng", "ngoại trưởng", "trạm biến áp", "đòn tập kích", "tập kích", "phá hủy", "uỷ ban", "phần lớn",
+  "viện dẫn", "thiệt mạng", "thiệt hại", "nổ ra", "lan ra", "đổ bộ", "liên quân", "tiếp tế", "chiến dịch", "thất bại", "tâm điểm", "chỗ hẹp", "bán đảo", "tư lệnh", "phòng tuyến", "kháng cự", "dự tính", "ký kết", "phê chuẩn", "góp phần", "thông qua", "áp dụng", "hiệu lực", "quyền lực", "lực lượng", "binh sĩ", "tàu ngầm", "tàu sân bay", "năm tuổi", "lý do", "giấu tên", "quan chức", "thủy thủ", "tàu thuyền", "hàng hải", "tổ chức", "thông tin", "bác bỏ", "triệu tập", "điều trần", "chất vấn", "buôn lậu", "khách hàng", "công ty", "phản hồi", "nhận định", "văn bản", "cuộc gọi", "bản ghi", "giám đốc", "ủy ban", "ngân hàng", "thượng viện", "mất điện", "khu vực", "công bố", "công khai", "thương thuyền", "thương lượng", "bộ trưởng", "ngoại trưởng", "trạm biến áp", "đòn tập kích", "tập kích", "phá hủy", "uỷ ban", "phần lớn",
 ];
 /** Các cặp âm tiết liền nhau thuộc cùng một từ ghép. */
 const PAIRS = new Set(COMPOUNDS.flatMap((c) => { const p = c.split(" "); return p.slice(1).map((x, k) => `${p[k]} ${x}`); }));
@@ -60,7 +60,7 @@ const bare = (w) => w.toLowerCase().replace(/[.,;:!?…"'“”()]+/g, "");
 const endsPunct = (w) => /[,;:.!?…]$/.test(w);
 
 /** Chi phí ngắt giữa words[i] và words[i+1]; Infinity = cấm. */
-function gapCost(words, i) {
+export function gapCost(words, i) {
   const a = words[i], b = words[i + 1];
   if (endsPunct(a)) return -3;
   if (isCap(a) && isCap(b)) return Infinity;
@@ -76,10 +76,14 @@ function gapCost(words, i) {
   if (!endsPunct(a) && SPOKEN.has(pb) && (SPOKEN.has(pa) || (DATE_WORDS.has(pa) && pa !== "năm" && pa !== "từ" && pa !== "đến"))) return Infinity; // ngày | hai, hai | mươi
   if (!endsPunct(a) && SPOKEN.has(pa) && (pb === "tháng" || pb === "ngày" || pb === "tiếng" || pb === "phần")) return Infinity; // hai | tháng
   if (QUANTIFIERS.has(pa) && !endsPunct(a)) return Infinity;
+  // "có" + từ chỉ lượng là một cụm ("nói có mọi lý do"): cấm cứng "có | mọi"; "nói | có mọi" chỉ bị phạt điểm
+  // (cấm cứng làm cụm "tháng mười hai có ít nhất một trăm..." hết chỗ ngắt hợp lệ và ngắt giữa số).
+  if (!endsPunct(a) && pa === "có" && QUANTIFIERS.has(pb)) return Infinity;
   if (COMPLEMENT_VERBS.has(pa) && COMPLEMENT_HEADS.has(pb)) return Infinity;
   if (isCap(b) && COMPOUND_TAILS.has(pa) && !endsPunct(a)) return Infinity;
   if (PREDICATE_STARTS.has(pb)) return Infinity;
   let cost = 1;
+  if (!endsPunct(a) && pb === "có" && QUANTIFIERS.has(bare(words[i + 2] ?? ""))) cost += 3;
   if (OPENERS.has(pb)) cost -= 1.5;
   if (NEEDS_NEXT.has(pa)) cost += 4;
   if (PREP_END.has(pa) && !endsPunct(a)) cost += 4; // không ngắt ngay sau giới từ
@@ -96,7 +100,10 @@ function gapCost(words, i) {
 export function chunkSubtitlePhrases(text, maxW = SUBTITLE_MAX_W) {
   const words = String(text).replace(/\s+/g, " ").trim().split(" ").filter(Boolean);
   if (!words.length) return [];
-  const n = words.length, width = (i, j) => subtitleWidth(words.slice(i, j).join(" "));
+  const n = words.length;
+  // Đo mỗi đoạn words[i..j) đúng một lần: bảng bộ nhớ đệm dùng chung giữa mọi k và mọi số mảnh.
+  const memo = new Float64Array((n + 1) * (n + 1)).fill(-1);
+  const width = (i, j) => memo[i * (n + 1) + j] >= 0 ? memo[i * (n + 1) + j] : (memo[i * (n + 1) + j] = subtitleWidth(words.slice(i, j).join(" ")));
   // Mảnh quá ngắn (≤ 1 từ hoặc < 30% khung) đọc vụn: phạt, trừ khi nó kết thúc bằng dấu câu mạnh.
   const fragment = (i, j, w) => (j - i === 1 ? 5 : w < 0.3 * maxW && !/[.;:!?…]$/.test(words[j - 1]) ? 2.5 : 0);
   if (width(0, n) <= maxW) return [words.join(" ")];
@@ -104,19 +111,21 @@ export function chunkSubtitlePhrases(text, maxW = SUBTITLE_MAX_W) {
     const cost = (i) => { const c = gapCost(words, i); return relax && c === Infinity ? 20 : c; };
     let found = null, minParts = 0;
     // Số mảnh tối thiểu hợp lệ, rồi thử thêm 1 mảnh (phạt 3): chấp nhận thêm khung để tránh ngắt sai cụm nghĩa.
-    for (let parts = 2; parts <= n && (!found || parts <= minParts + 1); parts++) {
+    // Cận dưới số mảnh: mỗi mảnh ≤ maxW nên tổng độ rộng cần ≥ width(0,n)/maxW (khe giữa mảnh hẹp hơn lề 56px mỗi mảnh).
+    for (let parts = Math.max(2, Math.ceil(width(0, n) / maxW)); parts <= n && (!found || parts <= minParts + 1); parts++) {
       const target = width(0, n) / parts;
       // best[k][j]: chi phí tốt nhất chia words[0..j) thành k mảnh
       const best = Array.from({ length: parts + 1 }, () => new Array(n + 1).fill(Infinity)), from = Array.from({ length: parts + 1 }, () => new Array(n + 1).fill(-1));
       best[0][0] = 0;
-      for (let k = 1; k <= parts; k++) for (let j = k; j <= n; j++) for (let i = k - 1; i < j; i++) {
-        if (best[k - 1][i] === Infinity) continue;
+      for (let k = 1; k <= parts; k++) for (let j = k; j <= n; j++) for (let i = j - 1; i >= k - 1; i--) {
         const w = width(i, j);
-        if (w > maxW) continue;
+        if (w > maxW) break; // độ rộng tăng theo số từ: các i nhỏ hơn cũng tràn
+        if (best[k - 1][i] === Infinity) continue;
         const brk = i > 0 ? cost(i - 1) : 0;
         if (brk === Infinity) continue;
         const c = best[k - 1][i] + brk + 3 * ((w - target) / maxW) ** 2 + fragment(i, j, w);
-        if (c < best[k][j]) { best[k][j] = c; from[k][j] = i; }
+        // i giảm dần: "<=" giữ i nhỏ nhất khi hòa, đúng như duyệt tăng dần với "<" ở bản cũ
+        if (c <= best[k][j]) { best[k][j] = c; from[k][j] = i; }
       }
       if (best[parts][n] === Infinity) continue;
       if (!found) minParts = parts;

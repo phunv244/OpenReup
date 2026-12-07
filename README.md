@@ -144,7 +144,7 @@ Mọi thao tác chính của Studio có sẵn dạng hàm kèm JSON Schema tham 
 - `GET /api/functions/calls`, `GET /api/functions/calls/<call_id>`: nhật ký lần gọi.
 
 Tác vụ dài (tải, lồng tiếng) chạy nền: hàm trả `call_id` ngay, gọi `get_call` (thêm `wait_sec` để chờ) để lấy kết quả.
-Kết quả luôn kèm đường dẫn file (`path`, `rel_path`, `url`); khi lỗi, `error` chứa nguyên văn thông báo và `log_file` trỏ tới nhật ký đầy đủ trong `data/function_logs/`.
+Kết quả luôn kèm đường dẫn file (`path`, `rel_path`, `url`); khi lỗi, `error` gồm dòng thoát, mã lỗi, câu lỗi và dòng nguyên nhân (đã bỏ đường dẫn máy; traceback được rút còn dòng ngoại lệ cuối); `log_file` là đường dẫn tương đối so với `data/` (vd `function_logs/call_7.log`), traceback đầy đủ chỉ nằm trong tệp đó. Bản ghi tạo trước thay đổi này vẫn giữ `log_file` là đường dẫn tuyệt đối.
 
 Dùng qua MCP (Claude Code, agy CLI...), khi Studio đang chạy:
 

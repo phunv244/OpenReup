@@ -41,7 +41,7 @@ export function clearRatio(boxes) {
   const hit = new Uint8Array(nx * ny);
   const span = (from, size, n) => [Math.max(0, Math.ceil((from - 2) / 4)), Math.min(n, Math.ceil((from + size - 2) / 4))]; // [đầu, cuối) các chỉ số mẫu nằm trong [from, from+size)
   for (const b of boxes) {
-    if (b.a < 0.2) continue;
+    if (!(b.a >= 0.2)) continue; // NaN/thiếu alpha không bị tính là che
     const [x0, x1] = span(b.x, b.w, nx), [y0, y1] = span(b.y, b.h, ny);
     for (let j = y0; j < y1; j++) hit.fill(1, j * nx + x0, j * nx + Math.max(x0, x1));
   }

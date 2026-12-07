@@ -217,3 +217,9 @@ test("clearRatio: bản quét theo hộp cho đúng kết quả của bản qué
     assert.equal(C.clearRatio(boxes), ref(boxes), JSON.stringify(boxes));
   }
 });
+
+test("N8: clearRatio chỉ tính che khi alpha ≥ 0,2; NaN/thiếu alpha không bị tính che (8 giá trị)", () => {
+  const covered = (a) => C.clearRatio([{ x: 0, y: 0, w: 1920, h: 1080, a }]) < 0.5; // hộp phủ kín: che → tỉ lệ ảnh rõ ≈ 0
+  const cases = [[0.2, true], [0.19, false], [0, false], [-1, false], [NaN, false], [undefined, false], ["0.5", true], [1, true]];
+  for (const [a, want] of cases) assert.equal(covered(a), want, `a=${String(a)}`);
+});

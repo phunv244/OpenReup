@@ -2,7 +2,7 @@
 import crypto from "node:crypto";
 import path from "node:path";
 import { checkSubStyle } from "../../lib/fonts.mjs";
-import { httpError, nowIso, validModelId, validSubcover, validVoice } from "../../lib/util.mjs";
+import { execError, httpError, nowIso, validModelId, validSubcover, validVoice } from "../../lib/util.mjs";
 import { PRESET_VOICES } from "./presets.mjs";
 
 
@@ -88,7 +88,7 @@ export function createResourceService(repo, { dub, project, sources, tasks }) {
         .then((r) => JSON.parse(r.stdout))
         .catch((err) => {
           if (asrList === entry) asrList = null;
-          throw httpError(500, `Không đọc được danh sách mô hình: ${String(err.message).slice(0, 200)}`);
+          throw httpError(500, `Không đọc được danh sách mô hình: ${execError(err).slice(0, 200)}`);
         });
       asrList = entry;
       return entry.promise;

@@ -12,6 +12,7 @@ import { creditTextOf } from "../../../packages/politics-daily/src/video/overlay
 import { CAPTION_MAX } from "../../../packages/politics-daily/src/video/scene-schema.mjs";
 import { applyPronunciations, checkRate, JUNO_TIMING, resolveTiming } from "../../../packages/politics-daily/src/script-video/timing.mjs";
 import { checkSpeechFields } from "../../../packages/politics-daily/src/script-video/input.mjs";
+import { describeJsonError, jsonErrorPos } from "./json-locate.mjs";
 
 /** Giới hạn nhịp cho kịch bản Juno: cảnh ước 20–40 s, mặc định M1 (20 s) sẽ báo E_PACING sau khi đã tốn TTS. */
 export const JUNO_PACING = Object.freeze({ min_sec: 3, max_sec: 45 });
@@ -220,32 +221,7 @@ function checkBuildRules(json, viaCaption = []) {
   return { problems, warnings, credits };
 }
 
-const INCOMPLETE_RE = /end of JSON input|Unterminated string/;
-const lineCol = (text, pos) => { const pre = text.slice(0, pos); return { line: pre.split("\n").length, col: pos - pre.lastIndexOf("\n") }; };
-/**
- * Vị trí lỗi của JSON.parse. V8 không phải lúc nào cũng nêu vị trí ("Unexpected end of JSON input" khi tệp cụt, "Unexpected token 'x'…" khi có ký tự lạ),
- * nên khi thiếu thì dò: tiền tố ngắn nhất không còn là "chưa kết thúc" chính là nơi có ký tự lạ (chia đôi, ~20 lần parse).
- * `truncated`: lỗi nằm ở cuối tệp (hết đầu vào) chứ không phải ký tự sai ở giữa.
- * @returns {{ pos: number, truncated: boolean }}
- */
-export function jsonErrorPos(text, ex) {
-  const msg = String(ex?.message ?? "");
-  if (INCOMPLETE_RE.test(msg)) return { pos: text.length, truncated: true };
-  const m = /position (\d+)/.exec(msg);
-  if (m) { const pos = Math.min(Number(m[1]), text.length); return { pos, truncated: pos >= text.trimEnd().length }; } // lỗi ở cuối tệp (chỉ còn khoảng trắng) = tệp cụt
-  let lo = 1, hi = text.length; // hi luôn là tiền tố đã lỗi thật (toàn bộ văn bản)
-  // Tiền tố "chưa kết thúc" = V8 kêu hết đầu vào, hoặc báo lỗi đúng ở cuối tiền tố (còn thiếu ký tự tiếp theo).
-  const bad = (n) => { try { JSON.parse(text.slice(0, n)); return false; } catch (e) { const em = String(e?.message), q = /position (\d+)/.exec(em); return !INCOMPLETE_RE.test(em) && !(q && Number(q[1]) >= n); } };
-  while (lo < hi) { const mid = (lo + hi) >> 1; if (bad(mid)) hi = mid; else lo = mid + 1; }
-  return { pos: Math.max(0, lo - 1), truncated: false };
-}
-/** Thông báo tiếng Việt cho JSON hỏng, luôn kèm dòng/cột (tệp cụt: nơi hết tệp). */
-export function describeJsonError(text, ex) {
-  if (!String(text).trim()) return "Tệp JSON trống. Hãy chọn tệp kịch bản Juno."; // cùng câu với giao diện (juno-import.js)
-  const { pos, truncated } = jsonErrorPos(text, ex), { line, col } = lineCol(text, pos);
-  if (truncated) return `Tệp JSON bị cụt: hết tệp ở dòng ${line}, cột ${col} mà còn thiếu dấu đóng ngoặc hoặc dấu nháy kép.`;
-  return `Tệp không phải JSON hợp lệ. Lỗi ở dòng ${line}, cột ${col}.`;
-}
+export { describeJsonError, jsonErrorPos };
 
 /**
  * @param {object|string} input JSON kịch bản Juno (đối tượng hoặc chuỗi JSON)

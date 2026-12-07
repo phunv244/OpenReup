@@ -34,6 +34,13 @@ const DL_LINE = /^\[download\]\s+(\d+(?:\.\d+)?)%(?:\s+of\s+~?\s*(\S+))?(?:\s+at
 const ARIA_LINE = /^\[#\w+ (\S+?)\/(\S+?)\((\d+)%\) CN:\d+(?: DL:(\S+?))?(?: ETA:(\S+?))?\]/;
 const ARIA_NOISE = /^(\s*\*\*\* Download Progress Summary|[=-]{20,}|FILE: )/;
 const LOG_TS = /^\[[^\]]*\] /;
+// Hai dòng do chính bộ chạy tác vụ ghi vào đầu và cuối nhật ký, không phải đầu ra của tiến trình.
+const START_LINE = "Bắt đầu: ";
+const END_LINE = "Tiến trình kết thúc (exit code: ";
+
+/** Đầu ra của tiến trình trong nhật ký tác vụ: bỏ tiền tố giờ và dòng mở/kết của bộ chạy. */
+export const outputLines = (logs) =>
+  logs.map((l) => String(l).replace(LOG_TS, "")).filter((l) => !l.startsWith(START_LINE) && !l.startsWith(END_LINE));
 
 /** "05:12" (yt-dlp) hoặc "1h2m3s" (aria2c) -> giây */
 function etaToSec(s) {
@@ -123,7 +130,7 @@ function runTask({ taskId = 0, type, cmd, args, target = "", projectId = "" }) {
     lastType: type,
   });
   const fmtArg = (a) => (/^https?:\/\//i.test(String(a)) ? String(a) : path.basename(String(a)));
-  appendLog(`Bắt đầu: ${path.basename(cmd)} ${args.map(fmtArg).join(" ")}`);
+  appendLog(`${START_LINE}${path.basename(cmd)} ${args.map(fmtArg).join(" ")}`);
 
   // detached = nhóm tiến trình riêng, để nút Dừng tắt được cả yt-dlp / ffmpeg / agy con cháu.
   const proc = spawn(cmd, args, {
@@ -158,7 +165,7 @@ function runTask({ taskId = 0, type, cmd, args, target = "", projectId = "" }) {
   proc.stderr.on("data", lineReader());
   proc.on("error", (err) => appendLog(`Không khởi chạy được tiến trình: ${err.message}`));
   proc.on("close", (code) => {
-    appendLog(`Tiến trình kết thúc (exit code: ${code}).`);
+    appendLog(`${END_LINE}${code}).`);
     task.proc = null;
     task.type = "";
     task.target = "";

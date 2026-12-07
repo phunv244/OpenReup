@@ -51,7 +51,8 @@ export const FUNCTIONS = [
 const pending = new Map(); // task_id -> {callId, def, args}
 
 const REPO_ROOT = path.resolve(import.meta.dirname, "..", "..");
-const ABS_PATH = /\/(?:home|var|tmp|root|Users|opt|usr|srv|mnt)\/[^\s"'`<>()[\],;]+/g;
+// /media, /data chỉ che khi đứng đầu đường dẫn, để không cắt nhầm đường dẫn tương đối như server/data/x.
+const ABS_PATH = /(?:\/(?:home|var|tmp|root|Users|opt|usr|srv|mnt)|(?<![\p{L}\p{N}_.-])\/(?:media|data))\/[^\s"'`<>()[\],;]+/gu;
 
 /** Bỏ đường dẫn máy khỏi chữ trả qua API: trong repo → tương đối, ngoài repo → …/<tên tệp>. Nhật ký (logFile) vẫn giữ nguyên bản. */
 export function scrubPaths(text) {

@@ -13,7 +13,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { API_TOKEN, DATA_DIR } from "../config.mjs";
 import { finishCall as finish, getCall, listCalls, markRunning, markTask, startCall, stopOrphans, waitCall } from "../lib/function-calls.mjs";
-import { taskEvents } from "../lib/tasks.mjs";
+import { outputLines, taskEvents } from "../lib/tasks.mjs";
+import { causeLine } from "../lib/util.mjs";
 
 const LOG_DIR = path.join(DATA_DIR, "function_logs");
 
@@ -60,7 +61,7 @@ export function scrubPaths(text) {
 }
 
 /**
- * Lỗi trả qua API của 1 tác vụ: dòng thoát + lỗi script tự ghi + MỘT dòng lỗi cuối (mã `E_*: nội dung` nếu script ghi @@ERROR, không thì dòng cuối nhật ký).
+ * Lỗi trả qua API của 1 tác vụ: dòng thoát + lỗi script tự ghi + MỘT dòng nguyên nhân (mã `E_*: nội dung` nếu script ghi @@ERROR, không thì lấy từ đầu ra tiến trình).
  * Traceback đầy đủ chỉ nằm ở logFile.
  */
 function errorText(code, logs, scriptError) {
@@ -71,7 +72,7 @@ function errorText(code, logs, scriptError) {
       try { const e = JSON.parse(line.slice(at + 8)); last = `${e.code || "E_RUN"}: ${e.message ?? ""}`; } catch { /* dòng hỏng: lấy dòng thường */ }
     }
   }
-  last ||= logs.map((l) => String(l).trim()).findLast((l) => l && !/^(Traceback \(most recent call last\)|File "|\^+$)/.test(l)) ?? "";
+  last ||= causeLine(outputLines(logs));
   return scrubPaths([`Tiến trình thoát với mã ${code}.`, scriptError, last].filter(Boolean).join("\n"));
 }
 

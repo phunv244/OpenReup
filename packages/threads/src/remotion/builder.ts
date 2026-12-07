@@ -24,6 +24,7 @@ import {
 } from '../audio/timeline-quantizer.js';
 import type { SynthesizedSegmentAudio } from '../audio/types.js';
 import { resolveRemotionPublicDir, resolveThreadsAssetsDir } from '../paths.js';
+import { planMediaShow, toCompositionMediaShow } from '../pipeline/media-show.js';
 import { toPublicRelativePath } from './renderer.js';
 
 export interface BuildVideoCompositionPropsOptions {
@@ -42,6 +43,21 @@ export interface BuildVideoCompositionPropsOptions {
 function buildFallbackAvatarSvg(letter: string): string {
   const char = (letter.trim()[0] || 'U').toUpperCase();
   return `data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect width="100" height="100" fill="%233B4252"/><text x="50" y="65" font-family="Noto Sans, sans-serif" font-weight="700" font-size="45" text-anchor="middle" fill="white">${char}</text></svg>`;
+}
+
+/** Images attached to a director segment: the post's images for MAIN_POST, the matching reply's image for comments. */
+export function findSegmentImages(
+  post: NormalizedThreadsPost | undefined,
+  dirSeg: Pick<AIDirectorOutput['segments'][number], 'kind' | 'authorHandle' | 'sourceCommentId' | 'segmentId'>,
+): Array<{ src: string; width?: number; height?: number }> {
+  if (dirSeg.kind === 'MAIN_POST') return (post?.images ?? []).slice(0, 4);
+  const reply = post?.topReplies.find(
+    (r) =>
+      r.id === dirSeg.sourceCommentId ||
+      r.authorHandle.toLowerCase() === dirSeg.authorHandle.toLowerCase() ||
+      r.id === dirSeg.segmentId,
+  );
+  return reply?.image ? [reply.image] : [];
 }
 
 export function buildVideoCompositionProps(
@@ -121,6 +137,8 @@ export function buildVideoCompositionProps(
 
     const textLengthState = classifyTextLengthState(dirSeg.displayText);
 
+    const cardImages = findSegmentImages(scrapedPost, { ...dirSeg, authorHandle });
+
     const card: CompositionCard = {
       authorHandle,
       authorDisplayName,
@@ -132,14 +150,15 @@ export function buildVideoCompositionProps(
       textLengthState,
       displayText: dirSeg.displayText,
       wordTimings: timing.wordTimingsFrames,
-      images: (isMain ? (scrapedPost?.images ?? []).slice(0, 4) : matchingReply?.image ? [matchingReply.image] : []).map(
-        (img) => ({
-          src: toPublicRelativePath(img.src, publicDir),
-          width: img.width ?? 800,
-          height: img.height ?? 800,
-          aspectRatio: img.width && img.height ? img.width / img.height : 1,
-        }),
-      ),
+      images: cardImages.map((img) => ({
+        src: toPublicRelativePath(img.src, publicDir),
+        width: img.width ?? 800,
+        height: img.height ?? 800,
+        aspectRatio: img.width && img.height ? img.width / img.height : 1,
+      })),
+      ...(dirSeg.mediaShow && cardImages.length > 0 && synthSeg
+        ? { mediaShow: toCompositionMediaShow(planMediaShow(dirSeg.mediaShow, synthSeg.durationMs), fps) }
+        : {}),
       metrics: {
         likes: isMain
           ? (scrapedPost?.metrics.likes ?? 1280)

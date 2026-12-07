@@ -28,6 +28,19 @@ export type VisualCueDraft = z.infer<typeof VisualCueDraftSchema>;
 export const SegmentKindSchema = z.enum(['MAIN_POST', 'COMMENT', 'CTA_OUTRO']);
 export type SegmentKind = z.infer<typeof SegmentKindSchema>;
 
+/**
+ * How a comment's image/clip is shown (7b): small inside the card, or a full-screen popup that hides the card
+ * (and pauses the narration). `after_text` waits until the text has been read (+ delayMs), `with_text` shows it
+ * delayMs after the segment starts. The segment stays on screen for at least holdMs after the image appears.
+ */
+export const MediaShowSchema = z.object({
+  mode: z.enum(['in_card', 'fullscreen']).default('in_card'),
+  reveal: z.enum(['with_text', 'after_text']).default('after_text'),
+  delayMs: z.number().int().min(0).max(10_000).default(1500),
+  holdMs: z.number().int().min(2000).max(10_000).default(3500),
+});
+export type MediaShow = z.infer<typeof MediaShowSchema>;
+
 export const DirectorSegmentSchema = z.object({
   segmentId: z.string().min(1),
   kind: SegmentKindSchema,
@@ -38,6 +51,8 @@ export const DirectorSegmentSchema = z.object({
   displayText: z.string().min(1),
   ttsText: z.string().min(1),
   imageIndexes: z.array(z.number().int().nonnegative()).default([]),
+  /** Show the attached image in the card or full screen; absent = image always visible in the card. */
+  mediaShow: MediaShowSchema.optional(),
   /** Manual voice for this segment (wins over automatic assignment). */
   voiceId: VoiceIdSchema.optional(),
   audioCues: z.array(AudioCueDraftSchema).default([]),

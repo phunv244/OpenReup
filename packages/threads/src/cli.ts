@@ -8,6 +8,7 @@ import {
   runReupThreadsPipeline,
 } from './code-mode/reup.js';
 import { scrapeThreadsPost } from './code-mode/scraper.js';
+import { MediaShowSchema, type MediaShow } from './contracts/ai-director.js';
 import { EDGE_TTS_FALLBACK_VOICE_IDS, VIENEU_VOICE_IDS, VoiceIdSchema } from './contracts/common.js';
 import type { Fps, Theme, VoiceId } from './contracts/common.js';
 import { resolveOpenReupMediaRoot, resolveThreadsDownloadsDir } from './paths.js';
@@ -83,6 +84,31 @@ export function parseVoiceMap(raw: string | undefined): Record<string, VoiceId> 
     const handle = pair.slice(0, eq).trim();
     const voice = pair.slice(eq + 1).trim();
     if (eq > 0 && handle && voice) map[handle] = parseVoiceId(voice, `--voices (${handle})`);
+  }
+  return Object.keys(map).length > 0 ? map : undefined;
+}
+
+/**
+ * `--media-show "handle=fullscreen:1500:3500;handle2=in_card"` -> how each author's image is shown
+ * (mode[:delayMs[:holdMs]]).
+ */
+export function parseMediaShows(raw: string | undefined): Record<string, Partial<MediaShow>> | undefined {
+  if (!raw) return undefined;
+  const map: Record<string, Partial<MediaShow>> = {};
+  for (const pair of raw.split(';')) {
+    const eq = pair.indexOf('=');
+    const handle = pair.slice(0, eq).trim().replace(/^@/, '');
+    const [mode, delay, hold] = pair.slice(eq + 1).trim().split(':');
+    if (eq <= 0 || !handle) continue;
+    const parsed = MediaShowSchema.safeParse({
+      mode,
+      ...(delay ? { delayMs: Number(delay) } : {}),
+      ...(hold ? { holdMs: Number(hold) } : {}),
+    });
+    if (!parsed.success) {
+      throw new Error(`--media-show (${handle}): "${pair.slice(eq + 1)}" không hợp lệ (mode in_card|fullscreen, delayMs 0–10000, holdMs 2000–10000)`);
+    }
+    map[handle] = parsed.data;
   }
   return Object.keys(map).length > 0 ? map : undefined;
 }
@@ -169,9 +195,11 @@ export async function runCli(argv: readonly string[]): Promise<number> {
 
     let voiceId: VoiceId | undefined;
     let voiceMap: Record<string, VoiceId> | undefined;
+    let mediaShows: Record<string, Partial<MediaShow>> | undefined;
     try {
       voiceId = strFlag(flags, 'voice') as VoiceId | undefined; // may be a clone slug: resolved later
       voiceMap = parseVoiceMap(strFlag(flags, 'voices'));
+      mediaShows = parseMediaShows(strFlag(flags, 'media-show'));
     } catch (err) {
       process.stderr.write(`${err instanceof Error ? err.message : String(err)}\n`);
       return 2; // fail early: nothing has been scraped or synthesized yet
@@ -184,6 +212,7 @@ export async function runCli(argv: readonly string[]): Promise<number> {
       voiceId,
       voiceMap,
       autoVoices: boolFlag(flags, 'auto-voices', true),
+      mediaShows,
       refAudioPath: strFlag(flags, 'ref-audio'),
       theme,
       fps,

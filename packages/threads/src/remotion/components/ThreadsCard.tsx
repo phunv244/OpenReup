@@ -7,7 +7,7 @@ import {
   getThemeColors,
 } from '../constants.js';
 import { resolveStaticSrc } from '../static-src.js';
-import type { Theme } from '../../contracts/common.js';
+import { CANVAS_HEIGHT, CANVAS_WIDTH, type Theme } from '../../contracts/common.js';
 import type { CompositionSegment } from '../../contracts/video-composition.js';
 
 type CardWordTiming = NonNullable<CompositionSegment['card']['wordTimings']>[number];
@@ -105,6 +105,33 @@ export function computeImageMaxHeight(textLength: number, fontSize: number): num
   return Math.round(Math.min(IMAGE_MAX_HEIGHT, Math.max(IMAGE_MIN_HEIGHT, left)));
 }
 
+const MEDIA_ANIM_FRAMES = 12;
+export const FULLSCREEN_WIDTH_PCT = 0.75;
+
+export interface MediaShowState {
+  /** 0 (not shown yet) .. 1 (fully shown), eased over MEDIA_ANIM_FRAMES. */
+  progress: number;
+  /** Opacity of the card itself: fades out while a full-screen image is up. */
+  cardOpacity: number;
+}
+
+/** Pure per-frame state of a card's image show (no media plan = image always shown in the card). */
+export function computeMediaShowState(
+  show: CompositionSegment['card']['mediaShow'],
+  localFrame: number,
+): MediaShowState {
+  if (!show) return { progress: 1, cardOpacity: 1 };
+  const progress = interpolate(localFrame, [show.appearLocalFrame, show.appearLocalFrame + MEDIA_ANIM_FRAMES], [0, 1], {
+    extrapolateLeft: 'clamp',
+    extrapolateRight: 'clamp',
+  });
+  const cardOpacity =
+    show.mode === 'fullscreen'
+      ? interpolate(progress, [0, 1], [1, 0], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' })
+      : 1;
+  return { progress, cardOpacity };
+}
+
 export const ThreadsCard: React.FC<ThreadsCardProps> = ({
   segment,
   theme,
@@ -136,7 +163,11 @@ export const ThreadsCard: React.FC<ThreadsCardProps> = ({
 
   const enterTranslateY = interpolate(enterProgress, [0, 1], [56, 0]);
   const enterScale = interpolate(enterProgress, [0, 1], [0.94, 1]);
-  const cardOpacity = Math.min(enterProgress, exitOpacity);
+  const mediaState = computeMediaShowState(card.mediaShow, localFrame);
+  const isFullscreenShow = card.mediaShow?.mode === 'fullscreen' && card.images.length > 0;
+  const cardOpacity = Math.min(enterProgress, exitOpacity) * mediaState.cardOpacity;
+  // In-card image grows the card smoothly (auto height; the card stays vertically centred).
+  const inCardProgress = isFullscreenShow ? 0 : mediaState.progress;
 
   const fontSize =
     card.textLengthState === 'ST-LEN-01' || card.textLengthState === 'ST-LEN-02'
@@ -161,6 +192,7 @@ export const ThreadsCard: React.FC<ThreadsCardProps> = ({
     : colors.card.border;
 
   return (
+    <>
     <div
       style={{
         position: 'absolute',
@@ -350,8 +382,17 @@ export const ThreadsCard: React.FC<ThreadsCardProps> = ({
       </div>
 
       {/* Attached Images */}
-      {card.images && card.images.length > 0 && (
-        <div style={{ display: 'flex', gap: 14, marginBottom: 28, overflow: 'hidden' }}>
+      {card.images && card.images.length > 0 && !isFullscreenShow && inCardProgress > 0 && (
+        <div
+          style={{
+            display: 'flex',
+            gap: 14,
+            marginBottom: 28 * inCardProgress,
+            overflow: 'hidden',
+            maxHeight: imageMaxHeight * inCardProgress,
+            opacity: inCardProgress,
+          }}
+        >
           {card.images.slice(0, 2).map((img, idx) => (
             <img
               key={idx}
@@ -493,6 +534,48 @@ export const ThreadsCard: React.FC<ThreadsCardProps> = ({
           </div>
         );
       })}
+    </div>
+    {isFullscreenShow && mediaState.progress > 0 && (
+      <FullscreenMedia
+        src={card.images[0]!.src}
+        aspectRatio={card.images[0]!.aspectRatio}
+        progress={mediaState.progress}
+        borderColor={colors.card.border}
+      />
+    )}
+    </>
+  );
+};
+
+/** Full-screen popup: image grows to 75% of the canvas width (scale tween), the card is hidden behind it. */
+const FullscreenMedia: React.FC<{ src: string; aspectRatio: number; progress: number; borderColor: string }> = ({
+  src,
+  aspectRatio,
+  progress,
+  borderColor,
+}) => {
+  const maxWidth = CANVAS_WIDTH * FULLSCREEN_WIDTH_PCT;
+  const maxHeight = CANVAS_HEIGHT * 0.62;
+  const width = Math.min(maxWidth, maxHeight * aspectRatio);
+  const scale = interpolate(progress, [0, 1], [0.85, 1]);
+  return (
+    <div
+      style={{
+        position: 'absolute',
+        top: '50%',
+        left: '50%',
+        width,
+        aspectRatio: `${aspectRatio}`,
+        transform: `translate(-50%, -50%) scale(${scale})`,
+        opacity: progress,
+        borderRadius: 36,
+        overflow: 'hidden',
+        border: `2px solid ${borderColor}`,
+        boxShadow: '0 28px 80px rgba(0, 0, 0, 0.6)',
+        zIndex: 45,
+      }}
+    >
+      <img src={resolveStaticSrc(src)} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
     </div>
   );
 };

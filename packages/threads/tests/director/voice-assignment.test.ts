@@ -15,6 +15,7 @@ import {
   type AssignableSegment,
 } from '../../src/director/voice-assignment.js';
 import { normalizeVietnameseTtsText } from '../../src/director/tts-normalizer.js';
+import { parseMediaShows } from '../../src/cli.js';
 
 const c = (id: string, handle: string, ttsText: string, extra: Partial<AssignableSegment> = {}): AssignableSegment => ({
   segmentId: id,
@@ -109,5 +110,16 @@ describe('7c: chuẩn hoá lời đọc', () => {
   it('mở rộng viết tắt vk, ck, ng, ko, dc, r, t và bỏ metadata/emoji', () => {
     const r = normalizeVietnameseTtsText('vk ck ng ko dc r t 😂 =))\nĐang trả lời @abc_d\n3 giờ\n1,2K');
     expect(r.ttsText).toBe('vợ chồng người không được rồi tôi');
+  });
+});
+
+describe('7b: cờ --media-show', () => {
+  it('đọc mode:delay:hold và báo lỗi rõ khi sai', () => {
+    expect(parseMediaShows('@bob=fullscreen:1000:4000;amy=in_card')).toEqual({
+      bob: { mode: 'fullscreen', reveal: 'after_text', delayMs: 1000, holdMs: 4000 },
+      amy: { mode: 'in_card', reveal: 'after_text', delayMs: 1500, holdMs: 3500 },
+    });
+    expect(() => parseMediaShows('bob=fullscreen:0:500')).toThrow(/không hợp lệ/);
+    expect(parseMediaShows(undefined)).toBeUndefined();
   });
 });

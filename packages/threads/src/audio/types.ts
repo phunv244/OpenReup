@@ -62,6 +62,8 @@ export interface SynthesizedSegmentAudio {
   trimmedLeadingMs: number;
   wordTimings: WordTimingMs[];
   backendUsed: TtsBackend;
+  /** Extra silence after the segment (image shown large while the narration pauses). */
+  holdAfterMs?: number;
 }
 
 export interface SynthesizeVoiceOptions {

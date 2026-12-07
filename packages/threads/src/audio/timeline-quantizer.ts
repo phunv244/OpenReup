@@ -66,11 +66,12 @@ export function quantizeAudioTimeline(
     const exactDurationMs =
       seg.numSamples > 0 ? (seg.numSamples / seg.sampleRate) * 1000 : seg.durationMs;
 
-    const gapAfterMs = isLast
+    const baseGapMs = isLast
       ? OUTRO_PAD_MS
       : isSameCardTransition(seg, next)
         ? GAP_NEXT_PAGE_MS
         : GAP_NEW_CARD_MS;
+    const gapAfterMs = baseGapMs + Math.max(0, seg.holdAfterMs ?? 0);
 
     const startMs = cumulativeMs;
     const endMs = startMs + exactDurationMs + gapAfterMs;

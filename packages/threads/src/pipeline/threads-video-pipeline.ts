@@ -9,8 +9,9 @@ import {
   type VoiceId,
 } from '../contracts/common.js';
 import type { NormalizedThreadsPost } from '../contracts/threads-post.js';
-import type { AIDirectorOutput } from '../contracts/ai-director.js';
+import { MediaShowSchema, type AIDirectorOutput, type MediaShow } from '../contracts/ai-director.js';
 import { applyAutoVoices } from '../director/voice-assignment.js';
+import { applyMediaHold } from './media-show.js';
 import { AIDirectorService } from '../director/index.js';
 import { TtsEngineService, type TtsBackendAdapter } from '../audio/tts-engine.js';
 import { mixMasterAudio } from '../audio/ffmpeg-mastering.js';
@@ -19,7 +20,7 @@ import {
   resolveTriggerTimeMs,
 } from '../audio/timeline-quantizer.js';
 import type { AudioMixCue } from '../audio/types.js';
-import { buildVideoCompositionProps } from '../remotion/builder.js';
+import { buildVideoCompositionProps, findSegmentImages } from '../remotion/builder.js';
 import {
   renderPreviewStill,
   renderThreadsVideo,
@@ -48,6 +49,8 @@ export interface RunThreadsVideoPipelineOptions {
   voiceMap?: Readonly<Record<string, VoiceId>>;
   /** Tự gán giọng theo analysis-voice.md §7c (giới tính, nam luân phiên, trích lời nhân vật). Mặc định bật; `false` = chỉ dùng giọng mặc định/`voiceMap`. */
   autoVoices?: boolean;
+  /** Cách hiện ảnh theo tác giả: `{ handle: { mode: 'fullscreen' | 'in_card', delayMs, holdMs } }`. Đoạn có ảnh mà không có mục này giữ ảnh trong card như cũ. */
+  mediaShows?: Readonly<Record<string, Partial<MediaShow>>>;
   refAudioPath?: string;
   theme?: Theme;
   fps?: Fps;
@@ -229,8 +232,25 @@ export async function runThreadsVideoPipeline(
         })
         .then((res) => res.audioSegments),
   });
-  const directorScript: AIDirectorOutput = fitted.script;
-  const audioSegments = fitted.audio;
+  // Ảnh/clip: gắn cách hiện (trong card / toàn màn hình) và thêm khoảng lặng để ảnh nằm đủ lâu, lời đọc không đè lên ảnh.
+  const showByHandle = new Map(
+    Object.entries(options.mediaShows ?? {}).map(([h, v]) => [h.replace(/^@/, '').toLowerCase(), v]),
+  );
+  const directorScript: AIDirectorOutput = {
+    ...fitted.script,
+    segments: fitted.script.segments.map((seg) => {
+      const show = showByHandle.get(seg.authorHandle.replace(/^@/, '').toLowerCase());
+      return show && !seg.mediaShow ? { ...seg, mediaShow: MediaShowSchema.parse(show) } : seg;
+    }),
+  };
+  const mediaShowById = new Map(
+    directorScript.segments.flatMap((seg) => (seg.mediaShow ? [[seg.segmentId, seg.mediaShow] as const] : [])),
+  );
+  const segById = new Map(directorScript.segments.map((seg) => [seg.segmentId, seg]));
+  const audioSegments = applyMediaHold(fitted.audio, mediaShowById, (id) => {
+    const seg = segById.get(id);
+    return seg ? findSegmentImages(post, seg).length > 0 : false;
+  });
   notify('TTS_SYNTHESIS', 65);
 
   // Stage 4: FFmpeg Audio & SFX Mastering (65% - 75%)

@@ -37,6 +37,14 @@ export const CompositionCardImageSchema = z.object({
 });
 export type CompositionCardImage = z.infer<typeof CompositionCardImageSchema>;
 
+/** Resolved (frame based) display plan of a card's images; absent = always visible in the card. */
+export const CompositionMediaShowSchema = z.object({
+  mode: z.enum(['in_card', 'fullscreen']),
+  appearLocalFrame: z.number().int().nonnegative(),
+  holdFrames: z.number().int().positive(),
+});
+export type CompositionMediaShow = z.infer<typeof CompositionMediaShowSchema>;
+
 export const CompositionCardMetricsSchema = z.object({
   likes: z.number().int().nonnegative(),
   replies: z.number().int().nonnegative().optional(),
@@ -69,6 +77,7 @@ export const CompositionCardSchema = z
     wordTimings: z.array(WordTimingSchema).optional(),
     images: z.array(CompositionCardImageSchema).max(6),
     activeImageIndex: z.number().int().nonnegative().optional(),
+    mediaShow: CompositionMediaShowSchema.optional(),
     metrics: CompositionCardMetricsSchema,
   })
   .superRefine((card, ctx) => {

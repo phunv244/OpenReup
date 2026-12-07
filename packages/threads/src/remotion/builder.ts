@@ -45,18 +45,26 @@ function buildFallbackAvatarSvg(letter: string): string {
   return `data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect width="100" height="100" fill="%233B4252"/><text x="50" y="65" font-family="Noto Sans, sans-serif" font-weight="700" font-size="45" text-anchor="middle" fill="white">${char}</text></svg>`;
 }
 
+type DirectorSegmentRef = Pick<AIDirectorOutput['segments'][number], 'authorHandle' | 'sourceCommentId' | 'segmentId'>;
+
+/** The reply behind a comment segment: by comment id first, by author only when no id matches. */
+function findSegmentReply(post: NormalizedThreadsPost | undefined, seg: DirectorSegmentRef) {
+  const replies = post?.topReplies ?? [];
+  const handle = seg.authorHandle.toLowerCase();
+  return (
+    replies.find((r) => r.id === seg.sourceCommentId) ??
+    replies.find((r) => r.id === seg.segmentId) ??
+    replies.find((r) => r.authorHandle.toLowerCase() === handle)
+  );
+}
+
 /** Images attached to a director segment: the post's images for MAIN_POST, the matching reply's image for comments. */
 export function findSegmentImages(
   post: NormalizedThreadsPost | undefined,
-  dirSeg: Pick<AIDirectorOutput['segments'][number], 'kind' | 'authorHandle' | 'sourceCommentId' | 'segmentId'>,
+  dirSeg: DirectorSegmentRef & Pick<AIDirectorOutput['segments'][number], 'kind'>,
 ): Array<{ src: string; width?: number; height?: number }> {
   if (dirSeg.kind === 'MAIN_POST') return (post?.images ?? []).slice(0, 4);
-  const reply = post?.topReplies.find(
-    (r) =>
-      r.id === dirSeg.sourceCommentId ||
-      r.authorHandle.toLowerCase() === dirSeg.authorHandle.toLowerCase() ||
-      r.id === dirSeg.segmentId,
-  );
+  const reply = findSegmentReply(post, dirSeg);
   return reply?.image ? [reply.image] : [];
 }
 
@@ -106,14 +114,9 @@ export function buildVideoCompositionProps(
       dirSeg.authorHandle ||
       (isMain ? (scrapedPost?.authorHandle ?? 'threader') : `reply_${idx}`);
 
-    const matchingReply = !isMain
-      ? scrapedPost?.topReplies.find(
-          (r) =>
-            r.id === dirSeg.sourceCommentId ||
-            r.authorHandle.toLowerCase() === authorHandle.toLowerCase() ||
-            r.id === dirSeg.segmentId,
-        )
-      : undefined;
+    const matchingReply = isMain
+      ? undefined
+      : findSegmentReply(scrapedPost, { ...dirSeg, authorHandle });
 
     const authorDisplayName = isMain
       ? (scrapedPost?.authorDisplayName ?? scrapedPost?.authorHandle ?? authorHandle)

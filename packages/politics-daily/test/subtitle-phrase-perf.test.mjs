@@ -16,9 +16,12 @@ test("N4: câu ~900 ký tự ngắt dưới 1 giây (bản cũ 35 giây)", () =>
   const text = longText(903);
   assert.ok([...text].length >= 900, `câu thật phải ≥ 900 ký tự, có ${[...text].length}`);
   chunkSubtitlePhrases(sentences[2]); // khởi động bộ đo chữ, không tính vào thời gian
-  const t0 = performance.now();
-  const out = chunkSubtitlePhrases(text);
-  const ms = performance.now() - t0;
+  let ms = Infinity, out; // lấy min của 3 lần đo: một lần chạy gặp tải máy không làm test rớt oan
+  for (let k = 0; k < 3; k++) {
+    const t0 = performance.now();
+    out = chunkSubtitlePhrases(text);
+    ms = Math.min(ms, performance.now() - t0);
+  }
   assert.equal(out.join(" "), text);
   assert.ok(ms < 1000, `mất ${Math.round(ms)} ms`);
 });

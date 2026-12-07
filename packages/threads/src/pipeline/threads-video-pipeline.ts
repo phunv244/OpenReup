@@ -47,7 +47,7 @@ export interface RunThreadsVideoPipelineOptions {
   voiceId?: VoiceId;
   /** Giọng theo tác giả: `{ handle: voiceId }` (handle không phân biệt hoa thường, bỏ `@`). Tác giả không có trong map dùng `voiceId`. */
   voiceMap?: Readonly<Record<string, VoiceId>>;
-  /** Tự gán giọng theo analysis-voice.md §7c (giới tính, nam luân phiên, trích lời nhân vật). Mặc định bật; `false` = chỉ dùng giọng mặc định/`voiceMap`. */
+  /** Tự gán giọng theo analysis-voice.md §7c (giới tính, nam luân phiên, trích lời nhân vật). Mặc định bật khi không có `voiceId`; `false` = chỉ dùng giọng mặc định/`voiceMap`. */
   autoVoices?: boolean;
   /** Cách hiện ảnh theo tác giả: `{ handle: { mode: 'fullscreen' | 'in_card', delayMs, holdMs } }`. Đoạn có ảnh mà không có mục này giữ ảnh trong card như cũ. */
   mediaShows?: Readonly<Record<string, Partial<MediaShow>>>;
@@ -119,15 +119,19 @@ export function applyVoiceMap<T extends { authorHandle: string }>(
   });
 }
 
-/** Giọng cho từng đoạn: tự gán (nếu bật) rồi `voiceMap` ghi đè theo tác giả. */
+/**
+ * Giọng cho từng đoạn. Giọng chọn tay luôn thắng: `voiceMap` theo tác giả, rồi giọng ghi trong kịch bản,
+ * rồi `voiceId` (`--voice`). Chỉ tự gán khi người dùng không chọn `voiceId`.
+ */
 export function prepareSegmentVoices<
   T extends { segmentId: string; kind: 'MAIN_POST' | 'COMMENT' | 'CTA_OUTRO'; authorHandle: string; ttsText: string; voiceId?: VoiceId },
 >(
   segments: readonly T[],
-  options: Pick<RunThreadsVideoPipelineOptions, 'voiceMap' | 'autoVoices'>,
+  options: Pick<RunThreadsVideoPipelineOptions, 'voiceId' | 'voiceMap' | 'autoVoices'>,
 ): Array<T & { voiceId?: VoiceId; voiceParts?: Array<{ text: string; voiceId: VoiceId }> }> {
   const locked = new Set(Object.keys(options.voiceMap ?? {}).map((h) => h.replace(/^@/, '').toLowerCase()));
-  const auto = options.autoVoices === false ? segments.map((s) => ({ ...s })) : applyAutoVoices(segments, { lockedHandles: locked });
+  const useAuto = options.autoVoices !== false && !options.voiceId;
+  const auto = useAuto ? applyAutoVoices(segments, { lockedHandles: locked }) : segments.map((s) => ({ ...s }));
   return applyVoiceMap(auto, options.voiceMap);
 }
 
@@ -139,8 +143,10 @@ export async function runThreadsVideoPipeline(
   const voiceId = options.voiceId ?? DEFAULT_VOICE_ID;
   const assetsDir = resolveThreadsAssetsDir();
   const defaultRefAudioPath = path.join(assetsDir, 'voices', 'co-gai-cute.wav');
+  // Mẫu clone mặc định chỉ dùng khi không chọn giọng: ref_audio sẽ đè lên preset đã chọn
   const refAudioPath =
-    options.refAudioPath ?? (existsSync(defaultRefAudioPath) ? defaultRefAudioPath : undefined);
+    options.refAudioPath ??
+    (!options.voiceId && existsSync(defaultRefAudioPath) ? defaultRefAudioPath : undefined);
   const theme = options.theme ?? 'dark';
   const fps = options.fps ?? 60;
   const dimOpacity = options.dimOpacity ?? 0.45;

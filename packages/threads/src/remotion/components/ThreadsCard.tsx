@@ -5,6 +5,9 @@ import {
   LAYOUT_CENTER,
   SPRING_PHYSICS,
   getThemeColors,
+  HOOK_BANNER,
+  HOOK_BANNER_MAX_BOTTOM,
+  SAFE_ZONES,
 } from '../constants.js';
 import { resolveStaticSrc } from '../static-src.js';
 import { CANVAS_HEIGHT, CANVAS_WIDTH, type Theme } from '../../contracts/common.js';
@@ -547,6 +550,15 @@ export const ThreadsCard: React.FC<ThreadsCardProps> = ({
   );
 };
 
+/** Centered on the canvas; a tall image shrinks and moves down to stay between the hook banner and the bottom safe zone. */
+export function fullscreenMediaBox(aspectRatio: number, maxWidth: number): { width: number; height: number; centerY: number } {
+  const minTop = HOOK_BANNER_MAX_BOTTOM + HOOK_BANNER.gap;
+  const maxHeight = CANVAS_HEIGHT - SAFE_ZONES.bottom - minTop;
+  const width = Math.min(maxWidth, maxHeight * aspectRatio);
+  const height = width / aspectRatio;
+  return { width, height, centerY: Math.max(CANVAS_HEIGHT / 2, minTop + height / 2) };
+}
+
 /** Full-screen popup: image grows to 75% of the canvas width (scale tween), the card is hidden behind it. */
 const FullscreenMedia: React.FC<{ src: string; aspectRatio: number; progress: number; borderColor: string }> = ({
   src,
@@ -555,14 +567,13 @@ const FullscreenMedia: React.FC<{ src: string; aspectRatio: number; progress: nu
   borderColor,
 }) => {
   const maxWidth = CANVAS_WIDTH * FULLSCREEN_WIDTH_PCT;
-  const maxHeight = CANVAS_HEIGHT * 0.62;
-  const width = Math.min(maxWidth, maxHeight * aspectRatio);
+  const { width, centerY } = fullscreenMediaBox(aspectRatio, maxWidth);
   const scale = interpolate(progress, [0, 1], [0.85, 1]);
   return (
     <div
       style={{
         position: 'absolute',
-        top: '50%',
+        top: centerY,
         left: '50%',
         width,
         aspectRatio: `${aspectRatio}`,

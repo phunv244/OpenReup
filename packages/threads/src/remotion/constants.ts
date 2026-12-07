@@ -19,6 +19,27 @@ export const SAFE_ZONES = {
   left: 40,
 } as const;
 
+/** Hook banner box. Lines are clamped so its bottom is bounded and overlays can stay clear of it. */
+export const HOOK_BANNER = {
+  top: 168,
+  gap: 14,
+  paddingY: 14,
+  borderWidth: 2,
+  lineHeight: 1.25,
+  lines: [
+    { fontSize: 40, maxRows: 4 },
+    { fontSize: 36, maxRows: 2 },
+  ],
+} as const;
+
+export const HOOK_BANNER_MAX_BOTTOM =
+  HOOK_BANNER.top +
+  HOOK_BANNER.gap * (HOOK_BANNER.lines.length - 1) +
+  HOOK_BANNER.lines.reduce(
+    (sum, l) => sum + l.fontSize * HOOK_BANNER.lineHeight * l.maxRows + 2 * (HOOK_BANNER.paddingY + HOOK_BANNER.borderWidth),
+    0,
+  );
+
 export const SPRING_PHYSICS = {
   damping: 14,
   stiffness: 120,

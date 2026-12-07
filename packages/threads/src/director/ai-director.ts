@@ -14,6 +14,7 @@ import {
 } from '../contracts/index.js';
 import { assertContentPolicySafe } from './policy-guard.js';
 import { normalizeVietnameseTtsText } from './tts-normalizer.js';
+import { toSpokenPages } from './ui-metadata.js';
 
 export const DEFAULT_DIRECTOR_MODEL = 'deterministic-rule-director-v1';
 export const DEFAULT_MAX_SELECTED_COMMENTS = 10;
@@ -273,11 +274,12 @@ export function buildCommentSegments(
     maxPages: 2,
   });
   const effectiveCommentPages = commentPages.length > 0 ? commentPages : [comment.text];
+  const spokenPages = toSpokenPages(comment.text, effectiveCommentPages);
   const segments: DirectorSegment[] = [];
 
   for (let pIdx = 0; pIdx < effectiveCommentPages.length; pIdx += 1) {
     const pageText = effectiveCommentPages[pIdx]!;
-    const normalized = normalizeVietnameseTtsText(pageText);
+    const normalized = normalizeVietnameseTtsText(spokenPages[pIdx]!);
     const safeTtsText =
       normalized.ttsText.length > 0 ? normalized.ttsText : 'Bình luận biểu cảm';
     const segmentId = `cmt_${ordinal}_p${pIdx + 1}`;
@@ -299,7 +301,7 @@ export function buildCommentSegments(
         effectiveCommentPages.length > 1
           ? { current: pIdx + 1, total: effectiveCommentPages.length }
           : undefined,
-      displayText: normalized.displayText,
+      displayText: pageText,
       ttsText: safeTtsText,
       imageIndexes: [],
       audioCues,
@@ -393,9 +395,10 @@ export class AIDirectorService {
     const effectivePostPages =
       postPages.length > 0 ? postPages : [post.rawText.trim() || 'Bài viết trên Threads'];
 
+    const spokenPages = toSpokenPages(post.rawText, effectivePostPages);
     for (let i = 0; i < effectivePostPages.length; i += 1) {
       const pageText = effectivePostPages[i]!;
-      const normalized = normalizeVietnameseTtsText(pageText);
+      const normalized = normalizeVietnameseTtsText(spokenPages[i]!);
       const safeTtsText =
         normalized.ttsText.length > 0 ? normalized.ttsText : 'Xem ảnh bài viết trên Threads';
       const segmentId = `post_p${i + 1}`;
@@ -417,7 +420,7 @@ export class AIDirectorService {
           effectivePostPages.length > 1
             ? { current: i + 1, total: effectivePostPages.length }
             : undefined,
-        displayText: normalized.displayText,
+        displayText: pageText,
         ttsText: safeTtsText,
         imageIndexes,
         audioCues,

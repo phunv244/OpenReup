@@ -1,3 +1,5 @@
+import { splitUiMetadata } from './ui-metadata.js';
+
 export interface TtsReplacementRecord {
   from: string;
   to: string;
@@ -150,20 +152,14 @@ export function normalizeVietnameseTtsText(rawText: string): NormalizedTtsResult
   const replacements: TtsReplacementRecord[] = [];
   let text = rawText;
 
-  // 0. Never read UI metadata: "Đang trả lời @x", timestamps alone on a line ("3 giờ"), bare like counts.
-  text = text
-    .replace(/Đang trả lời\s+@?[\w.]+/giu, (m) => {
-      replacements.push({ from: m, to: '', category: 'meta_strip' });
-      return ' ';
+  // 0. Never read UI metadata: "Đang trả lời @x", timestamps ("3 giờ"), bare like counts.
+  text = splitUiMetadata(text)
+    .filter((chunk) => {
+      if (chunk.isMetadata) replacements.push({ from: chunk.text, to: '', category: 'meta_strip' });
+      return !chunk.isMetadata;
     })
-    .replace(/^\s*\d+\s*(?:giờ|phút|ngày|tuần|h|m)\s*$/gimu, (m) => {
-      replacements.push({ from: m.trim(), to: '', category: 'meta_strip' });
-      return ' ';
-    })
-    .replace(/^\s*\d+(?:[.,]\d+)?\s*[KkMm]?\s*$/gmu, (m) => {
-      replacements.push({ from: m.trim(), to: '', category: 'meta_strip' });
-      return ' ';
-    });
+    .map((chunk) => chunk.text)
+    .join('\n');
 
   // 1. Dates: dd/mm/yyyy or dd/mm (only valid calendar day 1..31, month 1..12)
   text = text.replace(
@@ -184,9 +180,24 @@ export function normalizeVietnameseTtsText(rawText: string): NormalizedTtsResult
     },
   );
 
+  // 1b. Decimal amounts: 2.5 triệu -> hai phẩy năm triệu (the integer rules below skip digits after "." / ",")
+  text = text.replace(
+    /(?<![\p{L}\p{N}]|\d[.,])(\d{1,4})[.,](\d{1,2})\s*(triệu|trieu|tr|k|%)(?![\p{L}\p{N}])/giu,
+    (match, wholeStr: string, fracStr: string, unit: string) => {
+      const lower = unit.toLowerCase();
+      const spokenUnit = lower === '%' ? 'phần trăm' : lower === 'k' ? 'nghìn' : 'triệu';
+      const frac = fracStr.startsWith('0')
+        ? [...fracStr].map((d) => numberToVietnameseWords(Number(d))).join(' ')
+        : numberToVietnameseWords(Number(fracStr));
+      const spoken = `${numberToVietnameseWords(Number(wholeStr))} phẩy ${frac} ${spokenUnit}`;
+      replacements.push({ from: match, to: spoken, category: lower === '%' ? 'percent' : 'currency' });
+      return spoken;
+    },
+  );
+
   // 2. Currency shorthand: 9tr2 -> chín triệu hai, 15tr -> mười lăm triệu, 500k -> năm trăm nghìn
   text = text.replace(
-    /(?<![\p{L}\p{N}])(\d{1,4})\s*(tr|triệu|trieu)\s*(\d{1,2})?(?![\p{L}\p{N}])/giu,
+    /(?<![\p{L}\p{N}]|\d[.,])(\d{1,4})\s*(tr|triệu|trieu)\s*(\d{1,2})?(?![\p{L}\p{N}])/giu,
     (match, wholeStr: string, _unit: string, fracStr: string | undefined) => {
       const whole = Number(wholeStr);
       const base = `${numberToVietnameseWords(whole)} triệu`;
@@ -197,7 +208,7 @@ export function normalizeVietnameseTtsText(rawText: string): NormalizedTtsResult
   );
 
   text = text.replace(
-    /(?<![\p{L}\p{N}])(\d{1,4})\s*k(?![\p{L}\p{N}])/giu,
+    /(?<![\p{L}\p{N}]|\d[.,])(\d{1,4})\s*k(?![\p{L}\p{N}])/giu,
     (match, numStr: string) => {
       const spoken = `${numberToVietnameseWords(Number(numStr))} nghìn`;
       replacements.push({ from: match, to: spoken, category: 'currency' });
@@ -237,7 +248,7 @@ export function normalizeVietnameseTtsText(rawText: string): NormalizedTtsResult
 
   // 5. Percentages: 100% -> một trăm phần trăm
   text = text.replace(
-    /(?<![\p{L}\p{N}])(\d{1,4})\s*%/gu,
+    /(?<![\p{L}\p{N}]|\d[.,])(\d{1,4})\s*%/gu,
     (match, numStr: string) => {
       const spoken = `${numberToVietnameseWords(Number(numStr))} phần trăm`;
       replacements.push({ from: match, to: spoken, category: 'percent' });

@@ -483,3 +483,38 @@ test("prepareMedia: dựng lại cùng dự án không cần mạng (ảnh URL l
   assert.equal(await readFile(second.doc.scenes[0].file, "utf8"), "jpg");
   assert.equal(first.credits[0].author, second.credits[0].author);
 });
+
+test("F2: tệp ảnh cục bộ thiếu → E_FILE kèm scene_id và field, TTS (narrate) không bị gọi, chưa tạo thư mục việc", async () => {
+  const dir = await tmp();
+  const have = path.join(dir, "co.png");
+  await writeFile(have, "x");
+  const credit = { license: "Public domain", credit_text: "Ảnh: thử" };
+  const doc = { scenes: [
+    { id: "a1", type: "image", narration: "Một.", image: have, credit },
+    { id: "a2", type: "image", narration: "Hai.", image: path.join(dir, "thieu.png"), credit },
+    { id: "a3", type: "map", narration: "Ba.", map: { file: path.join(dir, "map-thieu.png"), credit } },
+  ] };
+  let called = 0;
+  const out = await tmp();
+  const boom = async () => { called++; throw new Error("không được gọi"); };
+  await assert.rejects(scriptToVideo({ doc, job_id: "f2" }, { outRoot: out, allowedDirs: [dir], deps: { config: {}, resolve: boom, narrate: boom } }), (e) => {
+    assert.ok(e instanceof ScriptVideoError);
+    assert.equal(e.code, "E_FILE");
+    assert.ok(e.details.some((d) => d.code === "E_FILE" && d.scene_id === "a2" && d.field === "scenes[1].image"), JSON.stringify(e.details));
+    assert.ok(e.details.some((d) => d.scene_id === "a3" && d.field === "scenes[2].map.file"));
+    assert.ok(!e.details.some((d) => d.scene_id === "a1"), "tệp có mặt không bị báo");
+    return true;
+  });
+  assert.equal(called, 0, "đã gọi TTS/resolve");
+  assert.deepEqual(await readdir(out), []);
+});
+
+test("F2: ảnh cục bộ đủ tệp → qua kiểm sớm (đi tới bước TTS)", async () => {
+  const dir = await tmp();
+  const f = path.join(dir, "co.png");
+  await writeFile(f, "x");
+  let narrated = 0;
+  await assert.rejects(scriptToVideo({ doc: { scenes: [{ id: "a1", type: "image", narration: "Một.", image: f, credit: { license: "Public domain", credit_text: "Ảnh: thử" } }] }, job_id: "f2-ok" }, { outRoot: await tmp(), allowedDirs: [dir], deps: { config: {}, resolve: async () => {}, narrate: async () => { narrated++; throw new Error("dừng ở TTS"); } } }),
+    (e) => e.code !== "E_FILE");
+  assert.equal(narrated, 1, "ảnh đủ tệp phải tới bước TTS");
+});

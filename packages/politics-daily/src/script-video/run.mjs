@@ -38,8 +38,28 @@ function probeOverlays(doc, { minSec }) {
   return planSceneOverlays({ ...doc, scenes }).errors.filter((e) => WIDTH_CODES.has(e.code));
 }
 
+const isUrl = (v) => /^https?:\/\//i.test(String(v));
+const exists = (f) => access(f).then(() => true, () => false);
+
+/**
+ * Tệp ảnh/clip cục bộ phải có mặt TRƯỚC khi tốn TTS: cảnh image/video có `image` không phải URL (và `file` nếu khai), cảnh map có `map.file` mà không có `map.spec`.
+ * @returns {Promise<{ code: "E_FILE", scene_id: string, field: string, message: string }[]>}
+ */
+async function missingLocalFiles(doc) {
+  const refs = doc.scenes.flatMap((s, i) => {
+    if (!s || typeof s !== "object") return [];
+    const at = `scenes[${i}]`, out = [];
+    if ((s.type === "image" || s.type === "video") && typeof s.image === "string" && s.image.trim() && !isUrl(s.image)) out.push([s.image, `${at}.image`]);
+    if ((s.type === "image" || s.type === "video") && typeof s.file === "string" && s.file.trim() && !isUrl(s.file)) out.push([s.file, `${at}.file`]);
+    if (s.type === "map" && typeof s.map?.file === "string" && s.map.file.trim() && !s.map.spec) out.push([s.map.file, `${at}.map.file`]);
+    return out.map(([f, field]) => ({ f: path.resolve(f), field, scene_id: s.id }));
+  });
+  const found = await Promise.all(refs.map((r) => exists(r.f)));
+  return refs.filter((_, k) => !found[k]).map((r) => ({ code: "E_FILE", scene_id: r.scene_id, field: r.field, message: `cảnh ${r.scene_id}: không thấy tệp ${path.basename(r.f)} (${r.field})` }));
+}
+
 /** Kiểm sớm trước khi tải/TTS: mọi luật của validateScenes trừ phần chỉ có sau media (tệp bản đồ) và sau TTS (nhịp thật). */
-function precheck(doc, { allowedDirs, pacing }) {
+async function precheck(doc, { allowedDirs, pacing }) {
   // Độ dài đích vượt trần nhịp → lỗi trước TTS (và trước khi dựng đoạn im lặng khổng lồ).
   const timing = { ...TIMING_DEFAULTS, ...doc.timing };
   const over = doc.scenes.map((s) => ({ id: s?.id, t: s && typeof s === "object" ? targetOf(s, timing) : null })).filter((x) => x.t != null && x.t > pacing.maxSec);
@@ -50,6 +70,8 @@ function precheck(doc, { allowedDirs, pacing }) {
   if (r.errors.length) throw new ScriptVideoError(r.errors.some((e) => e.code === "E_SOURCE_BLOCKED") ? "E_SOURCE_BLOCKED" : r.errors.some((e) => e.code === "E_CREDIT_MISSING") ? "E_CREDIT_MISSING" : "E_DOC", `tài liệu cảnh lỗi: ${r.errors.slice(0, 5).map((e) => `${e.scene_id ?? "-"} ${e.code} ${e.message}`).join("; ")}`, r.errors);
   const mapErrors = doc.scenes.flatMap((s) => (s?.type === "map" && s.map?.spec && typeof s.map.spec === "object" ? validateMapSpec(s.map.spec).map((e) => ({ ...e, scene_id: s.id })) : []));
   if (mapErrors.length) throw new ScriptVideoError("E_MAP", `toạ độ bản đồ không hợp lệ: ${mapErrors.slice(0, 5).map((e) => `${e.scene_id} ${e.message}`).join("; ")}`, mapErrors);
+  const noFile = await missingLocalFiles(doc);
+  if (noFile.length) throw new ScriptVideoError("E_FILE", `thiếu tệp cục bộ: ${noFile.slice(0, 5).map((e) => `${e.scene_id} ${e.field}`).join("; ")}`, noFile);
   const plan = probeOverlays(probe, pacing);
   if (plan.length) throw new ScriptVideoError("E_PLAN", `lớp phủ không vừa khung: ${plan.slice(0, 5).map((e) => `${e.scene_id ?? "-"} ${e.code} ${e.message}`).join("; ")}`, plan);
   return r.warnings;
@@ -69,7 +91,7 @@ export async function scriptToVideo(raw, { outRoot, allowedDirs = [], edgeBin, g
     const dirs = [path.join(workDir, "media"), ...allowedDirs.map((d) => path.resolve(d))];
     const outDir = outDirOf(outRoot, doc.kind, doc.date, opts.jobId);
     if (await access(outDir).then(() => true, () => false)) throw new ScriptVideoError("E_ARG", `thư mục ra đã tồn tại, không ghi đè: ${outDir}; đổi job_id`); // kiểm trước TTS/media/bundle
-    const warnings = precheck(doc, { allowedDirs: dirs, pacing: opts.pacing }).map((w) => ({ code: w.code, scene_id: w.scene_id, message: w.message }));
+    const warnings = (await precheck(doc, { allowedDirs: dirs, pacing: opts.pacing })).map((w) => ({ code: w.code, scene_id: w.scene_id, message: w.message }));
     await mkdir(workDir, { recursive: true });
     try {
       const media = await prepareMedia(doc, { workDir, cacheDir, allowedDirs, geoVnmDir: geoVnmDir ?? cfg.geoVnmDir, deps });

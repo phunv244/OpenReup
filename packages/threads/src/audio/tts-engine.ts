@@ -404,13 +404,16 @@ export class TtsEngineService {
         const outputPath = path.join(options.outputDir, `${String(i).padStart(2, '0')}_${safeName}.wav`);
 
         let synthesized: { res: TtsBackendResponse; backend: TtsBackend } | null = null;
+        // Giọng riêng của đoạn không dùng chung mẫu clone mặc định (ref_audio sẽ đè preset)
+        const segmentVoiceId: VoiceId = segment.voiceId ?? voiceId;
+        const segmentRefAudioPath = segment.voiceId ? undefined : options.refAudioPath;
 
         for (const adapter of this.adapters) {
           try {
             const res = await adapter.synthesize({
               segment,
-              voiceId,
-              refAudioPath: options.refAudioPath,
+              voiceId: segmentVoiceId,
+              refAudioPath: segmentRefAudioPath,
               outputPath,
               timeoutMs,
             });

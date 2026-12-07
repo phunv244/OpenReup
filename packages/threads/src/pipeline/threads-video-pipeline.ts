@@ -43,6 +43,8 @@ export interface RunThreadsVideoPipelineOptions {
   scrapedPost?: NormalizedThreadsPost;
   jobId?: string;
   voiceId?: VoiceId;
+  /** Giọng theo tác giả: `{ handle: voiceId }` (handle không phân biệt hoa thường, bỏ `@`). Tác giả không có trong map dùng `voiceId`. */
+  voiceMap?: Readonly<Record<string, VoiceId>>;
   refAudioPath?: string;
   theme?: Theme;
   fps?: Fps;
@@ -90,6 +92,23 @@ export interface RunThreadsVideoPipelineResult {
     estimatedCostUsd: number;
   };
   comments: RunThreadsVideoCommentsReport;
+}
+
+/** Gán `voiceId` theo tác giả cho từng đoạn; đoạn không có trong map giữ nguyên (dùng giọng mặc định). */
+export function applyVoiceMap<T extends { authorHandle: string }>(
+  segments: readonly T[],
+  voiceMap: Readonly<Record<string, VoiceId>> | undefined,
+): Array<T & { voiceId?: VoiceId }> {
+  const byHandle = new Map(
+    Object.entries(voiceMap ?? {}).map(([handle, voice]) => [
+      handle.replace(/^@/, '').toLowerCase(),
+      voice,
+    ]),
+  );
+  return segments.map((seg) => {
+    const voiceId = byHandle.get(seg.authorHandle.replace(/^@/, '').toLowerCase());
+    return voiceId ? { ...seg, voiceId } : { ...seg };
+  });
 }
 
 export async function runThreadsVideoPipeline(
@@ -168,7 +187,7 @@ export async function runThreadsVideoPipeline(
   const ttsOutputDir = path.join(workDir, 'tts');
   await mkdir(ttsOutputDir, { recursive: true });
 
-  const ttsResult = await ttsEngine.synthesizeSegments(initialScript.segments, {
+  const ttsResult = await ttsEngine.synthesizeSegments(applyVoiceMap(initialScript.segments, options.voiceMap), {
     voiceId,
     refAudioPath,
     outputDir: ttsOutputDir,
@@ -186,7 +205,7 @@ export async function runThreadsVideoPipeline(
     maxComments: requestedComments,
     synthesize: (segments, round) =>
       ttsEngine
-        .synthesizeSegments(segments, {
+        .synthesizeSegments(applyVoiceMap(segments, options.voiceMap), {
           voiceId,
           refAudioPath,
           outputDir: path.join(ttsOutputDir, `fit_${round}`),

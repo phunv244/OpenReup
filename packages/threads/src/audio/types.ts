@@ -44,6 +44,8 @@ export interface TtsSegmentInput {
   kind: SegmentKind;
   ttsText: string;
   sourceCommentId?: string;
+  /** Giọng riêng của đoạn (vd. theo tác giả bình luận); bỏ trống = dùng `SynthesizeVoiceOptions.voiceId`. */
+  voiceId?: VoiceId;
 }
 
 export interface SynthesizedSegmentAudio {

@@ -61,6 +61,19 @@ function strFlag(flags: Record<string, string | boolean>, key: string): string |
   return typeof v === 'string' && v.trim() !== '' ? v.trim() : undefined;
 }
 
+/** `--voices "tac_gia=Trúc Ly;nguoi_2=Thiện Minh"` -> `{ tac_gia: 'Trúc Ly', nguoi_2: 'Thiện Minh' }`. */
+export function parseVoiceMap(raw: string | undefined): Record<string, VoiceId> | undefined {
+  if (!raw) return undefined;
+  const map: Record<string, VoiceId> = {};
+  for (const pair of raw.split(';')) {
+    const eq = pair.indexOf('=');
+    const handle = pair.slice(0, eq).trim();
+    const voice = pair.slice(eq + 1).trim();
+    if (eq > 0 && handle && voice) map[handle] = voice as VoiceId;
+  }
+  return Object.keys(map).length > 0 ? map : undefined;
+}
+
 function numFlag(flags: Record<string, string | boolean>, key: string): number | undefined {
   const s = strFlag(flags, key);
   if (s === undefined) return undefined;
@@ -146,6 +159,7 @@ export async function runCli(argv: readonly string[]): Promise<number> {
       url: strFlag(flags, 'url'),
       jobId,
       voiceId: strFlag(flags, 'voice') as VoiceId | undefined,
+      voiceMap: parseVoiceMap(strFlag(flags, 'voices')),
       refAudioPath: strFlag(flags, 'ref-audio'),
       theme,
       fps,

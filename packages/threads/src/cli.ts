@@ -8,6 +8,7 @@ import {
   runReupThreadsPipeline,
 } from './code-mode/reup.js';
 import { scrapeThreadsPost } from './code-mode/scraper.js';
+import { VoiceIdSchema } from './contracts/common.js';
 import type { Fps, Theme, VoiceId } from './contracts/common.js';
 import { resolveOpenReupMediaRoot, resolveThreadsDownloadsDir } from './paths.js';
 
@@ -61,7 +62,19 @@ function strFlag(flags: Record<string, string | boolean>, key: string): string |
   return typeof v === 'string' && v.trim() !== '' ? v.trim() : undefined;
 }
 
-/** `--voices "tac_gia=Trúc Ly;nguoi_2=Thiện Minh"` -> `{ tac_gia: 'Trúc Ly', nguoi_2: 'Thiện Minh' }`. */
+/** Parses and validates a voice name; throws a clear error listing the valid voices. */
+export function parseVoiceId(raw: string, flag = '--voice'): VoiceId {
+  const parsed = VoiceIdSchema.safeParse(raw.trim());
+  if (!parsed.success) {
+    throw new Error(`${flag}: giọng "${raw}" không tồn tại. Giọng hợp lệ: ${VoiceIdSchema.options.join(', ')}`);
+  }
+  return parsed.data;
+}
+
+/**
+ * `--voices "tac_gia=Trúc Ly;nguoi_2=Thiện Minh"` -> `{ tac_gia: 'Trúc Ly', nguoi_2: 'Thiện Minh' }`.
+ * Every voice name is validated up front so a typo fails before any scraping/TTS work starts.
+ */
 export function parseVoiceMap(raw: string | undefined): Record<string, VoiceId> | undefined {
   if (!raw) return undefined;
   const map: Record<string, VoiceId> = {};
@@ -69,7 +82,7 @@ export function parseVoiceMap(raw: string | undefined): Record<string, VoiceId> 
     const eq = pair.indexOf('=');
     const handle = pair.slice(0, eq).trim();
     const voice = pair.slice(eq + 1).trim();
-    if (eq > 0 && handle && voice) map[handle] = voice as VoiceId;
+    if (eq > 0 && handle && voice) map[handle] = parseVoiceId(voice, `--voices (${handle})`);
   }
   return Object.keys(map).length > 0 ? map : undefined;
 }
@@ -154,12 +167,22 @@ export async function runCli(argv: readonly string[]): Promise<number> {
       DONE: 6,
     };
 
+    let voiceId: VoiceId | undefined;
+    let voiceMap: Record<string, VoiceId> | undefined;
+    try {
+      voiceId = strFlag(flags, 'voice') as VoiceId | undefined; // may be a clone slug: resolved later
+      voiceMap = parseVoiceMap(strFlag(flags, 'voices'));
+    } catch (err) {
+      process.stderr.write(`${err instanceof Error ? err.message : String(err)}\n`);
+      return 2; // fail early: nothing has been scraped or synthesized yet
+    }
+
     emitProgress(2, 'Khởi tạo VideoThreads pipeline...', 1);
     const res = await runThreadsVideoPipeline({
       url: strFlag(flags, 'url'),
       jobId,
-      voiceId: strFlag(flags, 'voice') as VoiceId | undefined,
-      voiceMap: parseVoiceMap(strFlag(flags, 'voices')),
+      voiceId,
+      voiceMap,
       refAudioPath: strFlag(flags, 'ref-audio'),
       theme,
       fps,

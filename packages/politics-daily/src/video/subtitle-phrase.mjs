@@ -76,12 +76,14 @@ export function gapCost(words, i) {
   if (!endsPunct(a) && SPOKEN.has(pb) && (SPOKEN.has(pa) || (DATE_WORDS.has(pa) && pa !== "năm" && pa !== "từ" && pa !== "đến"))) return Infinity; // ngày | hai, hai | mươi
   if (!endsPunct(a) && SPOKEN.has(pa) && (pb === "tháng" || pb === "ngày" || pb === "tiếng" || pb === "phần")) return Infinity; // hai | tháng
   if (QUANTIFIERS.has(pa) && !endsPunct(a)) return Infinity;
-  // "có" + từ chỉ lượng là một cụm ("nói có mọi lý do"): không ngắt "có | mọi" lẫn "nói | có mọi".
-  if (!endsPunct(a) && ((pa === "có" && QUANTIFIERS.has(pb)) || (pb === "có" && QUANTIFIERS.has(bare(words[i + 2] ?? ""))))) return Infinity;
+  // "có" + từ chỉ lượng là một cụm ("nói có mọi lý do"): cấm cứng "có | mọi"; "nói | có mọi" chỉ bị phạt điểm
+  // (cấm cứng làm cụm "tháng mười hai có ít nhất một trăm..." hết chỗ ngắt hợp lệ và ngắt giữa số).
+  if (!endsPunct(a) && pa === "có" && QUANTIFIERS.has(pb)) return Infinity;
   if (COMPLEMENT_VERBS.has(pa) && COMPLEMENT_HEADS.has(pb)) return Infinity;
   if (isCap(b) && COMPOUND_TAILS.has(pa) && !endsPunct(a)) return Infinity;
   if (PREDICATE_STARTS.has(pb)) return Infinity;
   let cost = 1;
+  if (!endsPunct(a) && pb === "có" && QUANTIFIERS.has(bare(words[i + 2] ?? ""))) cost += 3;
   if (OPENERS.has(pb)) cost -= 1.5;
   if (NEEDS_NEXT.has(pa)) cost += 4;
   if (PREP_END.has(pa) && !endsPunct(a)) cost += 4; // không ngắt ngay sau giới từ

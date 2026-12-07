@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { chunkSubtitlePhrases } from "../src/video/subtitle-phrase.mjs";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { chunkSubtitlePhrases, gapCost } from "../src/video/subtitle-phrase.mjs";
 import { SUBTITLE_MAX_W, chunkSubtitle, subtitleWidth } from "../src/video/overlay-plan.mjs";
 
 const fits = (parts) => parts.every((p) => subtitleWidth(p) <= SUBTITLE_MAX_W);
@@ -142,4 +145,52 @@ test("T2: lưới 280 câu (5 mở đầu × 14 cụm × 4 đuôi) không có ra
     checked++;
   }
   assert.equal(checked, 280);
+});
+
+// M1: "X | có <lượng từ>" chỉ bị phạt điểm, không cấm cứng — cấm cứng làm cụm "…tháng mười hai có ít nhất một trăm…" hết chỗ ngắt hợp lệ và ngắt giữa số.
+const MID_NUMBER = /\b(hai|ba|bốn|năm|sáu|bảy|tám|chín|mười|một|trăm|nghìn|ít nhất một) \| (mươi|mốt|trăm|nghìn|mười|một|hai|ba|bốn|năm|sáu|bảy|tám|chín|tư|lăm)\b/;
+const hasForbiddenGap = (text, parts) => {
+  const words = text.split(" ");
+  let k = 0;
+  for (let i = 0; i < parts.length - 1; i++) {
+    k += parts[i].split(" ").length;
+    if (gapCost(words, k - 1) === Infinity) return true;
+  }
+  return false;
+};
+const here = dirname(fileURLToPath(import.meta.url));
+const v25 = JSON.parse(readFileSync(join(here, "fixtures/v25-sentences.json"), "utf8")).map((x) => x.text);
+const v22Path = join(here, "fixtures/kich-ban-v22-narration.json");
+
+test("M1: câu thật v2.5 không có ranh giới bị cấm (gapCost = Infinity) và không ngắt giữa số đọc bằng chữ", () => {
+  for (const t of v25) {
+    const parts = chunkSubtitlePhrases(t);
+    assert.equal(parts.join(" "), t);
+    assert.equal(hasForbiddenGap(t, parts), false, JSON.stringify(parts));
+    assert.doesNotMatch(parts.join(" | "), MID_NUMBER, JSON.stringify(parts));
+  }
+});
+
+test("M1: câu thật kịch bản v2.2 không có ranh giới bị cấm và không ngắt giữa số", () => {
+  for (const t of JSON.parse(readFileSync(v22Path, "utf8"))) {
+    const parts = chunkSubtitlePhrases(t);
+    assert.equal(hasForbiddenGap(t, parts), false, JSON.stringify(parts));
+    assert.doesNotMatch(parts.join(" | "), MID_NUMBER, JSON.stringify(parts));
+  }
+});
+
+test("M1: lưới 'có ít nhất/hơn/khoảng/gần/tới' + số: 0 lần ngắt giữa số, 0 ranh giới bị cấm", () => {
+  const leads = ["Theo Tổ chức Hàng hải Quốc tế, đến ngày hai tháng mười hai", "Bộ Quốc phòng Nga cho biết trong tuần qua", "Ông nói rằng tính đến tháng mười một năm nay"];
+  const quant = ["ít nhất", "hơn", "khoảng", "gần", "tới"];
+  const nums = ["một trăm năm mươi vụ tấn công tàu thuyền", "hai mươi sáu thủy thủ thiệt mạng", "ba nghìn hai trăm binh sĩ"];
+  let n = 0;
+  for (const l of leads) for (const q of quant) for (const m of nums) {
+    const t = `${l} có ${q} ${m}, theo số liệu mới nhất.`;
+    const parts = chunkSubtitlePhrases(t);
+    assert.ok(fits(parts));
+    assert.equal(hasForbiddenGap(t, parts), false, JSON.stringify(parts));
+    assert.doesNotMatch(parts.join(" | "), MID_NUMBER, JSON.stringify(parts));
+    n++;
+  }
+  assert.equal(n, 45);
 });

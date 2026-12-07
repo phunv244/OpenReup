@@ -6,6 +6,7 @@ import {
   SPRING_PHYSICS,
   getThemeColors,
 } from '../constants.js';
+import { resolveStaticSrc } from '../static-src.js';
 import type { Theme } from '../../contracts/common.js';
 import type { CompositionSegment } from '../../contracts/video-composition.js';
 
@@ -84,6 +85,26 @@ export function computeDisplayTextActiveTokenIndex(
   );
 }
 
+/** Vertical budget of the whole card (canvas 1920, card centred at 54% -> keep clear of the banner and progress bar). */
+const CARD_MAX_HEIGHT = 1500;
+/** Header + badge + footer metrics + paddings, measured from the layout below. */
+const CARD_FIXED_HEIGHT = 470;
+const IMAGE_MAX_HEIGHT = 460;
+const IMAGE_MIN_HEIGHT = 160;
+
+/**
+ * Max height for attached images so a long text plus a tall image never pushes the card out of the
+ * canvas: the image gets what is left after the (estimated) text block, clamped to [160, 460].
+ */
+export function computeImageMaxHeight(textLength: number, fontSize: number): number {
+  const innerWidth = LAYOUT_CENTER.cardWidth - 2 * 44;
+  const charsPerLine = Math.max(1, Math.floor(innerWidth / (fontSize * 0.55)));
+  const lines = Math.max(1, Math.ceil(textLength / charsPerLine));
+  const textHeight = lines * fontSize * 1.45;
+  const left = CARD_MAX_HEIGHT - CARD_FIXED_HEIGHT - textHeight;
+  return Math.round(Math.min(IMAGE_MAX_HEIGHT, Math.max(IMAGE_MIN_HEIGHT, left)));
+}
+
 export const ThreadsCard: React.FC<ThreadsCardProps> = ({
   segment,
   theme,
@@ -130,6 +151,8 @@ export const ThreadsCard: React.FC<ThreadsCardProps> = ({
     card.wordTimings,
     localFrame,
   );
+
+  const imageMaxHeight = computeImageMaxHeight(card.displayText.length, fontSize);
 
   const accentBorderColor = isComment
     ? theme === 'dark'
@@ -204,7 +227,7 @@ export const ThreadsCard: React.FC<ThreadsCardProps> = ({
         <div style={{ display: 'flex', alignItems: 'center', gap: 18 }}>
           {card.authorAvatarSrc ? (
             <img
-              src={card.authorAvatarSrc}
+              src={resolveStaticSrc(card.authorAvatarSrc)}
               alt=""
               style={{
                 width: 80,
@@ -332,11 +355,12 @@ export const ThreadsCard: React.FC<ThreadsCardProps> = ({
           {card.images.slice(0, 2).map((img, idx) => (
             <img
               key={idx}
-              src={img.src}
+              src={resolveStaticSrc(img.src)}
               alt=""
               style={{
                 flex: 1,
-                maxHeight: 460,
+                minWidth: 0,
+                maxHeight: imageMaxHeight,
                 borderRadius: 24,
                 objectFit: 'cover',
                 border: `1px solid ${colors.card.border}`,

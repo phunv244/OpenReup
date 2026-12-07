@@ -1,18 +1,11 @@
 import type React from 'react';
-import { Audio, OffthreadVideo, Sequence, staticFile } from 'remotion';
+import { Audio, OffthreadVideo, Sequence } from 'remotion';
 import { FONT_FAMILY, getThemeColors } from './constants.js';
 import { HookBanner } from './components/HookBanner.js';
 import { ProgressBar } from './components/ProgressBar.js';
 import { ThreadsCard } from './components/ThreadsCard.js';
+import { resolveStaticSrc } from './static-src.js';
 import type { VideoCompositionProps } from '../contracts/video-composition.js';
-
-function resolveStaticSrc(src: string): string {
-  if (!src) return '';
-  if (src.startsWith('http://') || src.startsWith('https://') || src.startsWith('data:')) {
-    return src;
-  }
-  return staticFile(src.replace(/^\/+/, ''));
-}
 
 export const ThreadsVideo: React.FC<VideoCompositionProps> = (props) => {
   const { meta, background, audio, hookBanner, segments } = props;

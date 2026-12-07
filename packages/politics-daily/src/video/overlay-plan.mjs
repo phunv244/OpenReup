@@ -111,7 +111,7 @@ export function subtitleShortMessage(l, minSec) {
 /**
  * Cue phụ đề trong cảnh: [{from, to, text}] tính bằng giây từ đầu cảnh, thời gian chia theo số ký tự (D9) hoặc âm tiết lời đọc khi `opts.minCueSec` > 0; bỏ đoạn im lặng pad cuối.
  * `seg.gap` (nghỉ sau câu, giây) được cộng vào mốc câu kế tiếp; cue của câu kéo dài đến hết lời đọc, không phủ khoảng nghỉ.
- * `opts.minCueSec` > 0: mọi khối phải dài ≥ minCueSec sau khi làm tròn khung hình (ngưỡng thật = minCueSec + 1/FPS): gộp khối ngắn vào khối kề cùng câu
+ * `opts.minCueSec` > 0: mọi khối phải dài ≥ minCueSec tính bằng khung nguyên (mốc cue làm tròn về khung; minCueSec = 1 → ≥ 30 khung): gộp khối ngắn vào khối kề cùng câu
  * (mergeShortCues), còn ngắn thì kéo vào khoảng nghỉ kề (stretchShortCues; không quá `scene.tts_sec`). Không đủ chỗ → `opts.log.push({...})`.
  */
 export function sceneCues(scene, chunk = chunkSubtitle, opts = {}) {
@@ -127,9 +127,13 @@ export function sceneCues(scene, chunk = chunkSubtitle, opts = {}) {
     pieces.forEach((p, i) => { const end = i === pieces.length - 1 ? t + seg.duration : at + (seg.duration * weights[i]) / total; cues.push({ from: at, to: end, text: p, seg: si }); at = end; });
     t += seg.duration + (seg.gap ?? 0);
   });
-  const min = opts.minCueSec > 0 ? opts.minCueSec + 1 / FPS : 0;
-  const merged = mergeShortCues(opts.minCueSec > 0 ? borrowShortCues(cues, min) : cues, min).map(({ seg, ...c }) => c);
-  return stretchShortCues(merged, min, Number.isFinite(scene.tts_sec) ? scene.tts_sec : Infinity, opts.log);
+  if (!(opts.minCueSec > 0)) return stretchShortCues(mergeShortCues(cues, 0).map(({ seg, ...c }) => c), 0, Number.isFinite(scene.tts_sec) ? scene.tts_sec : Infinity, opts.log);
+  // Canvas: ngưỡng = minCueSec (30 khung với 1 s), rồi mốc làm tròn về khung nguyên: hiệu hai mốc làm tròn ≥ hiệu gốc đã làm tròn xuống, nên khối ≥ 30 khung vẫn ≥ 30 khung.
+  const min = opts.minCueSec;
+  const merged = mergeShortCues(borrowShortCues(cues, min), min).map(({ seg, ...c }) => c);
+  const snap = (x) => Math.round(x * FPS) / FPS;
+  return stretchShortCues(merged, min, Number.isFinite(scene.tts_sec) ? scene.tts_sec : Infinity, opts.log)
+    .map((c) => ({ ...c, from: snap(c.from), to: snap(c.to) })).filter((c) => c.to > c.from);
 }
 
 const label = (scene) => (scene.type === "card" ? MEDIA_LABEL.graphic : MEDIA_LABEL[scene.type]);

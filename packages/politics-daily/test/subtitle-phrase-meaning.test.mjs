@@ -36,7 +36,7 @@ test("chunkSubtitlePhrases: câu ngắn giữ nguyên một khung; mọi mảnh 
   assert.equal(chunkSubtitlePhrases(long).join(" "), long);
 });
 
-/** Snapshot đầu ra chunkSubtitle (D9) lấy từ commit 589a319; overlay-plan.mjs không đổi so với 589a319. */
+/** Snapshot đầu ra chunkSubtitle (D9) lấy từ commit 589a319; chỉ chunkSubtitle và planOverlays không đổi hành vi so với 589a319 (sceneCues có thêm đường minCueSec chỉ dành cho Canvas). */
 const D9_SNAPSHOT = [
  [
   "London và Paris bác bỏ, gọi đây là đồ giả; BBC cũng nhận định như vậy.",

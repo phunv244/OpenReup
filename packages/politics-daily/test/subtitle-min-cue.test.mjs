@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { FPS, borrowShortCues, sceneCues } from "../src/video/overlay-plan.mjs";
 import { chunkSubtitlePhrases } from "../src/video/subtitle-phrase.mjs";
+import { planSceneOverlays } from "../src/video/overlay-generic.mjs";
 import { spokenWeights } from "../src/video/spoken-weights.mjs";
 
 const data = JSON.parse(fs.readFileSync(new URL("./fixtures/v25-segments.json", import.meta.url), "utf8"));
@@ -49,4 +50,38 @@ test("borrowShortCues: mượn ≤ 0,3 s từ phần dư của khối kề cùng
   assert.deepEqual(out[2], cues[2], "khối khác câu không được mượn");
   const far = borrowShortCues([{ from: 0, to: 0.4, text: "a", seg: 0 }, { from: 0.4, to: 3, text: "b", seg: 0 }], 1);
   assert.ok(Math.abs(far[0].to - 0.7) < 1e-9, "chỉ mượn tối đa 0,3 s");
+});
+
+// ───── T7 + Minor 1: khe 29/30 khung ─────
+
+
+const mkDoc = (durs, min = 1) => {
+  const segments = durs.map((duration, i) => ({ id: `s#${i}`, text: i ? "Tin thứ năm." : "Tin thứ tư.", duration }));
+  return { timing: { subtitle_min_sec: min }, scenes: [{ id: "s", type: "image", file: "/x.jpg", narration: "x", caption: "Tiêu đề", credit: { author: "A", license: "CC0" }, tts_sec: durs.reduce((a, b) => a + b, 0), meta: { audio_start: 0, segments } }] };
+};
+
+test("T7: mốc cue là khung nguyên và mọi khối ≥ 30 khung khi cảnh đủ chỗ (quét thời lượng quanh ngưỡng)", () => {
+  for (let d = 1.0; d < 1.12; d += 0.0137) for (let o = 0; o < 0.1; o += 0.0211) {
+    const cues = sceneCues({ tts_sec: o + d + 3, meta: { segments: [{ text: "Một hai ba bốn.", duration: o + 0.0001 }, { text: "Tin thứ tư.", duration: d }, { text: "Đoạn dài hơn một chút để còn chỗ cho khối sau.", duration: 3 }] } }, chunkSubtitlePhrases, { minCueSec: 1, log: [] });
+    for (const c of cues) {
+      assert.ok(Math.abs(c.from * FPS - Math.round(c.from * FPS)) < 1e-6 && Math.abs(c.to * FPS - Math.round(c.to * FPS)) < 1e-6, `mốc lẻ khung ${c.from}-${c.to}`);
+      if (c.text === "Tin thứ tư.") assert.ok(frames(c) >= 30, `${frames(c)} khung (d=${d}, o=${o})`);
+    }
+  }
+});
+
+test("T7: subtitle_short lấy số khung từ lớp phụ đề thật; số cảnh báo = số lớp < 30 khung, khung báo khớp khung dựng (chênh 0)", () => {
+  for (let d = 0.9; d < 1.2; d += 0.0137) {
+    const plan = planSceneOverlays(mkDoc([d, 1.5])), layers = plan.scenes[0].layers.map((l) => l.to - l.from);
+    const shortFrames = layers.filter((n) => n < 30), warned = plan.warnings.filter((w) => w.code === "subtitle_short").map((w) => +/chỉ (\d+) khung/.exec(w.message)[1]);
+    assert.deepEqual(warned, shortFrames, `d=${d}: lớp ${layers}`);
+  }
+  const clipped = planSceneOverlays({ ...mkDoc([1.2, 1.2]), scenes: [{ ...mkDoc([1.2, 1.2]).scenes[0] }, { ...mkDoc([2]).scenes[0], id: "t", meta: { audio_start: 2.0, segments: [{ id: "t#0", text: "Tin thứ tư.", duration: 2 }] }, tts_sec: 2 }] });
+  const lens = clipped.scenes[0].layers.map((l) => l.to - l.from);
+  assert.deepEqual(clipped.warnings.filter((w) => w.scene_id === "s").map((w) => +/chỉ (\d+) khung/.exec(w.message)[1]), lens.filter((n) => n < 30), "cảnh bị cắt theo cảnh kế");
+});
+
+test("T7: D9 (không truyền minCueSec) không đổi: mốc không làm tròn khung, không gộp/kéo", () => {
+  const cues = sceneCues({ tts_sec: 9, meta: { segments: [{ text: "Tin thứ tư.", duration: 0.1234 }, { text: "Tin thứ năm.", duration: 0.5 }] } }, chunkSubtitlePhrases);
+  assert.equal(cues.length, 2); assert.equal(cues[0].to, 0.1234);
 });

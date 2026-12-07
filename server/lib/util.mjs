@@ -8,6 +8,38 @@ import { lookupDownload, relOfPath } from "./videos.mjs";
 
 export const execFileP = promisify(execFile);
 
+/**
+ * Dòng nguyên nhân trong đầu ra của 1 tiến trình hỏng: traceback Python / crash Node → dòng ngoại lệ (kể cả khi sau nó còn dòng khác),
+ * còn lại → dòng cuối. Không bao giờ trả dòng "Traceback" hay "File …"; "" nếu không có gì.
+ */
+export function causeLine(lines) {
+  const trace = lines.findLastIndex((l) => l.startsWith("Traceback (most recent call last)"));
+  const last = lines.findLast((l) => l.trim() && !/^(Traceback \(most recent|\s*File "|\s*[~^]+\s*$)/.test(l));
+  let cause;
+  if (trace >= 0) cause = lines.slice(trace + 1).find((l) => /^\S/.test(l));
+  else if (/^Node\.js v\d/.test(last ?? "")) cause = lines.findLast((l) => /^[\w.]*Error\b/.test(l));
+  return (cause ?? last ?? "").trim();
+}
+
+const TRACE_START = /Traceback \(most recent call last\)|^[ \t]*File "[^"\n]*", line \d+/m;
+
+/**
+ * Bỏ traceback Python nằm trong 1 thông báo lỗi nhiều dòng: giữ phần đứng trước, thay cả khối bằng dòng ngoại lệ cuối cùng
+ * (bỏ luôn nếu traceback bị cắt cụt, không còn dòng đó). Thông báo không có traceback giữ nguyên.
+ */
+export function stripTrace(text) {
+  const s = String(text ?? "");
+  const at = s.search(TRACE_START);
+  if (at < 0) return s;
+  const lines = s.slice(at).split(/\r?\n/);
+  const frame = lines.findLastIndex((l) => /^(Traceback \(most recent|\s*File ")/.test(l));
+  const cause = lines.slice(frame + 1).find((l) => /^\S/.test(l));
+  return [s.slice(0, at).trimEnd(), cause?.trimEnd()].filter(Boolean).join("\n");
+}
+
+/** Nội dung lỗi ngắn của execFileP: dòng nguyên nhân trong stderr; không có stderr (không khởi chạy được, quá giờ) thì message. */
+export const execError = (err) => causeLine(String(err.stderr || "").split(/\r?\n/)) || String(err.message);
+
 export function readJson(file, fallback) {
   try {
     return JSON.parse(fs.readFileSync(file, "utf8"));

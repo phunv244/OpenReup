@@ -7,6 +7,7 @@
 import { MAP_INSET, MEDIA_LABEL, mapCovering, SECONDS, graphicLayer, introCards, LIMITS, outroCard, quoteLayer, rankOutlets, steadyLayer, titleLayer } from "../media/cards.mjs";
 import { textWidth } from "../media/text-metrics.mjs";
 import { sceneSeconds } from "./scene-schema.mjs";
+import { spokenWeights } from "./spoken-weights.mjs";
 
 export const FPS = 30;
 const frames = (sec) => Math.round(sec * FPS);
@@ -56,6 +57,28 @@ export function mergeShortCues(cues, minSec, maxW = SUBTITLE_MAX_W) {
 }
 
 /**
+ * Mượn thời gian của khối kề CÙNG CÂU cho khối ngắn hơn `minSec`: dời mốc ngắt tối đa `maxShift` giây (phụ đề lệch tiếng không quá `maxShift`),
+ * chỉ lấy phần dư của khối kề (dài hơn minSec), không làm khối kề ngắn đi dưới minSec. Thuần; không đổi thứ tự, không đổi chữ.
+ */
+export function borrowShortCues(cues, minSec, maxShift = 0.3) {
+  if (!(minSec > 0)) return cues;
+  const out = cues.map((c) => ({ ...c }));
+  out.forEach((c, i) => {
+    let need = Math.min(minSec - (c.to - c.from), maxShift);
+    if (need <= 1e-9) return;
+    const spare = (j) => (j >= 0 && j < out.length && out[j].seg === c.seg ? Math.max(0, out[j].to - out[j].from - minSec) : 0);
+    // trước lấy từ khối kề có phần dư lớn hơn; mỗi bên một lần
+    for (const j of [i - 1, i + 1].sort((a, b) => spare(b) - spare(a))) {
+      const take = Math.min(need, spare(j));
+      if (take <= 1e-9) continue;
+      if (j < i) { out[j].to -= take; c.from -= take; } else { out[j].from += take; c.to += take; }
+      need -= take;
+    }
+  });
+  return out;
+}
+
+/**
  * Kéo dài khối phụ đề ngắn hơn `minSec` (đã tính cả làm tròn khung hình: gọi với minSec + 1/FPS) vào khoảng nghỉ kề nó, không chồng khối khác:
  * trước hết kéo đuôi (to) đến khối sau hoặc `end` (hết cảnh), còn thiếu thì kéo đầu (from) về sau khối trước. Thuần; không đổi thứ tự.
  * Khối vẫn ngắn hơn minSec vì cảnh không đủ chỗ → ghi vào `log` { index, text, sec, reason: "no_room" }.
@@ -86,23 +109,31 @@ export function subtitleShortMessage(l, minSec) {
 }
 
 /**
- * Cue phụ đề trong cảnh: [{from, to, text}] tính bằng giây từ đầu cảnh, thời gian chia theo số ký tự; bỏ đoạn im lặng pad cuối.
+ * Cue phụ đề trong cảnh: [{from, to, text}] tính bằng giây từ đầu cảnh, thời gian chia theo số ký tự (D9) hoặc âm tiết lời đọc khi `opts.minCueSec` > 0; bỏ đoạn im lặng pad cuối.
  * `seg.gap` (nghỉ sau câu, giây) được cộng vào mốc câu kế tiếp; cue của câu kéo dài đến hết lời đọc, không phủ khoảng nghỉ.
- * `opts.minCueSec` > 0: mọi khối phải dài ≥ minCueSec sau khi làm tròn khung hình (ngưỡng thật = minCueSec + 1/FPS): gộp khối ngắn vào khối kề cùng câu
+ * `opts.minCueSec` > 0: mọi khối phải dài ≥ minCueSec tính bằng khung nguyên (mốc cue làm tròn về khung; minCueSec = 1 → ≥ 30 khung): gộp khối ngắn vào khối kề cùng câu
  * (mergeShortCues), còn ngắn thì kéo vào khoảng nghỉ kề (stretchShortCues; không quá `scene.tts_sec`). Không đủ chỗ → `opts.log.push({...})`.
  */
 export function sceneCues(scene, chunk = chunkSubtitle, opts = {}) {
   const segs = scene.meta?.segments ?? [], cues = [];
   let t = 0;
   segs.forEach((seg, si) => {
-    const pieces = chunk(seg.text), total = pieces.reduce((a, p) => a + [...p].length, 0) || 1;
+    // minCueSec bật (chỉ Canvas): chia thời gian theo âm tiết lời đọc thay vì ký tự, rồi mượn thời gian của khối kề (borrowShortCues).
+    const timed = opts.minCueSec > 0;
+    const pieces = chunk(seg.text);
+    const weights = timed ? spokenWeights(pieces, seg.say) : pieces.map((p) => [...p].length);
+    const total = weights.reduce((a, w) => a + w, 0) || 1;
     let at = t;
-    pieces.forEach((p, i) => { const end = i === pieces.length - 1 ? t + seg.duration : at + (seg.duration * [...p].length) / total; cues.push({ from: at, to: end, text: p, seg: si }); at = end; });
+    pieces.forEach((p, i) => { const end = i === pieces.length - 1 ? t + seg.duration : at + (seg.duration * weights[i]) / total; cues.push({ from: at, to: end, text: p, seg: si }); at = end; });
     t += seg.duration + (seg.gap ?? 0);
   });
-  const min = opts.minCueSec > 0 ? opts.minCueSec + 1 / FPS : 0;
-  const merged = mergeShortCues(cues, min).map(({ seg, ...c }) => c);
-  return stretchShortCues(merged, min, Number.isFinite(scene.tts_sec) ? scene.tts_sec : Infinity, opts.log);
+  if (!(opts.minCueSec > 0)) return stretchShortCues(mergeShortCues(cues, 0).map(({ seg, ...c }) => c), 0, Number.isFinite(scene.tts_sec) ? scene.tts_sec : Infinity, opts.log);
+  // Canvas: ngưỡng = minCueSec (30 khung với 1 s), rồi mốc làm tròn về khung nguyên: hiệu hai mốc làm tròn ≥ hiệu gốc đã làm tròn xuống, nên khối ≥ 30 khung vẫn ≥ 30 khung.
+  const min = opts.minCueSec;
+  const merged = mergeShortCues(borrowShortCues(cues, min), min).map(({ seg, ...c }) => c);
+  const snap = (x) => Math.round(x * FPS) / FPS;
+  return stretchShortCues(merged, min, Number.isFinite(scene.tts_sec) ? scene.tts_sec : Infinity, opts.log)
+    .map((c) => ({ ...c, from: snap(c.from), to: snap(c.to) })).filter((c) => c.to > c.from);
 }
 
 const label = (scene) => (scene.type === "card" ? MEDIA_LABEL.graphic : MEDIA_LABEL[scene.type]);

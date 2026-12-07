@@ -1,10 +1,12 @@
 /** HTTP /api/canvas/* và giao diện /canvas/. Route chỉ đọc request, gọi service. */
+import { readFile } from "node:fs/promises";
 import path from "node:path";
 import send from "@fastify/send";
 import fastifyStatic from "@fastify/static";
 import { fileURLToPath } from "node:url";
 
 const UI_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), "ui");
+const LOCATE_FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), "json-locate.mjs");
 const IMAGE_ROUTE_LIMIT = 12_000_000; // ảnh 6 MB → base64 ≈ 8 MB; chừa chỗ để service trả E_IMAGE_BIG thay vì 413 chung của Fastify
 
 export default async function canvasRoutes(app, _ctx, svc) {
@@ -20,6 +22,8 @@ export default async function canvasRoutes(app, _ctx, svc) {
 
   // Giao diện canvas: tệp tĩnh trong ui/ (không cần build Next). decorateReply:false để không đè reply.sendFile của web/out.
   await app.register(fastifyStatic, { root: UI_DIR, prefix: "/canvas/", decorateReply: false, cacheControl: true, maxAge: 0 });
+  // Thuật toán dò lỗi JSON dùng chung với server: giao diện import đúng tệp này (không có bản chép).
+  app.get("/canvas/json-locate.mjs", async (_req, reply) => reply.type("text/javascript; charset=utf-8").header("cache-control", "no-cache").send(await readFile(LOCATE_FILE, "utf8")));
   app.get("/canvas", async (_req, reply) => reply.redirect("/canvas/"));
 
   app.get("/api/canvas/nodes", async () => ({ ok: true, nodes: svc.nodeDefs() }));

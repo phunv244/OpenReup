@@ -24,24 +24,39 @@ import {
 import { resolveVieneuVoice } from './voice-resolver.js';
 
 const execFileAsync = promisify(execFile);
+const FALLBACK_CLONE_SLUG = 'co-gai-cute';
 
 /**
  * Voice + ref_audio as Vieneu expects them; a clone's own sample wins over any default ref.
- * A missing clone sample fails fast here: otherwise Vieneu would fall back to `voice=<slug>`
- * and report a misleading "Voice not found".
+ * A missing clone sample falls back to `co-gai-cute` with a warning (never to `voice=<slug>`, which
+ * Vieneu would report as a misleading "Voice not found"); it throws only if the fallback is missing too.
  */
-function resolveVieneuRequest(req: { voiceId: string; refAudioPath?: string }): {
+export function resolveVieneuRequest(
+  req: { voiceId: string; refAudioPath?: string },
+  voicesDir: string = path.join(resolveOpenReupDataDir(), 'voices'),
+  warn: (msg: string) => void = (msg) => console.warn(msg),
+): {
   voice: string;
   refAudioPath?: string;
 } {
-  const resolved = resolveVieneuVoice(req.voiceId, path.join(resolveOpenReupDataDir(), 'voices'));
+  const resolved = resolveVieneuVoice(req.voiceId, voicesDir);
   if (resolved.kind === 'preset') {
     return { voice: resolved.voice, refAudioPath: req.refAudioPath };
   }
-  if (!existsSync(resolved.refAudioPath)) {
-    throw new Error(`Clone voice "${resolved.slug}": reference sample not found at ${resolved.refAudioPath}`);
+  if (existsSync(resolved.refAudioPath)) {
+    return { voice: resolved.slug, refAudioPath: resolved.refAudioPath };
   }
-  return { voice: resolved.slug, refAudioPath: resolved.refAudioPath };
+  // The clone was removed (e.g. pruned voices): fall back to co-gai-cute instead of failing the job.
+  const fallback = path.join(voicesDir, `${FALLBACK_CLONE_SLUG}.wav`);
+  if (!existsSync(fallback)) {
+    throw new Error(
+      `Clone voice "${resolved.slug}": reference sample not found at ${resolved.refAudioPath} (fallback "${FALLBACK_CLONE_SLUG}" missing too)`,
+    );
+  }
+  warn(
+    `[tts] clone voice "${resolved.slug}" has no reference sample (${resolved.refAudioPath}); falling back to "${FALLBACK_CLONE_SLUG}"`,
+  );
+  return { voice: FALLBACK_CLONE_SLUG, refAudioPath: fallback };
 }
 
 export function resolveVieneuPythonBin(): string {

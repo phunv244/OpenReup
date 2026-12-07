@@ -87,7 +87,7 @@ uv pip install --python .venv/bin/python vieneu   # bản CPU, không cần torc
   hoặc tự nhập mốc giây. Thư viện giọng dùng chung mọi dự án (`data/voices.json` + `data/voices/<ten>.wav`);
   file `.wav` thả tay vào `data/voices/` cũng được tự nhận.
 - Giọng clone `longtieng` (`data/voices/longtieng.wav`; giọng cao ~320 Hz, đọc nhanh ~4,2 tiếng/giây).
-- Giọng mẫu đi kèm repo (`data/voices/*.wav` + `data/voices.json`): Ông lão, Bà lão, Bé hoạt hình, Chuột chít, Gấu to, Cô tiên
+- Giọng mẫu đi kèm repo (`data/voices/*.wav` + `data/voices.json`): Ông lão, Bà lão, Bé hoạt hình
   — tạo bằng cách đổi cao độ giọng VieNeu có sẵn.
 - **Mỗi nhân vật một giọng** (bật sẵn trong hộp thoại Lồng tiếng): sau khi dịch, máy nghe giọng gốc từng câu
   (bộ trích đặc trưng giọng của VieNeu) và gom thành NV1, NV2… NV1 (nói nhiều nhất) dùng giọng đã chọn, nhân vật khác
@@ -144,7 +144,7 @@ Mọi thao tác chính của Studio có sẵn dạng hàm kèm JSON Schema tham 
 - `GET /api/functions/calls`, `GET /api/functions/calls/<call_id>`: nhật ký lần gọi.
 
 Tác vụ dài (tải, lồng tiếng) chạy nền: hàm trả `call_id` ngay, gọi `get_call` (thêm `wait_sec` để chờ) để lấy kết quả.
-Kết quả luôn kèm đường dẫn file (`path`, `rel_path`, `url`); khi lỗi, `error` chứa nguyên văn thông báo và `log_file` trỏ tới nhật ký đầy đủ trong `data/function_logs/`.
+Kết quả luôn kèm đường dẫn file (`path`, `rel_path`, `url`); khi lỗi, `error` gồm dòng thoát, mã lỗi, câu lỗi và dòng nguyên nhân (đã bỏ đường dẫn máy; traceback được rút còn dòng ngoại lệ cuối); `log_file` là đường dẫn tương đối so với `data/` (vd `function_logs/call_7.log`), traceback đầy đủ chỉ nằm trong tệp đó. Bản ghi tạo trước thay đổi này vẫn giữ `log_file` là đường dẫn tuyệt đối.
 
 Dùng qua MCP (Claude Code, agy CLI...), khi Studio đang chạy:
 

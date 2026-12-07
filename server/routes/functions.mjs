@@ -13,7 +13,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { API_TOKEN, DATA_DIR } from "../config.mjs";
 import { finishCall as finish, getCall, listCalls, markRunning, markTask, startCall, stopOrphans, waitCall } from "../lib/function-calls.mjs";
-import { taskEvents } from "../lib/tasks.mjs";
+import { outputLines, taskEvents } from "../lib/tasks.mjs";
+import { causeLine, stripTrace } from "../lib/util.mjs";
 
 const LOG_DIR = path.join(DATA_DIR, "function_logs");
 
@@ -50,11 +51,48 @@ export const FUNCTIONS = [
 
 const pending = new Map(); // task_id -> {callId, def, args}
 
-/** Lỗi đầy đủ của 1 tác vụ: lỗi script tự ghi + nguyên traceback Python (nếu có), không thì 60 dòng cuối nhật ký. */
+const REPO_ROOT = path.resolve(import.meta.dirname, "..", "..");
+// /media, /data chỉ che khi đứng đầu đường dẫn, để không cắt nhầm đường dẫn tương đối như server/data/x.
+const ABS_PATH = /(?:\/(?:home|var|tmp|root|Users|opt|usr|srv|mnt)|(?<![\p{L}\p{N}_.-])\/(?:media|data))\/[^\s"'`<>()[\],;]+/gu;
+
+/** Bỏ đường dẫn máy khỏi chữ trả qua API: trong repo → tương đối, ngoài repo → …/<tên tệp>. Nhật ký (logFile) vẫn giữ nguyên bản. */
+export function scrubPaths(text) {
+  return String(text ?? "").split(`${REPO_ROOT}${path.sep}`).join("").replace(ABS_PATH, (m) => `…/${path.basename(m)}`);
+}
+
+/** Mọi chữ lỗi trả qua API đi qua đây: không traceback, không đường dẫn máy. */
+const apiError = (text) => scrubPaths(stripTrace(text));
+
+/**
+ * Lỗi script tự in có cấu trúc: `@@ERROR {code,message}`, hoặc `@@RESULT {ok:false,error:{code,message,details}}` (CLI Threads);
+ * kèm nguyên nhân của backend thử cuối cùng nếu có. "" nếu không có.
+ */
+function reportedError(logs) {
+  for (let i = logs.length - 1; i >= 0; i -= 1) {
+    const [, tag, json] = /@@(ERROR|RESULT) (.*)$/.exec(String(logs[i])) ?? [];
+    if (!tag) continue;
+    try {
+      const body = JSON.parse(json);
+      const e = tag === "ERROR" ? body : body.ok === false && body.error;
+      if (!e) continue;
+      const tried = e.details?.fallbackHistory?.at?.(-1);
+      const why = tried && `${tried.backend}: ${causeLine(String(tried.reason).split(/\r?\n/))}`;
+      return [`${e.code || "E_RUN"}: ${stripTrace(e.message)}`, why].filter(Boolean).join("\n");
+    } catch {
+      /* dòng hỏng: lấy dòng thường */
+    }
+  }
+  return "";
+}
+
+/**
+ * Lỗi trả qua API của 1 tác vụ: dòng thoát + lỗi script tự ghi + nguyên nhân (mã `E_*: nội dung` nếu script in lỗi có cấu trúc,
+ * không thì một dòng lấy từ đầu ra tiến trình). Traceback đầy đủ chỉ nằm ở logFile.
+ */
 function errorText(code, logs, scriptError) {
-  const tb = logs.findLastIndex((l) => l.includes("Traceback (most recent call last)"));
-  const tail = (tb >= 0 ? logs.slice(tb) : logs.slice(-60)).join("\n");
-  return [`Tiến trình thoát với mã ${code}.`, scriptError, tail].filter(Boolean).join("\n");
+  const cause = reportedError(logs) || causeLine(outputLines(logs));
+  // Bỏ traceback từng phần một: traceback ở phần trước không được nuốt mất phần sau.
+  return [`Tiến trình thoát với mã ${code}.`, scriptError, cause].map(apiError).filter(Boolean).join("\n");
 }
 
 const onTaskStart = ({ task_id }) => {
@@ -67,8 +105,9 @@ const onTaskEnd = (ev) => {
   pending.delete(ev.task_id);
   // Nhật ký của riêng lần gọi này (data/last_task.log bị ghi đè ở tác vụ kế tiếp).
   fs.mkdirSync(LOG_DIR, { recursive: true });
-  const logFile = path.join(LOG_DIR, `call_${p.callId}.log`);
-  fs.writeFileSync(logFile, ev.logs.join("\n") + "\n");
+  const logAbs = path.join(LOG_DIR, `call_${p.callId}.log`);
+  fs.writeFileSync(logAbs, ev.logs.join("\n") + "\n");
+  const logFile = path.relative(DATA_DIR, logAbs); // trả qua API: tương đối so với data/, không lộ đường dẫn máy
   try {
     if (ev.exit_code === 0) return finish(p.callId, "done", { result: p.def.result?.(p.args, ev) ?? {}, logFile });
     const stopped = ev.exit_code === null || ev.exit_code === 130;
@@ -77,7 +116,7 @@ const onTaskEnd = (ev) => {
       logFile,
     });
   } catch (e) {
-    finish(p.callId, "error", { error: `Tác vụ xong nhưng không đọc được kết quả: ${e.stack || e.message}`, logFile });
+    finish(p.callId, "error", { error: `Tác vụ xong nhưng không đọc được kết quả: ${apiError(e.message)}`, logFile });
   }
 };
 
@@ -156,7 +195,7 @@ export default async function functionRoutes(app, functions, listen) {
         if (bad) throw new Error(bad);
         return { ok: true, name, status: "done", result: await def.run(args, get, post) };
       } catch (e) {
-        return { ok: false, name, status: "error", error: e.message };
+        return { ok: false, name, status: "error", error: apiError(e.message) };
       }
     }
     const callId = startCall(name, args);
@@ -172,7 +211,7 @@ export default async function functionRoutes(app, functions, listen) {
         await waitCall(callId, waitSec);
       }
     } catch (e) {
-      finish(callId, "error", { error: e.message });
+      finish(callId, "error", { error: apiError(e.message) });
     }
     return getCall(callId);
   }

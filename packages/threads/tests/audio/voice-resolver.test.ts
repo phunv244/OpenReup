@@ -1,7 +1,10 @@
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_VOICE_ID, VIENEU_VOICE_IDS } from '../../src/contracts/common.js';
 import { resolveVieneuVoice } from '../../src/audio/index.js';
+import { resolveVieneuRequest } from '../../src/audio/tts-engine.js';
 
 const DIR = '/data/voices';
 
@@ -80,5 +83,36 @@ describe('resolveVieneuVoice', () => {
 
   it('trims whitespace around the slug', () => {
     expect(resolveVieneuVoice('vieneu-clone: abc ', DIR)).toMatchObject({ kind: 'clone', slug: 'abc' });
+  });
+});
+
+describe('resolveVieneuRequest: orphaned clone voice', () => {
+  const makeDir = (files: string[]): string => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'voices-'));
+    for (const f of files) writeFileSync(path.join(dir, f), 'wav');
+    return dir;
+  };
+
+  it('falls back to co-gai-cute with a warning when vieneu-clone:co-tien has no file', () => {
+    const dir = makeDir(['co-gai-cute.wav']);
+    const warnings: string[] = [];
+    const out = resolveVieneuRequest({ voiceId: 'vieneu-clone:co-tien' }, dir, (m) => warnings.push(m));
+    expect(out).toEqual({ voice: 'co-gai-cute', refAudioPath: path.join(dir, 'co-gai-cute.wav') });
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain('co-tien');
+  });
+
+  it('keeps an existing clone untouched and does not warn', () => {
+    const dir = makeDir(['co-gai-cute.wav', 'ong-lao.wav']);
+    const warnings: string[] = [];
+    const out = resolveVieneuRequest({ voiceId: 'vieneu-clone:ong-lao' }, dir, (m) => warnings.push(m));
+    expect(out).toEqual({ voice: 'ong-lao', refAudioPath: path.join(dir, 'ong-lao.wav') });
+    expect(warnings).toEqual([]);
+  });
+
+  it('throws a clear error only when the fallback voice is missing as well', () => {
+    expect(() => resolveVieneuRequest({ voiceId: 'vieneu-clone:co-tien' }, makeDir([]), () => {})).toThrow(
+      /fallback "co-gai-cute" missing/,
+    );
   });
 });

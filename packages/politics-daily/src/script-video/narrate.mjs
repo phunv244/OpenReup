@@ -72,7 +72,7 @@ export async function narrateScenes(doc, { voice, rate, edgeBin = "edge-tts", co
     if (over != null) {
       warnings.push({ code: "duration_over", scene_id: s.id, message: `cảnh ${s.id}: dài ${plan.totalSec} s, vượt độ dài đích ${targetOf(s, timing)} s thêm ${over} s (> ${Math.round(DURATION_OVER_TOLERANCE * 100)} %) dù tốc độ đọc đã ${fit.clamped ? "chạm giới hạn" : "ở"} ${Math.round((fit.tempo - 1) * 100)} %: tăng duration_sec của cảnh hoặc rút lời` });
     }
-    const segs = own.map((x, i) => ({ id: x.id, text: x.text, duration: samples.get(x.id) / SAMPLE_RATE, ...(plan.gaps[i] ? { gap: plan.gaps[i] } : {}) }));
+    const segs = own.map((x, i) => ({ id: x.id, text: x.text, ...(x.say !== x.text ? { say: x.say } : {}), duration: samples.get(x.id) / SAMPLE_RATE, ...(plan.gaps[i] ? { gap: plan.gaps[i] } : {}) }));
     return { ...s, meta: { ...s.meta, segments: segs, pad_sec: plan.padSec, ...(fit.reason !== "off" ? { speech_fit: { factor: fit.factor, tempo: fit.tempo, reason: fit.reason, clamped: fit.clamped } } : {}) } };
   });
   const masterFile = path.join(outDir, "master_audio.wav");

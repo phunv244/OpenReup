@@ -36,11 +36,11 @@ const TRACE = [
 ];
 const err = (code, message) => `@@ERROR ${JSON.stringify({ code, message })}`;
 
-/** Gọi 1 hàm tác vụ giả qua route thật; finish() chạy sau khi gọi (để phát sự kiện giả); trả body lần gọi. */
-async function callTask(run, { waitSec = 0, finish } = {}) {
+/** Gọi 1 hàm tác vụ giả qua route thật; finish() chạy sau khi gọi (để phát sự kiện giả); def ghi thêm vào khai báo hàm; trả body lần gọi. */
+async function callTask(run, { waitSec = 0, finish, def } = {}) {
   const Fastify = (await import("fastify")).default;
   const { default: functionRoutes } = await import("../routes/functions.mjs");
-  const fake = { name: "fake_task", description: "x", parameters: {}, required: [], task: true, run, module: "fake" };
+  const fake = { name: "fake_task", description: "x", parameters: {}, required: [], task: true, run, module: "fake", ...def };
   const app = Fastify();
   await functionRoutes(app, [fake], (em, ev, fn) => em.on(ev, fn));
   const res = await app.inject({ method: "POST", url: "/api/functions/call", payload: { name: "fake_task", arguments: {}, wait_sec: waitSec } });
@@ -58,14 +58,14 @@ async function failWith(logs) {
 }
 
 /** Chạy tiến trình thật qua lib/tasks.mjs, để nhật ký đúng định dạng thật (tiền tố giờ, dòng mở/kết của bộ chạy). */
-async function failProcess(cmd, args) {
+async function failProcess(cmd, args, def) {
   const { spawnTask } = await import("../lib/tasks.mjs");
-  const out = await callTask(async () => spawnTask("fake", cmd, args), { waitSec: 30 });
+  const out = await callTask(async () => spawnTask("fake", cmd, args), { waitSec: 30, def });
   assert.equal(out.call.status, "error", out.body);
   for (const bad of ["Traceback", "/home/", "/srv/", "/tmp/", "File \\\"", "Tiến trình kết thúc", "Bắt đầu:"]) assert.ok(!out.body.includes(bad), `body còn "${bad}": ${out.body}`);
   return { ...out, log: fs.readFileSync(path.join(dir, out.call.log_file), "utf8") };
 }
-const failScript = (js) => failProcess(process.execPath, ["-e", js]);
+const failScript = (js, def) => failProcess(process.execPath, ["-e", js], def);
 const stderrThenExit = (lines) => `process.stderr.write(${JSON.stringify(`${lines.join("\n")}\n`)}); process.exitCode = 1;`;
 
 test("F3-1: body không có Traceback, /home/, /var/www/, /tmp/; còn mã E_* và câu tiếng Việt; logFile giữ đủ traceback", async () => {
@@ -142,4 +142,99 @@ test("T10: hàm đồng bộ lỗi từ Python → dòng nguyên nhân, không t
   const { resourceRepo } = await import("../modules/resources/repo.mjs");
   const voice = await resourceRepo.runVoiceTool(["preview"], 10_000);
   assert.match(voice.error, /^ModuleNotFoundError: No module named 'sherpa_onnx'/);
+});
+
+// BUG-2: stderr thật của edge-tts khi proxy không tồn tại (2 khối Traceback), chỉ đổi thư mục nhà.
+const EDGE_STDERR = fs.readFileSync(path.join(import.meta.dirname, "fixtures", "edge-tts-offline.stderr.txt"), "utf8");
+const EDGE_COMMAND = "Command failed: /home/user/.local/bin/edge-tts --voice vi-VN-NamMinhNeural --text Đây là câu thử lỗi đọc. --write-media /tmp/x/a.mp3";
+const EDGE_ERROR = `edge-tts lỗi câu s1#0: ${EDGE_COMMAND}\n${EDGE_STDERR}`;
+const EDGE_CAUSE = /aiohttp\.client_exceptions\.ClientProxyConnectionError: Cannot connect to host 127\.0\.0\.1:9 [^\n]*/.exec(EDGE_STDERR)[0];
+const EDGE_SHORT = [
+  "edge-tts lỗi câu s1#0: Command failed: …/edge-tts --voice vi-VN-NamMinhNeural --text Đây là câu thử lỗi đọc. --write-media …/a.mp3",
+  EDGE_CAUSE,
+].join("\n");
+const assertNoTrace = (text) => {
+  for (const bad of ["Traceback", 'File "', 'File \\"', "^^^^", "/home/"]) assert.ok(!text.includes(bad), `còn "${bad}": ${text}`);
+};
+
+test("BUG-2: @@ERROR của script_to_video mang stderr edge-tts thật → mã, câu tiếng Việt, dòng nguyên nhân", async () => {
+  const { errorPayload } = await import("../../packages/politics-daily/src/script-video/input.mjs");
+  const line = `@@ERROR ${JSON.stringify(errorPayload(new Error(EDGE_ERROR)))}`;
+  const { body, call, log } = await failScript(stderrThenExit([line]));
+  assertNoTrace(body);
+  assert.equal(call.error, `Tiến trình thoát với mã 1.\nE_RUN: ${EDGE_SHORT}`);
+  assert.match(log, /Traceback \(most recent call last\)/);
+});
+
+test("BUG-2: @@ERROR có message mở đầu bằng traceback (canvas_tts str(e)) → còn mã và dòng ngoại lệ", async () => {
+  const { call } = await failScript(stderrThenExit([err("E_TTS_ENGINE", TRACE.join("\n"))]));
+  assert.equal(call.error, "Tiến trình thoát với mã 1.\nE_TTS_ENGINE: RuntimeError: không mở được …/vieneu");
+});
+
+test("BUG-2: tác vụ nền không có @@ERROR, in stderr edge-tts thật → một dòng ngoại lệ", async () => {
+  const { body, call } = await failScript(`process.stderr.write(${JSON.stringify(EDGE_STDERR)}); process.exitCode = 1;`);
+  assertNoTrace(body);
+  assert.equal(call.error, `Tiến trình thoát với mã 1.\n${EDGE_CAUSE}`);
+});
+
+test("BUG-2: dub_video, lỗi script tự ghi (job.error) là traceback, kể cả bị cắt 500 ký tự", async () => {
+  const js = `process.stdout.write(${JSON.stringify(`[Lỗi] ${EDGE_ERROR}\n`)}); process.exitCode = 1;`;
+  const full = await failScript(js, { fail: () => EDGE_ERROR });
+  assertNoTrace(full.body);
+  assert.equal(full.call.error, `Tiến trình thoát với mã 1.\n${EDGE_SHORT}\n${EDGE_CAUSE}`);
+  // pipeline/dub_video.py lưu str(exc)[:500]: traceback cụt, không còn dòng ngoại lệ.
+  const cut = await failScript(js, { fail: () => EDGE_ERROR.slice(0, 500) });
+  assertNoTrace(cut.body);
+  assert.equal(cut.call.error, `Tiến trình thoát với mã 1.\n${EDGE_SHORT.split("\n")[0]}\n${EDGE_CAUSE}`);
+});
+
+test("BUG-2: Threads in @@RESULT ok:false → mã, câu lỗi và nguyên nhân của backend cuối, không phải dòng JSON thô", async () => {
+  const result = {
+    ok: false,
+    success: false,
+    error: {
+      code: "ERR_TTS_SYNTHESIS_FAILED",
+      message: 'All TTS backends failed for segment "post_p1"',
+      details: { segmentId: "post_p1", fallbackHistory: [{ backend: "vieneu_onnx", reason: "x" }, { backend: "edge_tts", reason: `${EDGE_COMMAND}\n${EDGE_STDERR}` }] },
+    },
+  };
+  const { body, call, log } = await failScript(`process.stdout.write(${JSON.stringify(`@@RESULT ${JSON.stringify(result)}\n`)}); process.exitCode = 1;`);
+  assertNoTrace(body);
+  assert.equal(call.error, `Tiến trình thoát với mã 1.\nERR_TTS_SYNTHESIS_FAILED: All TTS backends failed for segment "post_p1"\nedge_tts: ${EDGE_CAUSE}`);
+  assert.match(log, /fallbackHistory/);
+});
+
+test("BUG-2: hàm đồng bộ, hàm nolog và lỗi đọc kết quả tác vụ cũng không trả traceback", async () => {
+  const boom = async () => {
+    throw new Error(EDGE_ERROR);
+  };
+  for (const def of [{ task: false }, { task: false, nolog: true }]) {
+    const Fastify = (await import("fastify")).default;
+    const { default: functionRoutes } = await import("../routes/functions.mjs");
+    const app = Fastify();
+    await functionRoutes(app, [{ name: "fake_sync", description: "x", parameters: {}, required: [], run: boom, module: "fake", ...def }], () => {});
+    const res = await app.inject({ method: "POST", url: "/api/functions/call", payload: { name: "fake_sync", arguments: {} } });
+    assertNoTrace(res.body);
+    assert.equal(res.json().error, EDGE_SHORT);
+    await app.close();
+  }
+  const { taskEvents } = await import("../lib/tasks.mjs");
+  const { body, call } = await callTask(async () => ({ task_id: "t-result" }), {
+    def: {
+      result: () => {
+        throw new Error(EDGE_ERROR);
+      },
+    },
+    finish: () => taskEvents.emit("end", { task_id: "t-result", exit_code: 0, logs: [] }),
+  });
+  assertNoTrace(body);
+  assert.equal(call.error, `Tác vụ xong nhưng không đọc được kết quả: ${EDGE_SHORT}`);
+});
+
+test("BUG-2: message nhiều dòng không có traceback giữ nguyên; SyntaxError không có dòng Traceback vẫn bỏ khung File", async () => {
+  const { stripTrace } = await import("../lib/util.mjs");
+  const plain = "E_DOC: Tài liệu cảnh sai\n- cảnh s1 thiếu lời đọc\n- File ảnh không tồn tại";
+  assert.equal(stripTrace(plain), plain);
+  const syntax = 'Command failed: python x.py\n  File "/home/user/x.py", line 1\n    def (:\n        ^\nSyntaxError: invalid syntax';
+  assert.equal(stripTrace(syntax), "Command failed: python x.py\nSyntaxError: invalid syntax");
 });

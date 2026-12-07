@@ -21,6 +21,22 @@ export function causeLine(lines) {
   return (cause ?? last ?? "").trim();
 }
 
+const TRACE_START = /Traceback \(most recent call last\)|^[ \t]*File "[^"\n]*", line \d+/m;
+
+/**
+ * Bỏ traceback Python nằm trong 1 thông báo lỗi nhiều dòng: giữ phần đứng trước, thay cả khối bằng dòng ngoại lệ cuối cùng
+ * (bỏ luôn nếu traceback bị cắt cụt, không còn dòng đó). Thông báo không có traceback giữ nguyên.
+ */
+export function stripTrace(text) {
+  const s = String(text ?? "");
+  const at = s.search(TRACE_START);
+  if (at < 0) return s;
+  const lines = s.slice(at).split(/\r?\n/);
+  const frame = lines.findLastIndex((l) => /^(Traceback \(most recent|\s*File ")/.test(l));
+  const cause = lines.slice(frame + 1).find((l) => /^\S/.test(l));
+  return [s.slice(0, at).trimEnd(), cause?.trimEnd()].filter(Boolean).join("\n");
+}
+
 /** Nội dung lỗi ngắn của execFileP: dòng nguyên nhân trong stderr; không có stderr (không khởi chạy được, quá giờ) thì message. */
 export const execError = (err) => causeLine(String(err.stderr || "").split(/\r?\n/)) || String(err.message);
 

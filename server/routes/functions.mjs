@@ -14,7 +14,7 @@ import path from "node:path";
 import { API_TOKEN, DATA_DIR } from "../config.mjs";
 import { finishCall as finish, getCall, listCalls, markRunning, markTask, startCall, stopOrphans, waitCall } from "../lib/function-calls.mjs";
 import { outputLines, taskEvents } from "../lib/tasks.mjs";
-import { causeLine } from "../lib/util.mjs";
+import { causeLine, stripTrace } from "../lib/util.mjs";
 
 const LOG_DIR = path.join(DATA_DIR, "function_logs");
 
@@ -60,20 +60,39 @@ export function scrubPaths(text) {
   return String(text ?? "").split(`${REPO_ROOT}${path.sep}`).join("").replace(ABS_PATH, (m) => `…/${path.basename(m)}`);
 }
 
+/** Mọi chữ lỗi trả qua API đi qua đây: không traceback, không đường dẫn máy. */
+const apiError = (text) => scrubPaths(stripTrace(text));
+
 /**
- * Lỗi trả qua API của 1 tác vụ: dòng thoát + lỗi script tự ghi + MỘT dòng nguyên nhân (mã `E_*: nội dung` nếu script ghi @@ERROR, không thì lấy từ đầu ra tiến trình).
- * Traceback đầy đủ chỉ nằm ở logFile.
+ * Lỗi script tự in có cấu trúc: `@@ERROR {code,message}`, hoặc `@@RESULT {ok:false,error:{code,message,details}}` (CLI Threads);
+ * kèm nguyên nhân của backend thử cuối cùng nếu có. "" nếu không có.
  */
-function errorText(code, logs, scriptError) {
-  let last = "";
-  for (let i = logs.length - 1; i >= 0 && !last; i -= 1) {
-    const line = String(logs[i]), at = line.indexOf("@@ERROR ");
-    if (at >= 0) {
-      try { const e = JSON.parse(line.slice(at + 8)); last = `${e.code || "E_RUN"}: ${e.message ?? ""}`; } catch { /* dòng hỏng: lấy dòng thường */ }
+function reportedError(logs) {
+  for (let i = logs.length - 1; i >= 0; i -= 1) {
+    const [, tag, json] = /@@(ERROR|RESULT) (.*)$/.exec(String(logs[i])) ?? [];
+    if (!tag) continue;
+    try {
+      const body = JSON.parse(json);
+      const e = tag === "ERROR" ? body : body.ok === false && body.error;
+      if (!e) continue;
+      const tried = e.details?.fallbackHistory?.at?.(-1);
+      const why = tried && `${tried.backend}: ${causeLine(String(tried.reason).split(/\r?\n/))}`;
+      return [`${e.code || "E_RUN"}: ${stripTrace(e.message)}`, why].filter(Boolean).join("\n");
+    } catch {
+      /* dòng hỏng: lấy dòng thường */
     }
   }
-  last ||= causeLine(outputLines(logs));
-  return scrubPaths([`Tiến trình thoát với mã ${code}.`, scriptError, last].filter(Boolean).join("\n"));
+  return "";
+}
+
+/**
+ * Lỗi trả qua API của 1 tác vụ: dòng thoát + lỗi script tự ghi + nguyên nhân (mã `E_*: nội dung` nếu script in lỗi có cấu trúc,
+ * không thì một dòng lấy từ đầu ra tiến trình). Traceback đầy đủ chỉ nằm ở logFile.
+ */
+function errorText(code, logs, scriptError) {
+  const cause = reportedError(logs) || causeLine(outputLines(logs));
+  // Bỏ traceback từng phần một: traceback ở phần trước không được nuốt mất phần sau.
+  return [`Tiến trình thoát với mã ${code}.`, scriptError, cause].map(apiError).filter(Boolean).join("\n");
 }
 
 const onTaskStart = ({ task_id }) => {
@@ -97,7 +116,7 @@ const onTaskEnd = (ev) => {
       logFile,
     });
   } catch (e) {
-    finish(p.callId, "error", { error: scrubPaths(`Tác vụ xong nhưng không đọc được kết quả: ${e.message}`), logFile });
+    finish(p.callId, "error", { error: `Tác vụ xong nhưng không đọc được kết quả: ${apiError(e.message)}`, logFile });
   }
 };
 
@@ -176,7 +195,7 @@ export default async function functionRoutes(app, functions, listen) {
         if (bad) throw new Error(bad);
         return { ok: true, name, status: "done", result: await def.run(args, get, post) };
       } catch (e) {
-        return { ok: false, name, status: "error", error: scrubPaths(e.message) };
+        return { ok: false, name, status: "error", error: apiError(e.message) };
       }
     }
     const callId = startCall(name, args);
@@ -192,7 +211,7 @@ export default async function functionRoutes(app, functions, listen) {
         await waitCall(callId, waitSec);
       }
     } catch (e) {
-      finish(callId, "error", { error: scrubPaths(e.message) });
+      finish(callId, "error", { error: apiError(e.message) });
     }
     return getCall(callId);
   }

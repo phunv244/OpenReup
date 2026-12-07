@@ -60,7 +60,7 @@ const bare = (w) => w.toLowerCase().replace(/[.,;:!?…"'“”()]+/g, "");
 const endsPunct = (w) => /[,;:.!?…]$/.test(w);
 
 /** Chi phí ngắt giữa words[i] và words[i+1]; Infinity = cấm. */
-function gapCost(words, i) {
+export function gapCost(words, i) {
   const a = words[i], b = words[i + 1];
   if (endsPunct(a)) return -3;
   if (isCap(a) && isCap(b)) return Infinity;

@@ -7,12 +7,15 @@ import { chunkSubtitlePhrasesLegacy } from "./fixtures/chunk-legacy.mjs";
 const sentences = JSON.parse(fs.readFileSync(new URL("./fixtures/v25-sentences.json", import.meta.url), "utf8")).map((x) => x.text);
 const longText = (chars) => {
   const s = sentences.map((t) => t.replace(/[.]$/, ",")).join(" ");
-  return [...s].slice(0, chars).join("").replace(/\s+\S*$/, "") + ".";
+  const cut = [...s].slice(0, chars).join("");
+  const rest = [...s].slice(chars).join("").match(/^\S*/)[0]; // kéo dài đến hết từ đang dở: không bao giờ ngắn hơn `chars`
+  return (cut + rest).replace(/[,.]$/, "") + ".";
 };
 
 test("N4: câu ~900 ký tự ngắt dưới 1 giây (bản cũ 35 giây)", () => {
   const text = longText(903);
-  assert.ok([...text].length >= 880, "fixture đủ dài");
+  assert.ok([...text].length >= 900, `câu thật phải ≥ 900 ký tự, có ${[...text].length}`);
+  chunkSubtitlePhrases(sentences[2]); // khởi động bộ đo chữ, không tính vào thời gian
   const t0 = performance.now();
   const out = chunkSubtitlePhrases(text);
   const ms = performance.now() - t0;

@@ -424,9 +424,11 @@ export async function mapRawThreadToNormalizedPost(
     randomUUID();
 
   const authorHandle = root.user?.username?.trim() || 'threads_user';
-  const canonicalSourceUrl = options.canonicalUrl.includes('/@')
-    ? options.canonicalUrl
-    : `https://www.threads.net/@${authorHandle}/post/${options.shortcode}`;
+  const requestedHandle = /\/@([^/]+)\//.exec(options.canonicalUrl)?.[1];
+  const canonicalSourceUrl =
+    requestedHandle && requestedHandle.toLowerCase() === authorHandle.toLowerCase()
+      ? options.canonicalUrl
+      : `https://www.threads.net/@${authorHandle}/post/${root.code?.trim() || options.shortcode}`;
 
   const textPostInfo = root.text_post_app_info;
   const totalReplyCount = Math.max(

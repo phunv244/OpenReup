@@ -3,6 +3,7 @@ import {
   isTimeoutError,
   mapHttpStatusToScraperError,
 } from './errors.js';
+import { isHomeRedirectUrl } from './post-identity.js';
 import { detectBlockedUrlOrHtml, extractThreadFromHtml } from './relay-parser.js';
 import type { FetchLike, RawScrapePayload } from './types.js';
 
@@ -112,6 +113,12 @@ export class Tier1SsrScraper {
           details: { location },
         });
       }
+      if (isHomeRedirectUrl(location)) {
+        throw new ScraperError('ERR_LOGIN_WALL', {
+          httpStatus: response.status,
+          details: { location },
+        });
+      }
       return {
         payload: null,
         needsTier2Fallback: true,
@@ -138,6 +145,13 @@ export class Tier1SsrScraper {
     const blockedCode = detectBlockedUrlOrHtml(finalUrl, html);
     if (blockedCode) {
       throw new ScraperError(blockedCode, {
+        httpStatus: response.status,
+        details: { finalUrl },
+      });
+    }
+
+    if (isHomeRedirectUrl(finalUrl) && !isHomeRedirectUrl(canonicalUrl)) {
+      throw new ScraperError('ERR_LOGIN_WALL', {
         httpStatus: response.status,
         details: { finalUrl },
       });

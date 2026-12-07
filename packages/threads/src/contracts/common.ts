@@ -88,6 +88,8 @@ export type UiComponentState = z.infer<typeof UiComponentStateSchema>;
 export const ErrorCodeSchema = z.enum([
   'ERR_INVALID_URL',
   'ERR_POST_NOT_FOUND',
+  'ERR_POST_UNAVAILABLE',
+  'ERR_LOGIN_WALL',
   'ERR_PRIVATE_ACCOUNT',
   'ERR_RATE_LIMITED',
   'ERR_POLICY_VIOLATION',

@@ -130,7 +130,7 @@ describe('Relay SSR & GraphQL Parser', () => {
 
   it('detects private login walls, checkpoint/CAPTCHA, and 404 pages', () => {
     expect(detectBlockedUrlOrHtml('https://www.threads.net/login?next=/@priv/post/1')).toBe(
-      'ERR_PRIVATE_ACCOUNT',
+      'ERR_LOGIN_WALL',
     );
     expect(detectBlockedUrlOrHtml('https://www.threads.net/challenge/')).toBe('ERR_RATE_LIMITED');
     expect(

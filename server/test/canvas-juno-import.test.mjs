@@ -484,3 +484,32 @@ test("N10: giao diện và server dùng CHUNG json-locate.mjs: route trả đún
   assert.match(ui, /import\('\.\/json-locate\.mjs'\)/); assert.match(srv, /from "\.\/json-locate\.mjs"/);
   for (const [name, code] of [["ui", ui], ["server", srv]]) assert.doesNotMatch(code, /end of JSON input|Unterminated string|INCOMPLETE_RE|const lineCol|bad=n=>/, `${name} còn bản chép logic`);
 });
+
+// Thông báo thật của Firefox (headless, 07/12/2026), bỏ tiền tố "JSON.parse: " và đuôi " of the JSON data": [đầu vào, thông báo, dòng, cột].
+const FIREFOX = [
+  ["nul", "unexpected keyword", 1, 1], ["tru", "unexpected keyword", 1, 1], ["fals", "unexpected keyword", 1, 1],
+  ["-", "no number after minus sign", 1, 2], ["1e", "missing digits after exponent indicator", 1, 3], ['"\\u00', "bad Unicode escape", 1, 6],
+  ['"ab', "unterminated string", 1, 4], ['{"a":1,', "end of data when property name was expected", 1, 8], ['{"a":1,\n', "end of data when property name was expected", 2, 1],
+  ["nul\n", "unexpected keyword", 1, 1], ["[1,2", "end of data when ',' or ']' was expected", 1, 5], ['{\n"a":1,\n}', "expected double-quoted property name", 3, 1],
+  ['{"a" 1}', "expected ':' after property name in object", 1, 6], ['{"a":x}', "unexpected character", 1, 6], ['{"a":1}x', "unexpected non-whitespace character after JSON data", 1, 8],
+  ["[nul]", "unexpected keyword", 1, 2], ['{"a":nul', "unexpected keyword", 1, 6], ['{"a":-', "no number after minus sign", 1, 7], ["[1e", "missing digits after exponent indicator", 1, 4],
+  ['{"a":"\\u00', "bad Unicode escape", 1, 11], ['{"a":tru\n', "unexpected keyword", 1, 6], ["{", "end of data while reading object contents", 1, 2], ["[", "unexpected end of data", 1, 2],
+  ['{"a', "unterminated string", 1, 4], ['{"a"', "end of data after property name when ':' was expected", 1, 5], ['{"a":', "unexpected end of data", 1, 6],
+  ["01", "unexpected non-whitespace character after JSON data", 1, 2], ["1.", "missing digits after decimal point", 1, 3], ["[1,]", "unexpected character", 1, 4], ['{"a":nulx}', "unexpected keyword", 1, 6],
+];
+const v8Error = (text) => { try { JSON.parse(text); } catch (e) { return e; } throw new Error(`JSON hợp lệ: ${text}`); };
+
+test("M1: thông báo kiểu Firefox: tệp cụt trùng câu với V8, lỗi giữa tệp giữ dòng/cột Firefox báo", async () => {
+  const { describeJsonError } = await import("../modules/canvas/json-locate.mjs");
+  for (const [text, msg, line, column] of FIREFOX) {
+    const got = describeJsonError(text, { message: `JSON.parse: ${msg} at line ${line} column ${column} of the JSON data` });
+    const v8 = describeJsonError(text, v8Error(text));
+    assert.equal(got, v8.includes("bị cụt") ? v8 : `Tệp không phải JSON hợp lệ. Lỗi ở dòng ${line}, cột ${column}.`, `${JSON.stringify(text)} (${msg})`);
+  }
+});
+
+test("M1: Firefox với CRLF giữ đúng dòng/cột; Safari 'Unexpected EOF' là tệp cụt", async () => {
+  const { describeJsonError } = await import("../modules/canvas/json-locate.mjs");
+  assert.equal(describeJsonError('{\r\n"a":x}', { message: "JSON.parse: unexpected character at line 2 column 5 of the JSON data" }), "Tệp không phải JSON hợp lệ. Lỗi ở dòng 2, cột 5.");
+  assert.equal(describeJsonError("[1,2", { message: "JSON Parse error: Unexpected EOF" }), "Tệp JSON bị cụt ở dòng 1, cột 5.");
+});

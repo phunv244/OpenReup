@@ -42,7 +42,7 @@ const isUrl = (v) => /^https?:\/\//i.test(String(v));
 const exists = (f) => access(f).then(() => true, () => false);
 
 /**
- * Tệp ảnh/clip cục bộ phải có mặt TRƯỚC khi tốn TTS: cảnh image/video có `image` không phải URL (và `file` nếu khai), cảnh map có `map.file` mà không có `map.spec`.
+ * Tệp ảnh/clip cục bộ phải có mặt TRƯỚC khi tốn TTS: cảnh image/video có `image` không phải URL, cảnh map có `map.file` mà không có `map.spec`. `file` của cảnh image/video không kiểm: prepareMedia ghi đè bằng tệp lấy từ `image`.
  * @returns {Promise<{ code: "E_FILE", scene_id: string, field: string, message: string }[]>}
  */
 async function missingLocalFiles(doc) {
@@ -50,7 +50,6 @@ async function missingLocalFiles(doc) {
     if (!s || typeof s !== "object") return [];
     const at = `scenes[${i}]`, out = [];
     if ((s.type === "image" || s.type === "video") && typeof s.image === "string" && s.image.trim() && !isUrl(s.image)) out.push([s.image, `${at}.image`]);
-    if ((s.type === "image" || s.type === "video") && typeof s.file === "string" && s.file.trim() && !isUrl(s.file)) out.push([s.file, `${at}.file`]);
     if (s.type === "map" && typeof s.map?.file === "string" && s.map.file.trim() && !s.map.spec) out.push([s.map.file, `${at}.map.file`]);
     return out.map(([f, field]) => ({ f: path.resolve(f), field, scene_id: s.id }));
   });

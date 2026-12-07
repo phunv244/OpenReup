@@ -518,3 +518,16 @@ test("F2: ảnh cục bộ đủ tệp → qua kiểm sớm (đi tới bước T
     (e) => e.code !== "E_FILE");
   assert.equal(narrated, 1, "ảnh đủ tệp phải tới bước TTS");
 });
+
+test("F2: image hợp lệ kèm `file` cũ không còn → không E_FILE (prepareMedia không dùng `file`), đi tới bước TTS", async () => {
+  const dir = await tmp();
+  const img = path.join(dir, "co.png");
+  await writeFile(img, "x");
+  for (const type of ["image", "video"]) {
+    let reached = 0;
+    const stale = { id: "a1", type, narration: "Một.", image: img, file: path.join(dir, "cu-da-xoa.png"), credit: { license: "Public domain", credit_text: "Ảnh: thử" } };
+    await assert.rejects(scriptToVideo({ doc: { scenes: [stale] }, job_id: `f2-stale-${type}` }, { outRoot: await tmp(), allowedDirs: [dir], deps: { config: {}, resolve: async () => {}, convert: async () => {}, narrate: async () => { reached++; throw new Error("dừng ở TTS"); } } }),
+      (e) => e.code !== "E_FILE", type);
+    if (type === "image") assert.equal(reached, 1, "phải tới bước TTS");
+  }
+});

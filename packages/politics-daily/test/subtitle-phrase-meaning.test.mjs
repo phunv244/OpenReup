@@ -85,3 +85,61 @@ test("N5: regex kiểm 'ở/để' cuối mảnh phải dùng ranh giới Unicod
   assert.equal(/(?<![\p{L}\p{N}])(ở|để)$/u.test("khu vực ở"), true);
   assert.equal(/(?<![\p{L}\p{N}])(ở|để)$/u.test("khu vực mở"), false);
 });
+
+// T2+F6 (v2.5): đo trên toàn bộ ranh giới giữa các mảnh, không chỉ kiểm cuối mảnh.
+const boundaries = (parts) => parts.slice(1).map((p, k) => `${parts[k].split(" ").slice(-2).join(" ")} | ${p.split(" ").slice(0, 2).join(" ")}`);
+const longPad = "Thông tấn xã nhà nước cùng nhiều hãng tin quốc tế đã đưa tin về diễn biến mới nhất tại khu vực này trong tuần qua và";
+
+test("T2: 'có | mọi' và 'nói | có mọi' không bao giờ là ranh giới mảnh (câu thật s03#4 và câu dài chứa nó)", () => {
+  const s = "Ngoại trưởng Nga Láp-rốp nói có mọi lý do để tin văn bản là thật.";
+  const variants = [s, `${longPad} ${s}`, `${s} ${longPad} nhiều bên chưa lên tiếng.`, `Ông Láp-rốp ${s.replace("Ngoại trưởng Nga Láp-rốp ", "")} ${longPad}`];
+  for (const t of variants) {
+    const parts = chunkSubtitlePhrases(t);
+    assert.equal(parts.join(" "), t);
+    assert.ok(fits(parts));
+    for (const p of parts) { assert.doesNotMatch(p, /(^|\s)có$/u, JSON.stringify(parts)); assert.doesNotMatch(p, /(^|\s)nói$/u, JSON.stringify(parts)); }
+    assert.ok(boundaries(parts).every((b) => !/nói có \| mọi|có \| mọi|nói \| có/.test(b)), JSON.stringify(parts));
+  }
+});
+
+test("T2: 'có' trước từ chỉ lượng khác ('có nhiều', 'có các') cũng bị giữ liền", () => {
+  for (const q of ["nhiều", "các", "những", "vài"]) {
+    const t = `${longPad} nói có ${q} nước đã phản đối kế hoạch này vì lo ngại cho an ninh chung của khu vực`;
+    for (const p of chunkSubtitlePhrases(t)) assert.doesNotMatch(p, /(^|\s)(có|nói)$/u, p);
+  }
+});
+
+test("T2: 'công bố', 'thương thuyền', 'công khai', 'thương lượng' không bị ngắt giữa từ ghép", () => {
+  const pairs = ["công bố", "thương thuyền", "công khai", "thương lượng"];
+  for (const w of pairs) {
+    const [x, y] = w.split(" ");
+    for (const lead of ["Điện Kremlin sẽ", "Các bên đã", "Hải quân cho biết nhiều"]) {
+      const t = `${longPad} ${lead} ${w} chi tiết thỏa thuận vào cuối tuần sau khi các bên hoàn tất vòng đàm phán căng thẳng kéo dài.`;
+      const parts = chunkSubtitlePhrases(t);
+      assert.equal(parts.join(" "), t);
+      assert.ok(boundaries(parts).every((b) => !b.endsWith(`${x} | ${y}`) && !new RegExp(`${x} \\| ${y}`).test(b)), `${w}: ${JSON.stringify(parts)}`);
+      for (const p of parts) assert.doesNotMatch(p, new RegExp(`(^|\\s)${x}$`, "u"), JSON.stringify(parts));
+    }
+  }
+});
+
+test("T2: câu thật s02#6 'công bố' giữ liền", () => {
+  const parts = chunkSubtitlePhrases(`${longPad} Đức triệu tập đại sứ Nga và công bố gửi thêm tên lửa I-rít Tê.`);
+  for (const p of parts) assert.doesNotMatch(p, /(^|\s)công$/u);
+});
+
+test("T2: lưới 280 câu (5 mở đầu × 14 cụm × 4 đuôi) không có ranh giới cấm; bản 42087f8 sai 43 câu trong lưới này", () => {
+  const pads = ["Thông tấn xã nhà nước cùng nhiều hãng tin quốc tế", "Bộ Ngoại giao nước này hôm qua", "Hải quân Hy Lạp và Thổ Nhĩ Kỳ", "Tổng thống Mỹ Donald Trump", "Văn phòng thủ tướng Anh đã"];
+  const mids = ["sẽ công bố", "sẽ công bố kết quả", "đã công bố", "sẽ công bố danh sách", "cho biết sẽ công bố", "các tàu thương thuyền", "nhiều tàu thương thuyền", "hai tàu thương thuyền", "tàu thương thuyền nước ngoài", "đoàn tàu thương thuyền", "nói có mọi lý do", "ông nói có mọi lý do", "nói có nhiều lý do", "nói có các lý do"];
+  const tails = ["vào cuối tuần này theo kế hoạch đã thống nhất", "trong khu vực eo biển hẹp", "sau cuộc họp kéo dài nhiều giờ", "để tin văn bản là thật"];
+  const banned = /(công \| bố|thương \| thuyền|có \| (mọi|nhiều|các)|nói \| có (mọi|nhiều|các))/;
+  let checked = 0;
+  for (const p of pads) for (const m of mids) for (const t of tails) {
+    const s = `${p} ${m} ${t}.`, parts = chunkSubtitlePhrases(s);
+    assert.equal(parts.join(" "), s);
+    assert.ok(fits(parts));
+    for (const b of boundaries(parts)) assert.doesNotMatch(b, banned, JSON.stringify(parts));
+    checked++;
+  }
+  assert.equal(checked, 280);
+});

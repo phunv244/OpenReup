@@ -13,7 +13,7 @@ const COMPOUNDS = [
   "kiểm soát", "tự do", "hạn chế", "cảnh báo", "tấn công", "phòng thủ", "tuyên bố", "tuyên chiến", "ngoại giao", "kinh tế", "an ninh", "hòa bình",
   "thời bình", "thời chiến", "hạm đội", "căn cứ", "eo biển", "hải cảng", "thủ đô", "thủ tướng", "tổng thống", "nhà nước", "cộng hòa", "vương quốc",
   "đại sứ", "thỏa thuận", "đàm phán", "bản đồ", "tư liệu", "thế giới", "thế kỷ", "chủ quyền", "độc lập", "xâm lược", "xung đột", "vũ khí", "tên lửa",
-  "viện dẫn", "thiệt mạng", "thiệt hại", "nổ ra", "lan ra", "đổ bộ", "liên quân", "tiếp tế", "chiến dịch", "thất bại", "tâm điểm", "chỗ hẹp", "bán đảo", "tư lệnh", "phòng tuyến", "kháng cự", "dự tính", "ký kết", "phê chuẩn", "góp phần", "thông qua", "áp dụng", "hiệu lực", "quyền lực", "lực lượng", "binh sĩ", "tàu ngầm", "tàu sân bay", "năm tuổi", "lý do", "giấu tên", "quan chức", "thủy thủ", "tàu thuyền", "hàng hải", "tổ chức", "thông tin", "bác bỏ", "triệu tập", "điều trần", "chất vấn", "buôn lậu", "khách hàng", "công ty", "phản hồi", "nhận định", "văn bản", "cuộc gọi", "bản ghi", "giám đốc", "ủy ban", "ngân hàng", "thượng viện", "mất điện", "khu vực", "bộ trưởng", "ngoại trưởng", "trạm biến áp", "đòn tập kích", "tập kích", "phá hủy", "uỷ ban", "phần lớn",
+  "viện dẫn", "thiệt mạng", "thiệt hại", "nổ ra", "lan ra", "đổ bộ", "liên quân", "tiếp tế", "chiến dịch", "thất bại", "tâm điểm", "chỗ hẹp", "bán đảo", "tư lệnh", "phòng tuyến", "kháng cự", "dự tính", "ký kết", "phê chuẩn", "góp phần", "thông qua", "áp dụng", "hiệu lực", "quyền lực", "lực lượng", "binh sĩ", "tàu ngầm", "tàu sân bay", "năm tuổi", "lý do", "giấu tên", "quan chức", "thủy thủ", "tàu thuyền", "hàng hải", "tổ chức", "thông tin", "bác bỏ", "triệu tập", "điều trần", "chất vấn", "buôn lậu", "khách hàng", "công ty", "phản hồi", "nhận định", "văn bản", "cuộc gọi", "bản ghi", "giám đốc", "ủy ban", "ngân hàng", "thượng viện", "mất điện", "khu vực", "công bố", "công khai", "thương thuyền", "thương lượng", "bộ trưởng", "ngoại trưởng", "trạm biến áp", "đòn tập kích", "tập kích", "phá hủy", "uỷ ban", "phần lớn",
 ];
 /** Các cặp âm tiết liền nhau thuộc cùng một từ ghép. */
 const PAIRS = new Set(COMPOUNDS.flatMap((c) => { const p = c.split(" "); return p.slice(1).map((x, k) => `${p[k]} ${x}`); }));
@@ -76,6 +76,8 @@ export function gapCost(words, i) {
   if (!endsPunct(a) && SPOKEN.has(pb) && (SPOKEN.has(pa) || (DATE_WORDS.has(pa) && pa !== "năm" && pa !== "từ" && pa !== "đến"))) return Infinity; // ngày | hai, hai | mươi
   if (!endsPunct(a) && SPOKEN.has(pa) && (pb === "tháng" || pb === "ngày" || pb === "tiếng" || pb === "phần")) return Infinity; // hai | tháng
   if (QUANTIFIERS.has(pa) && !endsPunct(a)) return Infinity;
+  // "có" + từ chỉ lượng là một cụm ("nói có mọi lý do"): không ngắt "có | mọi" lẫn "nói | có mọi".
+  if (!endsPunct(a) && ((pa === "có" && QUANTIFIERS.has(pb)) || (pb === "có" && QUANTIFIERS.has(bare(words[i + 2] ?? ""))))) return Infinity;
   if (COMPLEMENT_VERBS.has(pa) && COMPLEMENT_HEADS.has(pb)) return Infinity;
   if (isCap(b) && COMPOUND_TAILS.has(pa) && !endsPunct(a)) return Infinity;
   if (PREDICATE_STARTS.has(pb)) return Infinity;

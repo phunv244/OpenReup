@@ -45,7 +45,6 @@ export const FUNCTIONS = [
   { slot: "resources" }, // create_voice, update_voice, delete_voice, download_asr_model, delete_font, list_options: server/modules/resources/functions.mjs
   { slot: "tasks" }, // get_task, stop_task, get_call, list_calls: server/modules/tasks/functions.mjs
   { slot: "ai" }, // refresh_ai_models: server/modules/ai/functions.mjs
-  { slot: "threads" }, // threads_video_pipeline, threads_reup_pipeline, threads_scrape_post, threads_list_jobs: server/modules/threads/functions.mjs
   { slot: "video" }, // script_to_video: server/modules/video/functions.mjs
 ];
 
@@ -64,7 +63,7 @@ export function scrubPaths(text) {
 const apiError = (text) => scrubPaths(stripTrace(text));
 
 /**
- * Lỗi script tự in có cấu trúc: `@@ERROR {code,message}`, hoặc `@@RESULT {ok:false,error:{code,message,details}}` (CLI Threads);
+ * Lỗi script tự in có cấu trúc: `@@ERROR {code,message}`, hoặc `@@RESULT {ok:false,error:{code,message,details}}`;
  * kèm nguyên nhân của backend thử cuối cùng nếu có. "" nếu không có.
  */
 function reportedError(logs) {

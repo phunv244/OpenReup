@@ -188,7 +188,7 @@ test("BUG-2: dub_video, lỗi script tự ghi (job.error) là traceback, kể c�
   assert.equal(cut.call.error, `Tiến trình thoát với mã 1.\n${EDGE_SHORT.split("\n")[0]}\n${EDGE_CAUSE}`);
 });
 
-test("BUG-2: Threads in @@RESULT ok:false → mã, câu lỗi và nguyên nhân của backend cuối, không phải dòng JSON thô", async () => {
+test("BUG-2: script in @@RESULT ok:false → mã, câu lỗi và nguyên nhân của backend cuối, không phải dòng JSON thô", async () => {
   const result = {
     ok: false,
     success: false,

@@ -9,6 +9,7 @@ export const TASK_NAMES: Record<string, string> = {
   dub_rerender: "Xuất lại bản lồng tiếng",
   asr_download: "Tải mô hình nhận diện",
   login_chrome: "Đăng nhập Chrome",
+  // Loại tác vụ của module Threads đã gỡ: giữ nhãn để Nhật ký đọc được lịch sử cũ.
   threads_video: "Threads · Video từ Chữ/Ảnh",
   threads_reup: "Threads · Reup Video",
   threads_scrape: "Threads · Cào bài viết",

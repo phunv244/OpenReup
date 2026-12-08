@@ -2,6 +2,8 @@
 
 Công cụ quản lý dự án Reup video đa nguồn (**Douyin**, **Bilibili**, **YouTube**), tự động xóa logo (`ffmpeg delogo`), và **Dịch + Lồng tiếng Việt tự động 100% bằng Antigravity AI (`agy`)** theo ngữ cảnh từng dự án Truyện / Phim.
 
+> **OpenReup không còn chức năng Threads.** Tạo video từ bài viết Threads nằm ở dự án riêng [`phunv244/Threads`](https://github.com/phunv244/Threads) (CLI, không cần server này). Lịch sử cũ trong `data/openreup.db` (bảng `threads_jobs`) và tệp trong `downloads/threads/` được giữ nguyên.
+
 ## Tính năng chính
 - **Quản lý theo Dự án Truyện / Phim:** Mỗi bộ truyện hoặc phim là 1 dự án riêng lưu bối cảnh, danh sách nhân vật, xưng hô, từ điển thuật ngữ và tóm tắt mạch truyện xuyên suốt nhiều tập.
 - **Một trang "Video & Lồng tiếng" cho mọi việc:** thêm video từ Bilibili / YouTube (cắt theo khung giờ `00:00:00-01:00:00`, chọn Part `1-5`, xóa logo), xem thư viện, lồng tiếng, sửa lời và xuất lại.

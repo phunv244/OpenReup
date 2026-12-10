@@ -9,10 +9,12 @@ import { loadRenderConfig } from "../config.mjs";
 import { outDirOf, renderScenesVideo, sampleTreeMem } from "../video/render.mjs";
 import { planSceneOverlays } from "../video/overlay-generic.mjs";
 import { validateScenes } from "../video/validate.mjs";
-import { ScriptVideoError, normalizeInput } from "./input.mjs";
+import { taggedSentences } from "../speech-tags.mjs";
+import { ScriptVideoError, isVieneu, normalizeInput } from "./input.mjs";
+import { checkVieneuVoice } from "./vieneu.mjs";
 import { prepareMedia } from "./media.mjs";
 import { validateMapSpec } from "../media/map.mjs";
-import { narrateScenes, splitSentences } from "./narrate.mjs";
+import { narrateScenes } from "./narrate.mjs";
 import { TIMING_DEFAULTS, targetOf } from "./timing.mjs";
 
 const sec = (t) => +((performance.now() - t) / 1000).toFixed(1);
@@ -30,7 +32,7 @@ export const speechFitOf = (doc) => doc.scenes.filter((s) => s.meta?.speech_fit)
 function probeOverlays(doc, { minSec }) {
   let at = 0;
   const scenes = doc.scenes.map((s) => {
-    const sents = splitSentences(s.narration), total = Math.max(minSec, typeof s.duration_sec === "number" ? s.duration_sec : 0), each = total / Math.max(sents.length, 1);
+    const sents = taggedSentences(s.narration).map((c) => c.text), total = Math.max(minSec, typeof s.duration_sec === "number" ? s.duration_sec : 0), each = total / Math.max(sents.length, 1);
     const out = { ...s, tts_sec: total, meta: { ...s.meta, audio_start: at, segments: sents.map((text, i) => ({ id: `${s.id}#${i}`, text, duration: each })) } };
     at += total;
     return out;
@@ -85,6 +87,7 @@ export async function scriptToVideo(raw, { outRoot, allowedDirs = [], edgeBin, g
   const t0 = performance.now(), mem = (deps.sampleMem ?? sampleTreeMem)(250);
   try {
     const { doc, opts } = await normalizeInput(raw, { allowedDirs });
+    if (isVieneu(opts.voice)) await (deps.checkVoice ?? checkVieneuVoice)(opts.voice); // giọng không có thật: lỗi ngay, trước media/TTS
     const cfg = deps.config ?? await loadRenderConfig().catch(() => ({}));
     const root = path.join(path.resolve(outRoot), "_s2v"), workDir = path.join(root, opts.jobId), cacheDir = path.join(root, "cache");
     const dirs = [path.join(workDir, "media"), ...allowedDirs.map((d) => path.resolve(d))];
@@ -96,7 +99,7 @@ export async function scriptToVideo(raw, { outRoot, allowedDirs = [], edgeBin, g
       const media = await prepareMedia(doc, { workDir, cacheDir, allowedDirs, geoVnmDir: geoVnmDir ?? cfg.geoVnmDir, deps });
       warnings.push(...media.warnings);
       let t = performance.now();
-      const nar = await (deps.narrate ?? narrateScenes)(media.doc, { voice: opts.voice, rate: opts.rate, edgeBin: edgeBin ?? cfg.edgeTtsBin ?? "edge-tts", concurrency: opts.concurrency, outDir: path.join(workDir, "audio"), clipsDir: path.join(cacheDir, "tts"), minSec: opts.pacing.minSec });
+      const nar = await (deps.narrate ?? narrateScenes)(media.doc, { voice: opts.voice, rate: opts.rate, edgeBin: edgeBin ?? cfg.edgeTtsBin ?? "edge-tts", concurrency: opts.concurrency, outDir: path.join(workDir, "audio"), clipsDir: path.join(cacheDir, "tts"), minSec: opts.pacing.minSec, cacheTags: opts.cacheTags });
       const tts = sec(t);
       warnings.push(...(nar.warnings ?? []));
       const report = await (deps.render ?? renderScenesVideo)(nar.doc, {}, { audio: nar.masterFile, outRoot, jobId: opts.jobId, concurrency: opts.concurrency, memSampler: mem, allowedDirs: media.allowedDirs, validateOpts: { pacing: opts.pacing }, planner: planSceneOverlays, keepWork, fade: nar.doc.timing && (nar.doc.timing.fade_in_sec || nar.doc.timing.fade_out_sec) ? { inSec: nar.doc.timing.fade_in_sec, outSec: nar.doc.timing.fade_out_sec } : null });
@@ -105,7 +108,7 @@ export async function scriptToVideo(raw, { outRoot, allowedDirs = [], edgeBin, g
       const video = report.probe.streams.find((s) => s.codec_name === "h264") ?? report.probe.streams[0];
       const timings = { tts, media: media.timings.media, map: media.timings.map, ...report.timings, total: sec(t0) };
       const result = {
-        mp4: report.mp4, out_dir: report.outDir, duration_sec: report.seconds, width: video.width, height: video.height, credits: media.credits, speech_fit: speechFitOf(nar.doc), warnings: [...warnings, ...report.warnings],
+        mp4: report.mp4, voice: opts.voice, out_dir: report.outDir, duration_sec: report.seconds, width: video.width, height: video.height, credits: media.credits, speech_fit: speechFitOf(nar.doc), warnings: [...warnings, ...report.warnings],
         timings, mem: { peak_tree_rss_mb: peak.rssMB, peak_tree_rss_swap_mb: peak.rssSwapMB, swap_used_delta_mb: peak.swapDeltaMB }, build_report: path.join(report.outDir, "build-report.json"),
       };
       await writeFile(path.join(report.outDir, "credits.json"), JSON.stringify(media.credits, null, 2));

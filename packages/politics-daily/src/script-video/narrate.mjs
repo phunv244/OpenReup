@@ -2,6 +2,8 @@
  * script_to_video: lời đọc từng cảnh → TTS theo câu → master âm thanh → thời lượng thật gắn vào cảnh (tts_sec, meta.audio_start, meta.segments).
  * Không import news/narrate.mjs. Cảnh ngắn hơn minSec (hoặc duration_sec đặt tay) được đệm im lặng ở cuối (meta.pad_sec).
  * Lời đọc riêng: `scene.tts_text` (hoặc bảng `doc.pronunciations`) thay chữ gửi cho TTS, số câu phải bằng số câu của `narration`; phụ đề vẫn là `narration`.
+ * Tag cảm xúc (speech-tags.mjs): phụ đề không có tag; giọng VieNeu đọc lời còn tag, edge-tts đọc lời đã bỏ tag.
+ * `cacheTags` (chỉ Canvas): wav VieNeu đã đọc sẵn nằm dưới khoá của giọng edge + lời còn tag, nên tra cache bằng lời còn tag.
  * Nhịp: doc.timing (timing.mjs) quyết định nghỉ giữa câu, nghỉ cuối cảnh, và có lấy meta.target_sec làm độ dài tối thiểu hay không.
  */
 import { execFile } from "node:child_process";
@@ -10,9 +12,12 @@ import { existsSync } from "node:fs";
 import { mkdir, rename, rm } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
+import { stripTags, taggedSentences } from "../speech-tags.mjs";
 import { synthesizeSentences } from "../tts.mjs";
 import { SAMPLE_RATE, buildSceneMaster, probeSamples } from "../video/audio.mjs";
 import { applyTts } from "../video/scene-schema.mjs";
+import { isVieneu } from "./input.mjs";
+import { synthesizeVieneu } from "./vieneu.mjs";
 import { TIMING_DEFAULTS, applyPronunciations, DURATION_OVER_TOLERANCE, durationOver, fitSceneSpeech, planSceneTiming, rateFactor, targetOf } from "./timing.mjs";
 
 const run = promisify(execFile);
@@ -44,13 +49,17 @@ export async function tempoClip(file, factor, dir) {
  * cảnh vẫn im lặng cuối > max_tail_sec (trừ cảnh cuối) → warnings[{ code: "tail_silence" }]; cảnh dài hơn độ dài đích > 5 % sau khi khớp → warnings[{ code: "duration_over" }]; không lỗi cứng.
  * @returns {Promise<{ doc: object, master: object, masterFile: string, warnings: object[] }>}
  */
-export async function narrateScenes(doc, { voice, rate, edgeBin = "edge-tts", concurrency = 1, outDir, clipsDir = path.join(outDir, "clips"), minSec, synth = synthesizeSentences, tempo = tempoClip }) {
+export async function narrateScenes(doc, { voice, rate, edgeBin = "edge-tts", concurrency = 1, outDir, clipsDir = path.join(outDir, "clips"), minSec, cacheTags = false, synth = isVieneu(voice) ? synthesizeVieneu : synthesizeSentences, tempo = tempoClip }) {
+  const keepTags = cacheTags || isVieneu(voice);
   const timing = { ...TIMING_DEFAULTS, ...doc.timing };
   const sentences = doc.scenes.flatMap((s) => {
-    const spoken = splitSentences(s.tts_text ?? applyPronunciations(s.narration, doc.pronunciations));
-    return splitSentences(s.narration).map((text, i) => ({ id: `${s.id}#${i}`, scene: s.id, text, say: spoken.length === splitSentences(s.narration).length ? spoken[i] : text }));
+    const own = taggedSentences(s.narration), spoken = taggedSentences(s.tts_text ?? applyPronunciations(s.narration, doc.pronunciations));
+    return own.map((c, i) => {
+      const say = (spoken.length === own.length ? spoken[i] : c).say;
+      return { id: `${s.id}#${i}`, scene: s.id, text: c.text, say: keepTags ? say : stripTags(say) };
+    });
   });
-  const clips = await synth(sentences.map(({ id, say }) => ({ id, text: say })), { voice, rate, edgeBin, concurrency, dir: clipsDir });
+  const clips = await synth(sentences.map(({ id, say }) => (cacheTags && !isVieneu(voice) ? { id, text: stripTags(say), keyText: say } : { id, text: say })), { voice, rate, edgeBin, concurrency, dir: clipsDir });
   const fileOf = new Map(clips.map((c) => [c.id, c.file])), samples = new Map();
   for (const c of clips) samples.set(c.id, await probeSamples(c.file));
   const warnings = [], baseTempo = rateFactor(rate), fits = new Map();

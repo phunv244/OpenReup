@@ -24,7 +24,7 @@ export async function synthesizeSentences(sentences, { voice, dir, concurrency =
   await mkdir(dir, { recursive: true });
   return pool(sentences, concurrency, async (s) => {
     // Cache theo nội dung (giọng+tốc độ+văn bản) để chạy lại không gọi lại dịch vụ.
-    const key = createHash("sha1").update(`${voice}|${rate}|${s.text}`).digest("hex").slice(0, 16);
+    const key = createHash("sha1").update(`${voice}|${rate}|${s.keyText ?? s.text}`).digest("hex").slice(0, 16);
     const wav = path.join(dir, `${key}.wav`), mp3 = path.join(dir, `${key}.mp3`);
     if (!existsSync(wav)) {
       for (let attempt = 1; ; attempt++) {

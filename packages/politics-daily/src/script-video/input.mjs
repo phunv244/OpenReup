@@ -5,13 +5,14 @@
 import { readFile, realpath } from "node:fs/promises";
 import path from "node:path";
 import { SCENES_SCHEMA } from "../video/scene-schema.mjs";
+import { hasTags, taggedSentences } from "../speech-tags.mjs";
 import { applyPronunciations, resolveTiming } from "./timing.mjs";
 
 export class ScriptVideoError extends Error {
   constructor(code, message, details = []) { super(message); this.name = "ScriptVideoError"; this.code = code; this.details = details; }
 }
 /** Mã lỗi có trong CODE_MODE.md. */
-export const DOCUMENTED_CODES = Object.freeze(new Set(["E_ARG", "E_DOC", "E_SOURCE_BLOCKED", "E_CREDIT_MISSING", "E_MEDIA", "E_FILE", "E_PLAN", "E_MAP", "E_RANGE", "E_RUN", "E_MAP_TITLE_LONG", "E_MAP_TITLE_GAP", "E_GEO_SHA", "E_GEO_VNM", "E_GEO_PATH"]));
+export const DOCUMENTED_CODES = Object.freeze(new Set(["E_ARG", "E_DOC", "E_SOURCE_BLOCKED", "E_CREDIT_MISSING", "E_MEDIA", "E_FILE", "E_PLAN", "E_MAP", "E_RANGE", "E_RUN", "E_MAP_TITLE_LONG", "E_MAP_TITLE_GAP", "E_GEO_SHA", "E_GEO_VNM", "E_GEO_PATH", "E_VOICE_NOT_FOUND", "E_TTS_ENGINE", "E_TTS_OFFLINE", "E_TTS_EMPTY", "E_TTS_RUN"]));
 /** Tải trọng `@@ERROR` của CLI: mã không có tài liệu (ENOENT, EACCES, ERR_*…) được gói thành E_RUN; mã gốc nằm ở details[0].original_code. */
 export function errorPayload(e) {
   const known = DOCUMENTED_CODES.has(e?.code), details = Array.isArray(e?.details) ? e.details : [];
@@ -34,19 +35,28 @@ async function realpathLoose(p) {
     }
   }
 }
+const EDGE_VOICE = /^[A-Za-z]{2,3}-[A-Za-z]{2,4}-[A-Za-z0-9]+Neural$/;
+const VIENEU_PRESET = /^vieneu:(?=[\p{L}\p{N}])[\p{L}\p{N} _-]{1,40}(?<=[\p{L}\p{N}_-])$/u;
+const VIENEU_CLONE = /^vieneu-clone:[a-z0-9_-]{1,40}$/;
+/** Giọng VieNeu (preset hoặc clone); còn lại là edge-tts. */
+export const isVieneu = (voice) => /^vieneu(-clone)?:/.test(voice);
+const VOICE_FORMS = "xx-XX-<Tên>Neural (edge-tts), vieneu:<preset> hoặc vieneu-clone:<slug a-z 0-9 _ ->";
+
 const nfc = (v) => (typeof v === "string" ? v.normalize("NFC") : v);
 
 /** Ngày hôm nay theo giờ Việt Nam, YYYY-MM-DD. */
 export const todayVN = (now = new Date()) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Ho_Chi_Minh" }).format(now);
 
-/** Số câu như narrate.mjs (tách theo . ! ? …); khai báo lại để input.mjs không kéo theo TTS. */
-const sentenceCount = (t) => String(t).replace(/\s+/g, " ").trim().split(/(?<=[.!?…])\s+/u).filter(Boolean).length;
+/** Số câu như narrate.mjs (tách theo . ! ? …, tag cảm xúc không tính là câu). */
+const sentenceCount = (t) => taggedSentences(t).length;
 
 /** Kiểm trường lời đọc riêng + nhịp: scenes[i].tts_text (chuỗi, cùng số câu với narration), doc.pronunciations ({từ: cách đọc}), doc.timing. Trả danh sách lỗi có vị trí. */
 export function checkSpeechFields(doc) {
   const errs = [];
   doc.scenes.forEach((s, i) => {
-    if (!isObj(s) || s.tts_text == null) return;
+    if (!isObj(s)) return;
+    for (const field of ["narration", "tts_text"]) if (hasTags(s[field]) && !sentenceCount(s[field])) errs.push(`scenes[${i}].${field}: chỉ có tag cảm xúc, không có chữ để đọc`);
+    if (s.tts_text == null) return;
     if (typeof s.tts_text !== "string" || !s.tts_text.trim()) return errs.push(`scenes[${i}].tts_text: phải là chuỗi không rỗng`);
     if (sentenceCount(s.tts_text) !== sentenceCount(s.narration ?? "")) errs.push(`scenes[${i}].tts_text: ${sentenceCount(s.tts_text)} câu ≠ ${sentenceCount(s.narration ?? "")} câu của narration (mỗi câu đọc phải ứng với một câu phụ đề)`);
   });
@@ -75,8 +85,8 @@ export async function normalizeInput(raw, { allowedDirs = [], now = new Date() }
   if (aspect !== "16:9") bad("E_ARG", `aspect "${aspect}" chưa hỗ trợ (M1 chỉ 16:9; 9:16 ở M2)`);
   const kind = doc.kind ?? DEFAULTS.kind;
   if (!KINDS_OK.includes(kind)) bad("E_ARG", `kind phải thuộc ${KINDS_OK.join("|")}, nhận "${kind}"`);
-  const voice = raw.voice ?? doc.voice ?? DEFAULTS.voice;
-  if (typeof voice !== "string" || !/^[A-Za-z]{2,3}-[A-Za-z]{2,4}-[A-Za-z0-9]+Neural$/.test(voice)) bad("E_ARG", `voice không hợp lệ "${voice}"`);
+  const voice = nfc(raw.voice ?? doc.voice ?? DEFAULTS.voice);
+  if (typeof voice !== "string" || !(EDGE_VOICE.test(voice) || VIENEU_PRESET.test(voice) || VIENEU_CLONE.test(voice))) bad("E_ARG", `voice không hợp lệ "${voice}"; dạng hợp lệ: ${VOICE_FORMS}`);
   const rate = raw.rate ?? DEFAULTS.rate;
   if (typeof rate !== "string" || !/^[+-]\d{1,3}%$/.test(rate)) bad("E_ARG", `rate phải dạng +10% hoặc -5%, nhận "${rate}"`);
   if (Number.parseInt(rate, 10) < RATE_MIN || Number.parseInt(rate, 10) > RATE_MAX) bad("E_ARG", `rate phải trong ${RATE_MIN}%…+${RATE_MAX}%, nhận "${rate}"`);
@@ -93,6 +103,6 @@ export async function normalizeInput(raw, { allowedDirs = [], now = new Date() }
   const timing = doc.timing != null ? resolveTiming(doc.timing).timing : undefined;
   return {
     doc: { ...doc, ...(timing ? { timing } : {}), schema: doc.schema ?? SCENES_SCHEMA, aspect, kind, voice, date: doc.date ?? todayVN(now), scenes },
-    opts: { voice, rate, pacing: { minSec, maxSec }, concurrency, jobId },
+    opts: { voice, rate, pacing: { minSec, maxSec }, concurrency, jobId, ...(raw.cache_tags === true ? { cacheTags: true } : {}) },
   };
 }

@@ -2,6 +2,8 @@
  * Kịch bản dạng chữ → tài liệu cảnh openreup.scenes/1 cho script_to_video (M1, 16:9).
  * Quy ước: đoạn văn cách nhau bằng dòng trống = 1 cảnh; dòng đầu "# Tiêu đề" chỉ là tên, không được đọc.
  */
+import { taggedSentences } from "../../../packages/politics-daily/src/speech-tags.mjs";
+
 export const MOTIONS = ["zoom_in", "pan_l", "zoom_out", "pan_r"];
 export const MAX_SCENES = 40;
 
@@ -30,9 +32,9 @@ export const SCRIPT_TOTAL_MAX = 200_000;
 /** Nội dung input/script.txt dựng từ tiêu đề + các đoạn lời đã trim: cùng hàm cho đo độ dài ở bước nạp và cho ghi tệp, nên hai bước không lệch nhau. */
 export const scriptTextOf = (title, narrations) => `# ${title}\n\n${narrations.join("\n\n")}\n`;
 
-/** Danh sách câu cần đọc (cho node Đọc lời). */
+/** Danh sách câu cần đọc (cho node Đọc lời): còn tag cảm xúc, tách đúng như narrate.mjs để khoá cache khớp. */
 export function sentencesOf(paragraphs) {
-  return paragraphs.flatMap((p, i) => splitSentences(p).map((text, k) => ({ id: `s${String(i + 1).padStart(2, "0")}#${k}`, text })));
+  return paragraphs.flatMap((p, i) => taggedSentences(p).map(({ say: text }, k) => ({ id: `s${String(i + 1).padStart(2, "0")}#${k}`, text })));
 }
 
 /**

@@ -2,6 +2,7 @@
  * script_to_video: nhịp đọc, khoảng nghỉ, mờ đầu/cuối và lời đọc riêng (thuần, không I/O). Mọi giá trị mặc định = hành vi cũ
  * (không nghỉ thêm, không mờ, bỏ qua `duration_sec` trừ khi đặt tay) nên tài liệu cũ chạy y nguyên.
  */
+import { EMOTION_TAGS, canonTags, hasTags } from "../speech-tags.mjs";
 
 /** Mặc định của lõi: tắt hết. Bản nạp JSON Juno (juno-import.mjs) đặt JUNO_TIMING bên dưới. */
 export const TIMING_DEFAULTS = Object.freeze({
@@ -140,7 +141,10 @@ export function applyPronunciations(text, map) {
   const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const re = new RegExp(`(?<![\\p{L}\\p{N}])(?:${keys.map(esc).join("|")})(?![\\p{L}\\p{N}])`, "giu");
   const lower = new Map(keys.map((k) => [k.toLowerCase(), map[k]]));
-  return text.replace(re, (m) => lower.get(m.toLowerCase()) ?? m);
+  const swap = (part) => part.replace(re, (m) => lower.get(m.toLowerCase()) ?? m);
+  if (!hasTags(text)) return swap(text);
+  // Chữ trong tag cảm xúc ("cười") không bị thay cách đọc: tag nằm ở phần tử lẻ sau khi cắt.
+  return canonTags(text).split(new RegExp(`(${EMOTION_TAGS.map(esc).join("|")})`, "u")).map((part, i) => (i % 2 ? part : swap(part))).join("");
 }
 
 /** Giới hạn tốc độ đọc của canvas/Juno (±%): dùng chung cho nạp JSON và PUT settings. */

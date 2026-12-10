@@ -4,6 +4,7 @@
  * Phụ đề theo câu nằm trong chính lớp SVG (một dòng ≤ 1556 px đo thật, đáy y 831), không dùng ASS ở bản 16:9.
  * Lõi video: chỉ import media/ và scene-schema; thông tin riêng của tin (vùng, nguồn, giờ) do bên gọi đưa qua `topicMeta`.
  */
+import { stripTags } from "../speech-tags.mjs";
 import { MAP_INSET, MEDIA_LABEL, mapCovering, SECONDS, graphicLayer, introCards, LIMITS, outroCard, quoteLayer, rankOutlets, steadyLayer, titleLayer } from "../media/cards.mjs";
 import { textWidth } from "../media/text-metrics.mjs";
 import { sceneSeconds } from "./scene-schema.mjs";
@@ -121,7 +122,7 @@ export function sceneCues(scene, chunk = chunkSubtitle, opts = {}) {
     // minCueSec bật (chỉ Canvas): chia thời gian theo âm tiết lời đọc thay vì ký tự, rồi mượn thời gian của khối kề (borrowShortCues).
     const timed = opts.minCueSec > 0;
     const pieces = chunk(seg.text);
-    const weights = timed ? spokenWeights(pieces, seg.say) : pieces.map((p) => [...p].length);
+    const weights = timed ? spokenWeights(pieces, stripTags(seg.say)) : pieces.map((p) => [...p].length);
     const total = weights.reduce((a, w) => a + w, 0) || 1;
     let at = t;
     pieces.forEach((p, i) => { const end = i === pieces.length - 1 ? t + seg.duration : at + (seg.duration * weights[i]) / total; cues.push({ from: at, to: end, text: p, seg: si }); at = end; });

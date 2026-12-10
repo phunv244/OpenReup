@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { chmod, mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -196,16 +196,37 @@ test("hai giọng cùng câu không dùng chung wav", async () => {
   assert.notEqual(await one("vieneu:Hải Đăng"), await one("vieneu:Thái Sơn"));
 });
 
-const PY = process.env.REUP_PYTHON || fileURLToPath(new URL("../../../.venv/bin/python", import.meta.url));
-const hasVieneu = (() => { try { execFileSync(PY, ["-c", "import importlib.util,sys; sys.exit(0 if importlib.util.find_spec('vieneu') else 1)"]); return true; } catch { return false; } })();
+/** Gói vieneu giả: s2v_voice_check.py chỉ tìm gói và đọc assets/voices_v3_turbo.json, nên chạy được trên máy không cài VieNeu (CI). */
+async function fakeVieneuPackage() {
+  const dir = await tmp(), assets = path.join(dir, "vieneu", "assets");
+  await mkdir(assets, { recursive: true });
+  await writeFile(path.join(dir, "vieneu", "__init__.py"), "");
+  await writeFile(path.join(assets, "voices_v3_turbo.json"), JSON.stringify({ presets: { "Hải Đăng": { aliases: ["Minh Quân"] } } }));
+  return dir;
+}
+async function withEnv(env, fn) {
+  const old = Object.fromEntries(Object.keys(env).map((k) => [k, process.env[k]]));
+  Object.assign(process.env, env);
+  try { return await fn(); } finally { for (const [k, v] of Object.entries(old)) if (v === undefined) delete process.env[k]; else process.env[k] = v; }
+}
 
-test("s2v_voice_check.py thật: preset/bí danh nhận, tên lạ và clone thiếu tệp bị từ chối", { skip: !hasVieneu && "không có .venv chứa vieneu" }, async () => {
-  const data = await tmp(), old = process.env.REUP_DATA_DIR, check = (v) => runPipeline("s2v_voice_check.py", [v], { python: PY });
-  process.env.REUP_DATA_DIR = data;
-  try {
-    await check("vieneu:Hải Đăng");
-    await check("vieneu:Minh Quân");
-    await rejectsCode(check("vieneu:KhongCo"), "E_VOICE_NOT_FOUND", "KhongCo", "list_options");
-    await rejectsCode(check("vieneu-clone:co-gai-cute"), "E_VOICE_NOT_FOUND", "co-gai-cute");
-  } finally { if (old === undefined) delete process.env.REUP_DATA_DIR; else process.env.REUP_DATA_DIR = old; }
+const REPO_PY = process.env.REUP_PYTHON || fileURLToPath(new URL("../../../.venv/bin/python", import.meta.url));
+const hasVieneu = (() => { try { execFileSync(REPO_PY, ["-c", "import importlib.util,sys; sys.exit(0 if importlib.util.find_spec('vieneu') else 1)"]); return true; } catch { return false; } })();
+
+test("s2v_voice_check.py thật: preset/bí danh nhận, tên lạ và clone thiếu tệp bị từ chối", async () => {
+  // Luôn chạy với gói giả; máy có .venv chứa vieneu thì kiểm thêm dữ liệu preset của gói thật.
+  const runs = [{ python: "python3", env: { PYTHONPATH: await fakeVieneuPackage() } }];
+  if (hasVieneu) runs.push({ python: REPO_PY, env: {} });
+  for (const { python, env } of runs) {
+    const data = await tmp(), check = (v) => runPipeline("s2v_voice_check.py", [v], { python });
+    await withEnv({ ...env, REUP_DATA_DIR: data }, async () => {
+      await check("vieneu:Hải Đăng");
+      await check("vieneu:Minh Quân");
+      await rejectsCode(check("vieneu:KhongCo"), "E_VOICE_NOT_FOUND", "KhongCo", "list_options");
+      await rejectsCode(check("vieneu-clone:co-gai-cute"), "E_VOICE_NOT_FOUND", "co-gai-cute");
+      await mkdir(path.join(data, "voices"), { recursive: true });
+      await writeFile(path.join(data, "voices", "co-gai-cute.wav"), "");
+      await check("vieneu-clone:co-gai-cute");
+    });
+  }
 });

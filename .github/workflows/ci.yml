@@ -55,6 +55,8 @@ jobs:
         with:
           node-version: 24
       # Gói độc lập, không cài node_modules: unit test chỉ dùng thư viện của Node (sharp/Remotion nạp muộn).
+      # ffmpeg/ffprobe cho test âm thanh và video (tạo wav, đo thời lượng, ghép master): thiếu thì chúng lỗi hoặc bị bỏ qua.
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
       - name: node --check mọi tệp .mjs
         run: git ls-files 'packages/politics-daily/**/*.mjs' | xargs -n1 node --check
       # no-undef bắt thiếu import (vd. quên `node:fs`) mà test nạp-module không thấy; chỉ quét gói này, kể cả tệp có shebang.
